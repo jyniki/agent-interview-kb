@@ -37,6 +37,11 @@
       "minutes": 180
     },
     {
+      "id": "core/14-embedding-retrieval",
+      "title": "Embedding 与向量检索基础",
+      "minutes": 150
+    },
+    {
       "id": "core/08-multi-agent",
       "title": "多 Agent 系统",
       "minutes": 150
