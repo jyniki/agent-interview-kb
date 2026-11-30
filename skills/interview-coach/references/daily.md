@@ -11,7 +11,7 @@ python3 <skill目录>/scripts/coach.py today --json
 返回内容：
 
 - `new`：今天要新学的章节，带学习方式（`mode`）和原文路径。
-- `reviews`：今天到期的复习题。`priority` 为真的是真实面试题，排在最前。
+- `reviews`：今天到期的复习题。`priority` 为真的是真实面试题，排在最前。每题的 `reason` 是一句排序理由（上次几分、是否靠提示答出、逾期几天），列清单时照着写给用户，不要自己编。
 - `review_overflow`：超出今天时间、没列出来的到期题数。
 - `coding`：今天的一道手撕题（复习日没有）。
 - `mock`：复习日的模拟面试建议。

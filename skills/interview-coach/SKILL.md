@@ -4,7 +4,7 @@ description: Agent 算法岗面试学习教练。按用户的目标方向（后�
 license: MIT
 metadata:
   repo: agent-interview-kb
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # interview-coach

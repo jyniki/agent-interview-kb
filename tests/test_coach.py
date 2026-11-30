@@ -63,6 +63,45 @@ class ScheduleTest(unittest.TestCase):
         it = coach.schedule(it, 2, D, "2026-12-10")
         self.assertEqual(it["due"], "2026-12-09")
 
+    def test_same_day_repeat_does_not_advance(self):
+        # 同一天连记 4 次 2 分，不能因此退出复习
+        it = {}
+        for _ in range(4):
+            it = coach.schedule(it, 2, D, None)
+        self.assertFalse(it["retired"])
+        self.assertEqual((it["streak"], it["due"], it["reps"]), (1, "2026-12-03", 4))
+
+    def test_same_day_lower_score_still_applies(self):
+        it = coach.schedule({}, 2, D, None)
+        it = coach.schedule(it, 0, D, None)
+        self.assertEqual((it["streak"], it["last_score"], it["due"]), (0, 0, "2026-12-02"))
+        # 当天 0 分后又答到 1 分：比当天已记的高，不改排期
+        again = coach.schedule(it, 1, D, None)
+        self.assertEqual((again["last_score"], again["due"]), (0, "2026-12-02"))
+
+    def test_next_day_counts_again(self):
+        it = coach.schedule({}, 2, D, None)
+        it = coach.schedule(it, 2, D + dt.timedelta(days=2), None)
+        self.assertEqual((it["streak"], it["interval"]), (2, 4))
+
+    def test_old_item_without_last_field(self):
+        # 旧版 state.json 里的条目可能没有 last 字段，按普通作答处理
+        it = coach.schedule({"reps": 3, "streak": 2, "interval": 4, "last_score": 2}, 2, D, None)
+        self.assertEqual((it["streak"], it["interval"]), (3, 7))
+
+    def test_assisted_caps_at_one(self):
+        it = coach.schedule({"streak": 2, "interval": 4, "reps": 2, "last_score": 2,
+                             "last": "2026-11-20"}, 2, D, None, assisted=True)
+        self.assertEqual((it["last_score"], it["streak"], it["interval"]), (1, 0, 3))
+
+    def test_due_reason(self):
+        day = dt.date(2026, 12, 6)
+        self.assertEqual(coach.due_reason({"due": "2026-12-06"}, day), "新题，第一次练")
+        r = coach.due_reason({"due": "2026-12-02", "reps": 2, "last_score": 1, "assisted": True}, day)
+        self.assertEqual(r, "上次 1 分；上次靠提示答出；已逾期 4 天")
+        r = coach.due_reason({"due": "2026-12-06", "reps": 1, "last_score": 0, "priority": True}, day)
+        self.assertTrue(r.startswith("真实面试被问到"))
+
 
 class ParseTest(unittest.TestCase):
     def test_parse_fields_and_sections(self):
@@ -164,6 +203,34 @@ class FlowTest(unittest.TestCase):
         stats = run_json("stats", "--date", "2026-12-02")
         ch = next(c for c in stats["chapters"] if c["chapter"] == "core/02-agent-architecture")
         self.assertEqual((ch["tried"], ch["solid"], ch["weak"]), (3, 1, 1))
+
+    def test_record_same_day_and_assisted(self):
+        self.init()
+        for _ in range(4):
+            out = run("record", "core-agent-001", "2", "--date", D.isoformat())
+        self.assertIn("今天已练过", out)
+        state = json.loads((Path(self.tmp.name) / "state.json").read_text())
+        it = state["items"]["core-agent-001"]
+        self.assertFalse(it["retired"])
+        self.assertEqual(it["streak"], 1)
+        out = run("record", "core-agent-002", "2", "--assisted", "--date", D.isoformat())
+        self.assertIn("记 1 分", out)
+        self.assertIn("有提示", out)
+        state = json.loads((Path(self.tmp.name) / "state.json").read_text())
+        self.assertTrue(state["items"]["core-agent-002"]["assisted"])
+        log = [json.loads(x) for x in (Path(self.tmp.name) / "log.jsonl").read_text().splitlines()]
+        self.assertEqual(len(log), 5)
+        self.assertEqual(log[-1]["score"], 1)
+        self.assertTrue(log[-1]["assisted"])
+        # 下次复习时理由里写明上次靠提示；独立答对后标记清掉
+        nxt = run_json("next", "--date", "2026-12-04")["next"]
+        self.assertEqual(nxt["id"], "core-agent-002")
+        self.assertIn("上次靠提示答出", nxt["reason"])
+        run("record", "core-agent-002", "2", "--date", "2026-12-04")
+        state = json.loads((Path(self.tmp.name) / "state.json").read_text())
+        self.assertNotIn("assisted", state["items"]["core-agent-002"])
+        reviews = run_json("today", "--date", "2026-12-06")["reviews"]
+        self.assertTrue(all(r["reason"] for r in reviews))
 
     def test_debrief_priority(self):
         self.init()

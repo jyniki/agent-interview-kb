@@ -311,9 +311,22 @@ def cmd_plan(a, kb: KB):
 
 # ---------- 复习排期 ----------
 
-def schedule(item: dict, score: int, day: dt.date, interview: str | None) -> dict:
-    """按得分更新一道题的复习状态。规则见 references/scoring.md。"""
+def schedule(item: dict, score: int, day: dt.date, interview: str | None,
+             assisted: bool = False) -> dict:
+    """按得分更新一道题的复习状态。规则见 references/scoring.md。
+
+    同一天再次作答：得分不低于当天已记的结果时，不加连续达标、不推迟复习。
+    当天隔几分钟再答对，只说明还记得刚看过的内容，不是隔天的独立回忆。
+    得分更低时照常生效（当天就忘了也是证据）。
+    assisted：有提示才答出来，得分最高记 1，不加连续达标。
+    """
     item = dict(item)
+    if assisted:
+        score = min(score, 1)
+    same_day = bool(item.get("reps")) and item.get("last") == day.isoformat()
+    if same_day and score >= item.get("last_score", 0):
+        item["reps"] = item.get("reps", 0) + 1
+        return item
     item["reps"] = item.get("reps", 0) + 1
     item["last_score"] = score
     item["last"] = day.isoformat()
@@ -357,11 +370,30 @@ def ensure_item(state: dict, qid: str, due: dt.date) -> dict:
 def due_items(state: dict, day: dt.date) -> list[tuple[str, dict]]:
     rows = [(q, it) for q, it in state["items"].items()
             if not it.get("retired") and it.get("due") and dt.date.fromisoformat(it["due"]) <= day]
-    # 面试真题优先，然后是上次得分低的，再按到期早晚
+    # 面试真题优先，然后是上次得分低的，再按到期早晚（逾期越久越靠前）
     rows.sort(key=lambda r: (0 if r[1].get("priority") else 1,
                              r[1].get("last_score", -1) if r[1].get("reps") else 3,
                              r[1]["due"]))
     return rows
+
+
+def due_reason(it: dict, day: dt.date) -> str:
+    """一句话说明这道题为什么今天要练，和 due_items 的排序依据一致。"""
+    parts = []
+    if it.get("priority"):
+        parts.append("真实面试被问到，优先练")
+    if not it.get("reps"):
+        parts.append("新题，第一次练")
+    else:
+        parts.append(f"上次 {it.get('last_score')} 分")
+        if it.get("assisted"):
+            parts.append("上次靠提示答出")
+        if it.get("streak"):
+            parts.append(f"已连续达标 {it['streak']} 次")
+    late = (day - dt.date.fromisoformat(it["due"])).days
+    if late > 0:
+        parts.append(f"已逾期 {late} 天")
+    return "；".join(parts)
 
 
 # ---------- 每日任务 ----------
@@ -447,7 +479,8 @@ def cmd_today(a, kb: KB):
         cap = max(cap, int(daily * 0.7 / REVIEW_MINUTES))
     due = [r for r in due_items(state, day) if not r[0].startswith("code-")]
     result["reviews"] = [{**describe(kb, q, state), "last_score": it.get("last_score"),
-                          "due": it["due"], "priority": bool(it.get("priority"))} for q, it in due[:cap]]
+                          "due": it["due"], "priority": bool(it.get("priority")),
+                          "reason": due_reason(it, day)} for q, it in due[:cap]]
     result["review_overflow"] = max(0, len(due) - cap)
     if not rest:
         result["coding"] = pick_coding(kb, state, day)
@@ -475,9 +508,8 @@ def cmd_today(a, kb: KB):
         if not d["reviews"]:
             L.append("- 今天没有到期的题。")
         for r in d["reviews"]:
-            last = {None: "新题", 0: "上次 0 分", 1: "上次 1 分", 2: "上次 2 分"}[r.get("last_score")]
             star = "【面试真题】" if r["priority"] else ""
-            L.append(f"- {star}{r['id']} {r['title']}（{last}）")
+            L.append(f"- {star}{r['id']} {r['title']}（{r['reason']}）")
         if d["review_overflow"]:
             L.append(f"- 另有 {d['review_overflow']} 题已到期，时间够就继续 `next`。")
         L.append("")
@@ -532,10 +564,11 @@ def cmd_next(a, kb: KB):
         return
     qid, it = rows[0]
     d = describe(kb, qid, state)
-    d.update({"last_score": it.get("last_score"), "remaining": len(rows) - 1})
+    d.update({"last_score": it.get("last_score"), "remaining": len(rows) - 1,
+              "reason": due_reason(it, day)})
     out({"next": d}, a.json,
         lambda x: f"{x['next']['id']} {x['next']['title']}\n位置：{x['next']['where']}\n"
-                  f"今天还剩 {x['next']['remaining']} 题")
+                  f"为什么是这题：{x['next']['reason']}\n今天还剩 {x['next']['remaining']} 题")
 
 
 def cmd_show(a, kb: KB):
@@ -567,20 +600,36 @@ def cmd_record(a, kb: KB):
     state = load_state()
     day = parse_date(a.date)
     it = ensure_item(state, a.qid, day)
-    new = schedule(it, a.score, day, profile.get("interview"))
+    assisted = bool(getattr(a, "assisted", False))
+    same_day = bool(it.get("reps")) and it.get("last") == day.isoformat()
+    new = schedule(it, a.score, day, profile.get("interview"), assisted=assisted)
+    if assisted and new.get("last") == day.isoformat():
+        new["assisted"] = True
+    elif new.get("last") == day.isoformat():
+        new.pop("assisted", None)
     if a.source == "interview":
         new["priority"] = True
         new["due"] = (day + dt.timedelta(days=1)).isoformat()
         new["retired"] = False
     state["items"][a.qid] = new
     write_json(STATE, state)
-    entry = {"date": day.isoformat(), "qid": a.qid, "score": a.score,
+    score = min(a.score, 1) if assisted else a.score
+    entry = {"date": day.isoformat(), "qid": a.qid, "score": score,
              "source": a.source, "note": a.note or ""}
+    if assisted:
+        entry["assisted"] = True
     if getattr(a, "session", None):
         entry["session"] = a.session
     append_log(entry)
     nxt = "不再安排复习" if new.get("retired") else f"下次 {new['due']}"
-    print(f"{a.qid} 记 {a.score} 分，{nxt}（连续达标 {new.get('streak', 0)} 次）。")
+    notes = []
+    if assisted and a.score > score:
+        notes.append("有提示，按 1 分记")
+    if same_day and new.get("last") == day.isoformat() and new.get("due") == it.get("due") \
+            and new.get("streak") == it.get("streak"):
+        notes.append("今天已练过，这次不加连续达标、不推迟复习")
+    tail = f"；{'；'.join(notes)}" if notes else ""
+    print(f"{a.qid} 记 {score} 分，{nxt}（连续达标 {new.get('streak', 0)} 次）{tail}。")
 
 
 def cmd_debrief(a, kb: KB):
@@ -1077,6 +1126,8 @@ def main(argv=None):
     sp.add_argument("score", type=int)
     sp.add_argument("--note", help="卡住的点")
     sp.add_argument("--source", choices=("drill", "mock", "interview"), default="drill")
+    sp.add_argument("--assisted", action="store_true",
+                    help="给过提示或示范后才答出：最高记 1 分，不加连续达标")
     sp.add_argument("--session", help="模拟面试场次标识（用 mock 输出的 session）；不写时按日期分场")
 
     sp = add("debrief", cmd_debrief, "记录真实面试题")
