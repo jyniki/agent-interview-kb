@@ -1,6 +1,6 @@
 # 手撕题怎么用
 
-> 题目：[questions.md](questions.md)，共 20 道。`code-model-` 为模型侧，`code-eng-` 为工程侧。
+> 题目：[questions.md](questions.md)，共 26 道。`code-model-` 为模型侧，`code-eng-` 为工程侧。
 
 ## 怎么练
 
@@ -22,8 +22,10 @@
 | 3 训练 loss | code-model-013 loss mask 交叉熵、code-model-003 LoRA、code-model-004 DPO | 先把 SFT 的 mask 写对 |
 | 4 RL | code-model-010 GAE、code-model-009 PPO loss、code-model-002 GRPO | 先 GAE 再 PPO，最后对比 GRPO 省掉了什么 |
 | 5 分词 | code-model-011 BPE 训练 | 纯 Python 字典和计数 |
-| 6 工程基础 | code-eng-004 LRU、code-eng-002 令牌桶、code-eng-003 指数退避重试 | 数据结构和并发 |
-| 7 Agent 工程 | code-eng-001 Agent Loop、code-eng-005 流式工具调用拼接、code-eng-006 检索选工具、code-eng-007 语义缓存 | 005 是 001 的流式版本 |
+| 6 推理与 MoE | code-model-015 投机解码接受规则、code-model-016 约束解码 logits 掩码、code-model-014 MoE 路由与负载均衡 | 015 用到 008 的采样；016 是在采样前改 logits |
+| 7 工程基础 | code-eng-004 LRU、code-eng-009 LFU、code-eng-002 令牌桶、code-eng-003 指数退避重试 | 数据结构和并发；009 在 004 的基础上按频率分桶 |
+| 8 Agent 工程 | code-eng-001 Agent Loop、code-eng-005 流式工具调用拼接、code-eng-006 检索选工具、code-eng-007 语义缓存 | 005 是 001 的流式版本 |
+| 9 服务与观测 | code-eng-010 异步批处理调度器、code-eng-008 Trace 采样器 | 010 练 asyncio 的 Future、超时和取消 |
 
 只有一两天准备时间，优先练 001、005、007、008、009、010、013 和 eng-001、eng-005。
 
@@ -44,6 +46,9 @@
 | code-model-011 | BPE 训练 | [LLM 与 Transformer 基础](../core/01-llm-foundations/README.md) |
 | code-model-012 | GQA 的 KV 头复制 | [LLM 与 Transformer 基础](../core/01-llm-foundations/README.md)、[KV Cache 与显存估算](../tracks/inference/01-kv-cache-memory/README.md) |
 | code-model-013 | 带 loss mask 的交叉熵 | [后训练入门](../core/11-post-training-basics/README.md) |
+| code-model-014 | MoE 路由与负载均衡 | [MoE 训练](../tracks/training/08-moe-training/README.md) |
+| code-model-015 | 投机解码的接受规则 | [投机解码](../tracks/inference/03-speculative-decoding/README.md)、[论文精读：投机解码，用小模型猜、大模型验](../papers/12-speculative-decoding.md) |
+| code-model-016 | 约束解码的 logits 掩码 | [面向 Agent 的推理](../tracks/inference/05-agent-serving/README.md)（第 7 节结构化输出与约束解码） |
 | code-eng-001 | 最小 Agent Loop | [Agent 架构与设计模式](../core/02-agent-architecture/README.md) |
 | code-eng-002 | 令牌桶限流器 | [模型网关、流式、缓存与熔断降级](../tracks/harness/05-gateway-reliability/README.md) |
 | code-eng-003 | 带抖动的指数退避重试 | [工具注册、路由、并发与错误恢复](../tracks/harness/04-tool-orchestration/README.md)、[模型网关、流式、缓存与熔断降级](../tracks/harness/05-gateway-reliability/README.md) |
@@ -51,3 +56,6 @@
 | code-eng-005 | 流式工具调用增量拼接 | [面向 Agent 的推理](../tracks/inference/05-agent-serving/README.md) |
 | code-eng-006 | 按工具描述检索选工具 | [工具注册、路由、并发与错误恢复](../tracks/harness/04-tool-orchestration/README.md) |
 | code-eng-007 | 语义缓存 | [模型网关、流式、缓存与熔断降级](../tracks/harness/05-gateway-reliability/README.md) |
+| code-eng-008 | Trace 采样器 | [Trace、回放与成本统计](../tracks/harness/06-tracing-replay/README.md)（第 5 节采样） |
+| code-eng-009 | LFU 缓存 | [面向 Agent 的推理](../tracks/inference/05-agent-serving/README.md)（章节只讲 LRU 淘汰，LFU 以题目要点为准） |
+| code-eng-010 | 异步批处理调度器 | [连续批处理与 Prefill / Decode 分离](../tracks/inference/02-batching-pd/README.md)（第 3 节静态批）、[工具注册、路由、并发与错误恢复](../tracks/harness/04-tool-orchestration/README.md)（asyncio 并发） |

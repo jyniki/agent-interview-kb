@@ -64,7 +64,7 @@ flowchart TB
 | evaluation | 6 章 | 58 | |
 | inference | 8 章 | 73 | |
 | [系统设计整题](design/README.md) | 8 道 | 63 道追问题 | 每道带评分要点，学习教练按方向排进计划 |
-| [手撕题](coding/README.md) | 20 道 | 20 | 模型侧 13 道，工程侧 7 道 |
+| [手撕题](coding/README.md) | 26 道 | 26 | 模型侧 16 道，工程侧 10 道 |
 | [论文精读](papers/README.md) | 13 篇 | 不出题 | 从相关章节的资料列表链接过来 |
 | [面试方法](method/README.md) | 4 篇 | 不出题 | 示例都是虚构的 |
 
