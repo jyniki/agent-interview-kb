@@ -42,6 +42,12 @@
       "title": "端侧部署：模型选型、运行时与端云协同",
       "minutes": 150,
       "weight": 1
+    },
+    {
+      "id": "inference/07-moe-inference",
+      "title": "MoE 推理与专家并行",
+      "minutes": 150,
+      "weight": 2
     }
   ]
 }

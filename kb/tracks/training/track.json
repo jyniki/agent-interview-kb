@@ -51,6 +51,12 @@
       "title": "RL 训练框架、并行与显存估算",
       "minutes": 150,
       "weight": 2
+    },
+    {
+      "id": "training/08-moe-training",
+      "title": "MoE 训练",
+      "minutes": 180,
+      "weight": 2
     }
   ]
 }
