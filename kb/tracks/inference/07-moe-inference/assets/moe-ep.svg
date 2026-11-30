@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb923c"/></marker></defs>
+<rect width="960" height="430" rx="14" fill="#020617"/>
+<rect width="960" height="430" rx="14" fill="url(#grid)"/>
+<rect x="40" y="82" width="210" height="300" rx="12" fill="rgba(120,53,15,0.06)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="52" y="99" fill="#fbbf24" font-size="10" font-weight="600" text-anchor="start">GPU 0</text>
+<rect x="270" y="82" width="210" height="300" rx="12" fill="rgba(120,53,15,0.06)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="282" y="99" fill="#fbbf24" font-size="10" font-weight="600" text-anchor="start">GPU 1</text>
+<rect x="500" y="82" width="210" height="300" rx="12" fill="rgba(120,53,15,0.06)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="512" y="99" fill="#fbbf24" font-size="10" font-weight="600" text-anchor="start">GPU 2</text>
+<rect x="730" y="82" width="210" height="300" rx="12" fill="rgba(120,53,15,0.06)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="742" y="99" fill="#fbbf24" font-size="10" font-weight="600" text-anchor="start">GPU 3</text>
+<path d="M 145 156 L 145 175" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 145 199 L 145 226" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 145 274 L 145 285" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 145 306 L 145 312" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 375 156 L 375 175" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 375 199 L 375 226" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 375 274 L 375 285" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 375 306 L 375 312" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 605 156 L 605 175" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 605 199 L 605 226" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 605 274 L 605 285" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 605 306 L 605 312" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 835 156 L 835 175" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 835 199 L 835 226" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 835 274 L 835 285" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 835 306 L 835 312" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah0)"/>
+<text x="24" y="34" fill="white" font-size="15" font-weight="700" text-anchor="start">专家并行（EP）里一个 MoE 层怎么走</text>
+<text x="24" y="54" fill="#94a3b8" font-size="10" font-weight="400" text-anchor="start">每层两次 all-to-all：dispatch 把 token 送到专家所在的卡，combine 再送回来加权求和</text>
+<rect x="55" y="110" width="180" height="46" rx="6" fill="#0f172a"/>
+<rect x="55" y="110" width="180" height="46" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="145.0" y="131.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">注意力 + 路由</text>
+<text x="145.0" y="145.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">本卡 token 选 top-k 专家</text>
+<rect x="55" y="228" width="180" height="46" rx="6" fill="#0f172a"/>
+<rect x="55" y="228" width="180" height="46" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="145.0" y="249.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">专家 0、1</text>
+<text x="145.0" y="263.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">只跑分到自己的 token</text>
+<rect x="55" y="314" width="180" height="46" rx="6" fill="#0f172a"/>
+<rect x="55" y="314" width="180" height="46" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="145.0" y="335.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">加权求和 + 残差</text>
+<text x="145.0" y="349.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">按路由权重合并 k 份输出</text>
+<rect x="285" y="110" width="180" height="46" rx="6" fill="#0f172a"/>
+<rect x="285" y="110" width="180" height="46" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="375.0" y="131.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">注意力 + 路由</text>
+<text x="375.0" y="145.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">本卡 token 选 top-k 专家</text>
+<rect x="285" y="228" width="180" height="46" rx="6" fill="#0f172a"/>
+<rect x="285" y="228" width="180" height="46" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="375.0" y="249.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">专家 2、3</text>
+<text x="375.0" y="263.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">只跑分到自己的 token</text>
+<rect x="285" y="314" width="180" height="46" rx="6" fill="#0f172a"/>
+<rect x="285" y="314" width="180" height="46" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="375.0" y="335.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">加权求和 + 残差</text>
+<text x="375.0" y="349.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">按路由权重合并 k 份输出</text>
+<rect x="515" y="110" width="180" height="46" rx="6" fill="#0f172a"/>
+<rect x="515" y="110" width="180" height="46" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="605.0" y="131.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">注意力 + 路由</text>
+<text x="605.0" y="145.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">本卡 token 选 top-k 专家</text>
+<rect x="515" y="228" width="180" height="46" rx="6" fill="#0f172a"/>
+<rect x="515" y="228" width="180" height="46" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="605.0" y="249.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">专家 4、5</text>
+<text x="605.0" y="263.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">只跑分到自己的 token</text>
+<rect x="515" y="314" width="180" height="46" rx="6" fill="#0f172a"/>
+<rect x="515" y="314" width="180" height="46" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="605.0" y="335.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">加权求和 + 残差</text>
+<text x="605.0" y="349.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">按路由权重合并 k 份输出</text>
+<rect x="745" y="110" width="180" height="46" rx="6" fill="#0f172a"/>
+<rect x="745" y="110" width="180" height="46" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="835.0" y="131.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">注意力 + 路由</text>
+<text x="835.0" y="145.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">本卡 token 选 top-k 专家</text>
+<rect x="745" y="228" width="180" height="46" rx="6" fill="#0f172a"/>
+<rect x="745" y="228" width="180" height="46" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="835.0" y="249.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">专家 6、7</text>
+<text x="835.0" y="263.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">只跑分到自己的 token</text>
+<rect x="745" y="314" width="180" height="46" rx="6" fill="#0f172a"/>
+<rect x="745" y="314" width="180" height="46" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="835.0" y="335.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">加权求和 + 残差</text>
+<text x="835.0" y="349.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">按路由权重合并 k 份输出</text>
+<rect x="60" y="176" width="840" height="22" rx="11.0" fill="#0f172a"/>
+<rect x="60" y="176" width="840" height="22" rx="11.0" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1"/>
+<text x="480.0" y="190.5" fill="#fb923c" font-size="9" font-weight="600" text-anchor="middle">dispatch：第一次 all-to-all（每 token 发出 k 份隐藏向量）</text>
+<rect x="60" y="286" width="840" height="20" rx="10.0" fill="#0f172a"/>
+<rect x="60" y="286" width="840" height="20" rx="10.0" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1"/>
+<text x="480.0" y="299.0" fill="#fb923c" font-size="8" font-weight="600" text-anchor="middle">combine：第二次 all-to-all（收回 k 份专家输出）</text>
+<text x="480" y="404" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">DeepSeek-V3：58 个 MoE 层 → 一步 Decode 116 次 all-to-all；每 token 最多发到 4 个节点，先走 IB 再走 NVLink</text>
+</svg>

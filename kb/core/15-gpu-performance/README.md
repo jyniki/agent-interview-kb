@@ -44,6 +44,8 @@
 
 ### 2.1 H100 的存储层级
 
+![H100 的存储层级（寄存器、L1/共享内存、L2、HBM3）和 roofline：拐点约 295 FLOP/B](assets/gpu-roofline.svg)
+
 GPU 的计算单元在 SM（streaming multiprocessor）里。数据从 HBM 进来，经过 L2，进到每个 SM 的 L1/共享内存，再进寄存器参与计算。越靠近计算单元越快、越小。
 
 H100 SXM5 的各层容量（NVIDIA Hopper 架构博客和 H100 产品页，2026-11 查阅）：

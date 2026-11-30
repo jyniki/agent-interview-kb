@@ -267,6 +267,8 @@ b90: Mixtral 8.0，DeepSeek-V3 72.5；256 选 8 在 b=1/8/64/128/512 时读到 8
 
 ### 4.1 两次 all-to-all
 
+![专家并行里一个 MoE 层：dispatch 和 combine 两次 all-to-all](assets/moe-ep.svg)
+
 专家并行（Expert Parallelism，EP）把一层的 E 个专家分到 G 张卡上，每张卡放 E/G 个。一层 MoE 的执行顺序：
 
 ```text

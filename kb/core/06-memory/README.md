@@ -85,6 +85,8 @@ memory_{t+1} = update( memory_t, extract(turn_t) )
 
 ### 2.3 MemGPT：分层存储与换页
 
+![MemGPT 的主上下文（系统指令、工作上下文、FIFO 队列）和外部上下文（recall、archival）](assets/memgpt-tiers.svg)
+
 MemGPT（Packer 等，2023-10）用操作系统的虚拟内存打比方：上下文窗口是主存，外部存储是磁盘，系统在两层之间换入换出，让模型“看起来”有更大的内存。这个比喻直接引出两个问题：换入什么（检索），换出什么（写入和压缩）。
 
 论文把存储分成两层、五个部分：

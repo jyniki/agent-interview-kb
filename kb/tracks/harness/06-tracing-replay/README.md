@@ -63,6 +63,8 @@ OpenTelemetry（OTel）的 Traces 概念文档把 Trace 定义为一个请求走
 
 ### 2.2 从 Span 树算耗时
 
+![一次 Agent 运行的 Span 时间轴：并行的工具调用、关键路径、出错的 Span，以及头部与尾部采样](assets/trace-tree.svg)
+
 **问题**：一个任务跑了 8 秒，慢在模型、工具还是 Harness 自己？
 
 把 Span 树看成区间的嵌套。记 d(s) 为 Span s 的时长，children(s) 为它的直接子 Span。定义 s 的**自身耗时**为：s 存在、但没有任何直接子 Span 在运行的时间。

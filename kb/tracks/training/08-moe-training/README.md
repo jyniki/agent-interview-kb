@@ -49,6 +49,8 @@ DP、TP、PP、ZeRO 的基本推导在 [07 章第 3、4 节](../07-training-syst
 
 ### 2.1 定义
 
+![MoE 层的一次前向：路由器选 top-k，专家有容量上限，被丢弃的分配只走残差](assets/moe-routing.svg)
+
 Shazeer 等 2017 把 MoE 层写成 `y = Σ_i G(x)_i E_i(x)`（式 1）：G 是门控网络的输出，E_i 是第 i 个专家。G(x)_i = 0 的专家不用算，省计算靠的就是 G 的稀疏性。
 
 门控的做法（式 2–5）：

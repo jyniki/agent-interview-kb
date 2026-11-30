@@ -45,6 +45,8 @@ Agent 跑十几步以后，每一步送给模型的输入都是 Harness 拼出�
 
 ### 2.1 六个组成部分
 
+![上下文的六个组成部分，以及清理、外置、摘要、重置四种压缩手段](assets/context-assembly.svg)
+
 Anthropic 把 context engineering 定义为：在推理时挑选并维护最优的一组 token。它是 prompt engineering 的延伸：prompt 写一次，上下文每次调用都要重新挑。
 
 | 部分 | 变化频率 | 怎么增长 | 排列与预算原则 |

@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#64748b"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker></defs>
+<rect width="960" height="440" rx="14" fill="#020617"/>
+<rect width="960" height="440" rx="14" fill="url(#grid)"/>
+<path d="M 160 124 L 218 210" fill="none" stroke="#64748b" stroke-width="1" marker-end="url(#ah0)"/>
+<path d="M 160 190 L 218 210" fill="none" stroke="#64748b" stroke-width="1" marker-end="url(#ah0)"/>
+<path d="M 160 256 L 218 210" fill="none" stroke="#64748b" stroke-width="1" marker-end="url(#ah0)"/>
+<path d="M 160 322 L 218 210" fill="none" stroke="#64748b" stroke-width="1" marker-end="url(#ah0)"/>
+<path d="M 370 210 L 448 123" fill="none" stroke="#22d3ee" stroke-width="1" marker-end="url(#ah1)"/>
+<path d="M 370 210 L 448 193" fill="none" stroke="#22d3ee" stroke-width="1" marker-end="url(#ah1)"/>
+<path d="M 370 210 L 448 263" fill="none" stroke="#22d3ee" stroke-width="1" marker-end="url(#ah1)"/>
+<path d="M 370 210 L 448 333" fill="none" stroke="#22d3ee" stroke-width="1" marker-end="url(#ah1)"/>
+<path d="M 620 123 L 698 210" fill="none" stroke="#34d399" stroke-width="1" marker-end="url(#ah2)"/>
+<path d="M 620 193 L 698 210" fill="none" stroke="#34d399" stroke-width="1" marker-end="url(#ah2)"/>
+<path d="M 620 263 L 698 210" fill="none" stroke="#34d399" stroke-width="1" marker-end="url(#ah2)"/>
+<path d="M 620 333 L 698 210" fill="none" stroke="#34d399" stroke-width="1" marker-end="url(#ah2)"/>
+<text x="24" y="34" fill="white" font-size="15" font-weight="700" text-anchor="start">MoE 层的一次前向</text>
+<text x="24" y="54" fill="#94a3b8" font-size="10" font-weight="400" text-anchor="start">路由器给每个 token 选 top-k 专家；超过容量的分配被丢弃，被丢的 token 只走残差</text>
+<rect x="40" y="100" width="120" height="48" rx="6" fill="#0f172a"/>
+<rect x="40" y="100" width="120" height="48" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="100.0" y="121.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">token 1</text>
+<text x="100.0" y="135.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">隐藏向量 x</text>
+<rect x="40" y="166" width="120" height="48" rx="6" fill="#0f172a"/>
+<rect x="40" y="166" width="120" height="48" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="100.0" y="187.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">token 2</text>
+<text x="100.0" y="201.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">隐藏向量 x</text>
+<rect x="40" y="232" width="120" height="48" rx="6" fill="#0f172a"/>
+<rect x="40" y="232" width="120" height="48" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="100.0" y="253.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">token 3</text>
+<text x="100.0" y="267.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">隐藏向量 x</text>
+<rect x="40" y="298" width="120" height="48" rx="6" fill="#0f172a"/>
+<rect x="40" y="298" width="120" height="48" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="100.0" y="319.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">token 4</text>
+<text x="100.0" y="333.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">隐藏向量 x</text>
+<rect x="220" y="150" width="150" height="120" rx="6" fill="#0f172a"/>
+<rect x="220" y="150" width="150" height="120" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="295.0" y="182.5" fill="white" font-size="12" font-weight="600" text-anchor="middle">路由器</text>
+<text x="295.0" y="196.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">p = softmax(W_r · x)</text>
+<text x="295.0" y="209.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">取 top-k（k = 2）</text>
+<text x="295.0" y="222.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle"></text>
+<text x="295.0" y="235.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">门控值 g 只经选中的</text>
+<text x="295.0" y="248.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">专家传梯度</text>
+<rect x="450" y="96" width="170" height="54" rx="6" fill="#0f172a"/>
+<rect x="450" y="96" width="170" height="54" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="535.0" y="114.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">专家 1</text>
+<text x="535.0" y="128.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">容量 C = 3</text>
+<text x="535.0" y="141.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">已满 3/3</text>
+<rect x="450" y="166" width="170" height="54" rx="6" fill="#0f172a"/>
+<rect x="450" y="166" width="170" height="54" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="535.0" y="184.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">专家 2</text>
+<text x="535.0" y="198.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">容量 C = 3</text>
+<text x="535.0" y="211.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">2/3</text>
+<rect x="450" y="236" width="170" height="54" rx="6" fill="#0f172a"/>
+<rect x="450" y="236" width="170" height="54" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="535.0" y="254.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">专家 3</text>
+<text x="535.0" y="268.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">容量 C = 3</text>
+<text x="535.0" y="281.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">超出 → 丢弃 1 个</text>
+<rect x="450" y="306" width="170" height="54" rx="6" fill="#0f172a"/>
+<rect x="450" y="306" width="170" height="54" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="535.0" y="324.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">专家 4</text>
+<text x="535.0" y="338.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">容量 C = 3</text>
+<text x="535.0" y="351.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">1/3</text>
+<rect x="700" y="150" width="220" height="120" rx="6" fill="#0f172a"/>
+<rect x="700" y="150" width="220" height="120" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="810.0" y="182.5" fill="white" font-size="12" font-weight="600" text-anchor="middle">合并输出</text>
+<text x="810.0" y="196.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">y = x + Σ g_i · E_i(x)</text>
+<text x="810.0" y="209.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle"></text>
+<text x="810.0" y="222.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">被丢弃的分配：g 置 0</text>
+<text x="810.0" y="235.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">不重新归一化</text>
+<text x="810.0" y="248.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">全被丢的 token：y = x</text>
+<rect x="40" y="392" width="880" height="36" rx="6" fill="#0f172a"/>
+<rect x="40" y="392" width="880" height="36" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="480.0" y="413.5" fill="white" font-size="9" font-weight="600" text-anchor="middle">负载均衡：辅助损失 α · E · Σ f_i · P_i（均匀时等于 α）· router z-loss 压住 logits · DeepSeek-V3 用逐专家偏置、不加损失</text>
+<text x="480" y="380" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">C = ⌈CF · k · T / E⌉：均匀随机路由下，CF 1.0 / 1.25 / 2.0 的丢弃率约 3.45% / 0.01% / 0</text>
+</svg>

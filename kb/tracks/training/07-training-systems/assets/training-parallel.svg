@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="460" viewBox="0 0 960 460" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern></defs>
+<rect width="960" height="460" rx="14" fill="#020617"/>
+<rect width="960" height="460" rx="14" fill="url(#grid)"/>
+<text x="24" y="34" fill="white" font-size="15" font-weight="700" text-anchor="start">训练并行：切什么、通信什么</text>
+<text x="24" y="54" fill="#94a3b8" font-size="10" font-weight="400" text-anchor="start">DP 切数据、TP 切层内矩阵、PP 按层切段；ZeRO 在 DP 的基础上把模型状态也切开</text>
+<rect x="40" y="90" width="280" height="96" rx="6" fill="#0f172a"/>
+<rect x="40" y="90" width="280" height="96" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="180.0" y="122.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">数据并行 DP</text>
+<text x="180.0" y="137.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">每卡完整模型，切 batch</text>
+<text x="180.0" y="151.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">每步梯度 all-reduce</text>
+<text x="180.0" y="165.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">每卡 16Ψ 模型状态</text>
+<rect x="340" y="90" width="280" height="96" rx="6" fill="#0f172a"/>
+<rect x="340" y="90" width="280" height="96" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="480.0" y="122.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">张量并行 TP</text>
+<text x="480.0" y="137.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">切每层内的矩阵（列切 + 行切）</text>
+<text x="480.0" y="151.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">每层前向、反向各一次 all-reduce</text>
+<text x="480.0" y="165.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">要高带宽，放节点内</text>
+<rect x="640" y="90" width="280" height="96" rx="6" fill="#0f172a"/>
+<rect x="640" y="90" width="280" height="96" rx="6" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1.5"/>
+<text x="780.0" y="122.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">流水线并行 PP</text>
+<text x="780.0" y="137.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">按层切成 p 段</text>
+<text x="780.0" y="151.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">段之间点对点传激活和梯度</text>
+<text x="780.0" y="165.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">气泡 (p−1)/m</text>
+<text x="480" y="214" fill="white" font-size="10" font-weight="400" text-anchor="middle">ZeRO：数据并行度 N_d 张卡上，每卡模型状态（BF16 混合精度 + Adam，16 字节/参数）</text>
+<text x="40" y="256" fill="white" font-size="10" font-weight="400" text-anchor="start">普通 DP</text>
+<rect x="230" y="242" width="480" height="22" rx="3" fill="rgba(76,29,149,0.4)" stroke="#a78bfa"/>
+<text x="470" y="257" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">参数 2 · 梯度 2 · 优化器状态 12（字节/参数）</text>
+<text x="722" y="257" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">16Ψ</text>
+<text x="40" y="302" fill="white" font-size="10" font-weight="400" text-anchor="start">ZeRO-1  切优化器</text>
+<rect x="230" y="288" width="120" height="22" rx="3" fill="rgba(76,29,149,0.4)" stroke="#a78bfa"/>
+<rect x="350" y="288" width="45.0" height="22" rx="3" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<text x="407.0" y="303" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">4Ψ + 12Ψ/N_d = 5.5Ψ（N_d = 8）</text>
+<text x="40" y="348" fill="white" font-size="10" font-weight="400" text-anchor="start">ZeRO-2  再切梯度</text>
+<rect x="230" y="334" width="60" height="22" rx="3" fill="rgba(76,29,149,0.4)" stroke="#a78bfa"/>
+<rect x="290" y="334" width="52.5" height="22" rx="3" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<text x="354.5" y="349" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">2Ψ + 14Ψ/N_d = 3.75Ψ（N_d = 8）</text>
+<text x="40" y="394" fill="white" font-size="10" font-weight="400" text-anchor="start">ZeRO-3  再切参数</text>
+<rect x="230" y="380" width="60.0" height="22" rx="3" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<text x="302.0" y="395" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">16Ψ/N_d = 2Ψ（N_d = 8）</text>
+<rect x="720" y="424" width="16" height="10" rx="2" fill="rgba(76,29,149,0.4)" stroke="#a78bfa"/>
+<text x="742" y="433" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="start">每卡完整一份</text>
+<rect x="830" y="424" width="16" height="10" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<text x="852" y="433" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="start">切成 1/N_d</text>
+</svg>

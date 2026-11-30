@@ -365,6 +365,8 @@ H100 最小块：NVLink 2200，IB 19800 token
 
 ### 4.2 Ring Attention：KV 沿环传，和计算重叠
 
+![Ring Attention 的 KV 环形传递和 Ulysses 的两次 all-to-all](assets/context-parallel.svg)
+
 **切分**。Liu 等（2310.01889）把序列切成 P 块，第 r 张卡持有第 r 块的 Q、K、V。注意力的外层循环是 query 块，内层循环是 KV 块。内层循环可以按任意顺序算，只要按在线 softmax 的方式合并统计量（[core/15 第 5.2 节](../../../core/15-gpu-performance/README.md#52-分块与在线-softmax)）。于是每张卡留着自己的 Q，KV 块沿环传：第 t 步，卡 r 用手里的 KV 块（来自卡 r − t）算注意力，同时把它发给卡 r + 1、从卡 r − 1 收下一块。P − 1 步后，每个 Q 块都见过了所有 KV 块。
 
 **重叠条件**（论文第 3 节）。一块 c 个 token、隐藏维 d：

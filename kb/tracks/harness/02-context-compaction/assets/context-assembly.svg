@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#64748b"/></marker></defs>
+<rect width="960" height="440" rx="14" fill="#020617"/>
+<rect width="960" height="440" rx="14" fill="url(#grid)"/>
+<path d="M 40 170 L 382 170" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 382 170 L 862 170" stroke="#fb7185" stroke-width="1" stroke-dasharray="4,3"/>
+<path d="M 247 276 L 263 276" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 472 276 L 488 276" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 697 276 L 713 276" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#ah0)"/>
+<text x="24" y="34" fill="white" font-size="15" font-weight="700" text-anchor="start">上下文由什么组成，压缩时动哪一段</text>
+<text x="24" y="54" fill="#94a3b8" font-size="10" font-weight="400" text-anchor="start">固定前缀放最前、只追加；增长主要来自工具结果，按损失从小到大依次清理、外置、摘要、重置</text>
+<rect x="40" y="96" width="86" height="60" rx="6" fill="#0f172a"/>
+<rect x="40" y="96" width="86" height="60" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="83.0" y="123.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">工具定义</text>
+<text x="83.0" y="137.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">跨请求稳定</text>
+<rect x="132" y="96" width="134" height="60" rx="6" fill="#0f172a"/>
+<rect x="132" y="96" width="134" height="60" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="199.0" y="123.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">系统提示 / 项目规则</text>
+<text x="199.0" y="137.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">跨请求稳定</text>
+<rect x="272" y="96" width="104" height="60" rx="6" fill="#0f172a"/>
+<rect x="272" y="96" width="104" height="60" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="324.0" y="123.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">长期记忆</text>
+<text x="324.0" y="137.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">按检索注入，有上限</text>
+<rect x="382" y="96" width="104" height="60" rx="6" fill="#0f172a"/>
+<rect x="382" y="96" width="104" height="60" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="434.0" y="123.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">模型输出</text>
+<text x="434.0" y="137.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">每步 + a</text>
+<rect x="492" y="96" width="264" height="60" rx="6" fill="#0f172a"/>
+<rect x="492" y="96" width="264" height="60" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="624.0" y="123.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">工具结果</text>
+<text x="624.0" y="137.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">每步 + r，动辄上千 token</text>
+<rect x="762" y="96" width="104" height="60" rx="6" fill="#0f172a"/>
+<rect x="762" y="96" width="104" height="60" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="814.0" y="123.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">当前指令</text>
+<text x="814.0" y="137.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">放末尾</text>
+<text x="211" y="186" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">固定前缀 P：顺序和序列化固定，KV Cache 能复用</text>
+<text x="622" y="186" fill="#fb7185" font-size="9" font-weight="400" text-anchor="middle">逐步累积：只追加；压缩点之后的缓存要重写</text>
+<rect x="40" y="234" width="205" height="84" rx="6" fill="#0f172a"/>
+<rect x="40" y="234" width="205" height="84" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="142.5" y="268.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">清理</text>
+<text x="142.5" y="282.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">旧工具结果 → 占位符</text>
+<text x="142.5" y="295.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">能找回：原文在日志里</text>
+<rect x="265" y="234" width="205" height="84" rx="6" fill="#0f172a"/>
+<rect x="265" y="234" width="205" height="84" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="367.5" y="268.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">外置</text>
+<text x="367.5" y="282.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">原文写文件，上下文留路径</text>
+<text x="367.5" y="295.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">能找回：按路径读回</text>
+<rect x="490" y="234" width="205" height="84" rx="6" fill="#0f172a"/>
+<rect x="490" y="234" width="205" height="84" rx="6" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="592.5" y="268.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">摘要</text>
+<text x="592.5" y="282.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">早期轮次换成一段摘要</text>
+<text x="592.5" y="295.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">只有原文另存才能找回</text>
+<rect x="715" y="234" width="205" height="84" rx="6" fill="#0f172a"/>
+<rect x="715" y="234" width="205" height="84" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="817.5" y="268.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">重置</text>
+<text x="817.5" y="282.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">新会话 + 结构化交接文件</text>
+<text x="817.5" y="295.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">只保留交接文件里的字段</text>
+<text x="480" y="220" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">不够再往右：损失越来越大</text>
+<rect x="40" y="346" width="880" height="64" rx="6" fill="#0f172a"/>
+<rect x="40" y="346" width="880" height="64" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="480.0" y="375.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">上下文不是唯一的状态：Event Log + Checkpoint</text>
+<text x="480.0" y="390.5" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">所有调用和结果写进事件日志；恢复时按日志重建，有副作用的步骤不重新执行（见第 4 节）</text>
+</svg>

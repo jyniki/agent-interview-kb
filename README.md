@@ -7,6 +7,8 @@ Agent 算法工程师面试知识库，附带一个学习教练 Agent Skill。
 
 > **内容状态**：47 个知识章节（通用层 16 章，training、harness、evaluation、inference 四个方向 31 章）、8 道系统设计整题、26 道手撕题、13 篇论文精读和 4 篇面试方法，共 542 道题。每个知识章都写成技术文档：从定义推导、可运行的最小实现、数值例子和常见坑，全库 401 段代码和 26 份手撕题参考实现由脚本逐段运行验证。各部分情况见 [知识地图](kb/00-roadmap.md#内容状态)。欢迎[贡献](CONTRIBUTING.md)。
 
+![agent-interview-kb 的组成：通用层、四个垂类方向、设计题、手撕题、论文、方法，以及学习教练 skill 和仓库外的个人数据](assets/overview.svg)
+
 ## 适合谁
 
 准备以下岗位面试的人：
@@ -104,6 +106,8 @@ skill 的做法基于这些研究（出处见 [scoring.md](skills/interview-coac
 | `events.jsonl` | 事件日志：学完章节、每次作答、自己记下的面试题 |
 
 每道题的复习状态不单独保存，每次运行都从 `events.jsonl` 按日期重放算出。记错了用 `coach.py undo` 撤销，补记前几天的作答加 `--date`，排期都会自动重算。
+
+![interview-coach 的数据流：写入命令追加事件，replay 按日期重放算出复习状态，只读命令从重放结果出发](assets/coach-dataflow.svg)
 
 题目靠题号关联，知识库更新后已有记录照常可用。
 

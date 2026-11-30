@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="450" viewBox="0 0 960 450" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker></defs>
+<rect width="960" height="450" rx="14" fill="#020617"/>
+<rect width="960" height="450" rx="14" fill="url(#grid)"/>
+<rect x="20" y="78" width="450" height="352" rx="12" fill="rgba(8,51,68,0.06)" stroke="#22d3ee" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="32" y="95" fill="#22d3ee" font-size="10" font-weight="600" text-anchor="start">vLLM：链式块哈希（块大小 B = 4）</text>
+<path d="M 86 176 L 86 222" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ah0)"/>
+<path d="M 190 176 L 190 222" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ah0)"/>
+<rect x="490" y="78" width="450" height="352" rx="12" fill="rgba(6,78,59,0.06)" stroke="#34d399" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="502" y="95" fill="#34d399" font-size="10" font-weight="600" text-anchor="start">SGLang：RadixAttention 基数树</text>
+<path d="M 715 156 L 715 180 L 595 180 L 595 204" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 715 180 L 835 180 L 835 204" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 595 250 L 595 298" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 835 250 L 835 298" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ah0)"/>
+<text x="24" y="34" fill="white" font-size="15" font-weight="700" text-anchor="start">两种前缀缓存怎么命中</text>
+<text x="24" y="54" fill="#94a3b8" font-size="10" font-weight="400" text-anchor="start">vLLM 按整块哈希、第一次不命中就停；SGLang 用基数树按 token 匹配，共享前缀活得最久</text>
+<text x="40" y="122" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">请求 1</text>
+<text x="40" y="232" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">请求 2（块 2 内容不同）</text>
+<rect x="40" y="132" width="92" height="44" rx="6" fill="#0f172a"/>
+<rect x="40" y="132" width="92" height="44" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="86.0" y="152.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">块 0</text>
+<text x="86.0" y="165.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">h0 = H(salt, token)</text>
+<rect x="144" y="132" width="92" height="44" rx="6" fill="#0f172a"/>
+<rect x="144" y="132" width="92" height="44" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="190.0" y="152.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">块 1</text>
+<text x="190.0" y="165.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">h1 = H(h0, token)</text>
+<rect x="248" y="132" width="92" height="44" rx="6" fill="#0f172a"/>
+<rect x="248" y="132" width="92" height="44" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="294.0" y="152.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">块 2</text>
+<text x="294.0" y="165.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">h2 = H(h1, token)</text>
+<rect x="352" y="132" width="92" height="44" rx="6" fill="#0f172a"/>
+<rect x="352" y="132" width="92" height="44" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="398.0" y="152.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">块 3</text>
+<text x="398.0" y="165.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">h3 = H(h2, token)</text>
+<rect x="40" y="242" width="92" height="44" rx="6" fill="#0f172a"/>
+<rect x="40" y="242" width="92" height="44" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="86.0" y="262.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">块 0</text>
+<text x="86.0" y="275.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">命中，引用 +1</text>
+<rect x="144" y="242" width="92" height="44" rx="6" fill="#0f172a"/>
+<rect x="144" y="242" width="92" height="44" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="190.0" y="262.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">块 1</text>
+<text x="190.0" y="275.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">命中，引用 +1</text>
+<rect x="248" y="242" width="92" height="44" rx="6" fill="#0f172a"/>
+<rect x="248" y="242" width="92" height="44" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="294.0" y="262.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">块 2</text>
+<text x="294.0" y="275.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">不命中</text>
+<rect x="352" y="242" width="92" height="44" rx="6" fill="#0f172a"/>
+<rect x="352" y="242" width="92" height="44" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="398.0" y="262.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">块 3</text>
+<text x="398.0" y="275.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">之后全部重算</text>
+<text x="245" y="312" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">只缓存写满的块：命中长度是 B 的整数倍，最多丢 B − 1 个 token</text>
+<text x="245" y="330" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">第 i 个 token 改了：所在的整块和之后全部失效</text>
+<text x="245" y="348" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">释放的块进 LRU 空闲队列，保留哈希，还能被命中</text>
+<text x="245" y="366" fill="#fb7185" font-size="8" font-weight="400" text-anchor="middle">cache_salt 注入第一块：只有同一租户能共享</text>
+<rect x="640" y="112" width="150" height="44" rx="6" fill="#0f172a"/>
+<rect x="640" y="112" width="150" height="44" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="715.0" y="131.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">根</text>
+<text x="715.0" y="145.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">共享系统提示 + 工具</text>
+<rect x="520" y="206" width="150" height="44" rx="6" fill="#0f172a"/>
+<rect x="520" y="206" width="150" height="44" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="595.0" y="225.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">会话 A 第 1 轮</text>
+<text x="595.0" y="239.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle"></text>
+<rect x="760" y="206" width="150" height="44" rx="6" fill="#0f172a"/>
+<rect x="760" y="206" width="150" height="44" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="835.0" y="225.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">会话 B 第 1 轮</text>
+<text x="835.0" y="239.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle"></text>
+<rect x="520" y="300" width="150" height="44" rx="6" fill="#0f172a"/>
+<rect x="520" y="300" width="150" height="44" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="595.0" y="319.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">会话 A 第 2 轮</text>
+<text x="595.0" y="333.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">叶子：最先被淘汰</text>
+<rect x="760" y="300" width="150" height="44" rx="6" fill="#0f172a"/>
+<rect x="760" y="300" width="150" height="44" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="835.0" y="319.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">新请求</text>
+<text x="835.0" y="333.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">最长前缀匹配</text>
+<text x="715" y="372" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">页大小默认 1 token：匹配可以停在任意位置，边会被拆成两段</text>
+<text x="715" y="390" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">LRU 只淘汰叶子：公共祖先要等子节点都没了才会被淘汰</text>
+<text x="715" y="408" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">调度：最长共享前缀优先，命中高但可能饿死冷门前缀</text>
+</svg>

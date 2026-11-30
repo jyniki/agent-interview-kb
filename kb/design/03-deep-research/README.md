@@ -265,22 +265,7 @@ assert np.percentile(slow.sum(1), 90) > 1.2 * np.percentile(single, 90)
 
 ## 4 架构
 
-```mermaid
-flowchart TB
-    U["用户问题"] --> C["澄清：范围、时间段、对比对象"]
-    C --> P["主 Agent：写研究计划<br/>子问题 + 每个要的证据 + 预算档"]
-    P --> S["调度器：任务槽位、子 Agent 池、<br/>预算与超时"]
-    S --> A["子 Agent A：搜索、阅读、写笔记"]
-    S --> B["子 Agent B"]
-    S --> N["子 Agent N"]
-    A --> M["主 Agent：合并覆盖表、<br/>找缺口与冲突、判是否继续"]
-    B --> M
-    N --> M
-    M -->|"有缺口且预算够"| S
-    M -->|停止| W["写报告：结论、分节、引用 ID"]
-    W --> V["核查：快照比对 → 模型判定 →<br/>删句或标『未找到依据』"]
-    V --> O["报告：结论、引用、分歧、缺口"]
-```
+![Deep Research 主循环：计划、调度、子 Agent 并行取证、合并判断缺口、写报告、引用核查](assets/deep-research.svg)
 
 | 模块 | 职责 | 关键设计 | 失败时怎样 |
 |---|---|---|---|
