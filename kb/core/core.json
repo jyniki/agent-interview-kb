@@ -62,6 +62,11 @@
       "minutes": 150
     },
     {
+      "id": "core/16-data-engineering",
+      "title": "数据工程：清洗、去重、去污染与标注质量",
+      "minutes": 180
+    },
+    {
       "id": "core/11-post-training-basics",
       "title": "后训练入门：SFT 与偏好优化",
       "minutes": 180

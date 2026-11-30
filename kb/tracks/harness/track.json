@@ -51,6 +51,12 @@
       "title": "Coding Agent 与 Computer-Use Agent",
       "minutes": 210,
       "weight": 2
+    },
+    {
+      "id": "harness/08-multi-agent-runtime",
+      "title": "多 Agent 运行时：调度、交接与故障恢复",
+      "minutes": 180,
+      "weight": 2
     }
   ]
 }

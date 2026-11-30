@@ -1,0 +1,1010 @@
+# 多 Agent 运行时：调度、交接与故障恢复
+
+> 层级：垂类 · harness · 预计 180 分钟 · 题目：[questions.md](questions.md)
+> 前置：[harness/01 Agent Loop 与 Harness 的边界](../01-loop-and-harness/README.md)、[harness/02 上下文装配、压缩与断点续跑](../02-context-compaction/README.md)、[harness/04 工具注册、路由、并发与错误恢复](../04-tool-orchestration/README.md)、[core/08 多 Agent 系统](../../../core/08-multi-agent/README.md)
+
+## 1 这一章解决什么问题
+
+[core/08](../../../core/08-multi-agent/README.md) 回答的是“该不该拆、拆成什么拓扑、会以什么方式失败”。这一章假设已经决定拆了，回答 Harness 怎么把一棵任务树跑起来：主 Agent 怎么派发子 Agent、交接包里放什么、结果怎么收回来合并；并发和预算怎么在树上分；子 Agent 超时、崩溃、死循环、返回格式错时怎么办；进程崩了怎么只重跑失败的那棵子树；用户取消时怎么让所有在跑的子 Agent 停下来；出了问题怎么在 Trace 里找到是哪个子 Agent。
+
+单 Agent 的 Harness 已经处理过其中很多机制：步数上限和终止（[harness/01](../01-loop-and-harness/README.md)）、事件日志与恢复（[harness/02 第 4 节](../02-context-compaction/README.md#4-event-logcheckpoint-与-resume)）、超时重试与幂等（[harness/04 第 6 节](../04-tool-orchestration/README.md#6-超时重试与幂等)）、限流熔断（[harness/05](../05-gateway-reliability/README.md)）、Span 模型（[harness/06](../06-tracing-replay/README.md)）。这一章只讲它们放到“任务树”上多出来的问题：
+
+- 一个调用变成了一棵子树，超时、取消、预算要沿着树往下传，结果要沿着树往上合；
+- 子 Agent 自己是一个循环，可能跑几分钟、花几十步，故障形态比一次工具调用多；
+- 同一层的多个子 Agent 并发，共享预算、并发槽和写入目标；
+- 恢复的单位从“一步”变成“一棵子树”。
+
+学完你应该能：
+
+- 区分同步调用、并行 fan-out/fan-in、异步队列三种派发方式，写出一份带运行时字段的交接包；
+- 推导“只等前 k 个”“截止时间”“对冲请求”三种等待策略下的期望完成时间和额外成本；
+- 把并发上限和 token 预算分到主、子 Agent，说出嵌套 fan-out 为什么会死锁；
+- 设计一个对重复、乱序、越权写都安全的结果合并层；
+- 给子 Agent 的四类故障分别定处理策略，用检查点只重跑失败的子树；
+- 用结构化并发和截止时间传递取消信号，识别孤儿任务；
+- 组织任务树的 Trace，把成本和失败归因到具体的子 Agent；
+- 说清 MCP 和 A2A 在运行时里各管哪一段，以及远端子 Agent 的取消和恢复有什么不同。
+
+**本章符号**（后文沿用）：
+
+| 符号 | 含义 |
+|---|---|
+| n | 一次 fan-out 派出的子 Agent 数 |
+| T_i | 第 i 个子 Agent 的耗时，随机变量；T_(k) 是第 k 个完成的耗时（次序统计量） |
+| μ | 单个子 Agent 耗时的均值 |
+| H_m | 调和数 1 + 1/2 + … + 1/m，H_0 = 0 |
+| D | 截止时间：到点不再等，用已完成的结果继续 |
+| h | 对冲阈值：子任务跑了 h 秒还没完成，再派一个副本 |
+| K | 一棵任务树能同时占用的并发槽数 |
+| B | 一棵任务树的总预算（美元或 token） |
+| W | 不拆时一个 Agent 串行做完的工作量（秒） |
+| a | 每个子 Agent 的固定开销：装配上下文、读交接包、写总结 |
+| b | 主 Agent 汇总一份子结果的开销 |
+
+---
+
+## 2 执行语义：派发、交接包与结果回收
+
+### 2.1 三种派发方式
+
+| 方式 | 主 Agent 在等什么 | 子 Agent 结果怎么回来 | 典型实现 | 适合 |
+|---|---|---|---|---|
+| 同步调用 | 等这一个子 Agent 跑完 | 作为一次工具结果写回主 Agent 的上下文 | 子 Agent 包成工具（agents-as-tools） | 子任务之间有依赖，要串行 |
+| 并行 fan-out / fan-in | 等这一批（全部、前 k 个或到截止时间） | 一批结果合并后一次性写回 | 一轮里发多个子 Agent 调用；LangGraph 的 `Send` | 互相独立的只读调研 |
+| 异步队列 | 不等；派完继续做别的，之后轮询或被通知 | 写进外部存储或任务系统，主 Agent 之后去取 | 任务队列；MCP Tasks；A2A 的推送通知 | 跑几十分钟以上、或跨进程跨组织的子任务 |
+
+三种方式在 Harness 里的差别是“谁持有子 Agent 的生命周期”。同步和 fan-out 时，子 Agent 活在主 Agent 的这一步里，主 Agent 这一步结束，子 Agent 必须都已结束（第 7 节的结构化并发）。异步队列时，子 Agent 的生命周期在任务系统里，主 Agent 这一步结束后它还在跑，取消、超时、恢复都要靠任务 ID 去找它。
+
+Anthropic 的多 Agent 研究系统（2025-06）用的是第二种：主 Agent 并行启动 3 到 5 个子 Agent，每个子 Agent 自己也并行调用 3 个以上工具。文中写明当前是同步执行，主 Agent 等一批子 Agent 全部完成才继续，并把这列为瓶颈：主 Agent 没法中途引导子 Agent，子 Agent 之间没法协调，整个系统可能被一个还在搜索的子 Agent 卡住。文中也说改成异步会带来结果协调、状态一致性和错误跨子 Agent 传播的问题。文中报告两层并行一起把复杂查询的研究时间缩短了最多 90%。
+
+**交接（handoff）和子 Agent 当工具是两种不同的语义**。OpenAI Agents SDK 文档（2026-11-30 查阅）把两者分开：
+
+- handoff 对模型表现为一个工具，默认名字是 `transfer_to_<agent 名>`。调用后接手方“接管对话”，默认看到之前完整的对话历史；`input_filter` 可以改写接手方收到的历史。文档写明 handoff 发生在同一次 run 之内。控制权转移了，原 Agent 不会再拿回结果做汇总。
+- `Agent.as_tool()` 把一个 Agent 包成工具，中心 Agent 调用它但不交出控制权。嵌套的 run 是独立的：文档写明父 run 的对话状态不会自动继承，默认只收到一个字符串参数 `input`；`custom_output_extractor` 可以在结果交回中心 Agent 之前改写它。
+
+所以“主 Agent 拆分、汇总”的结构对应的是 `as_tool` 这一类：子 Agent 只拿到主 Agent 写的交接包，交回一份结果。handoff 更接近“转接”：客服分诊把对话转给退款 Agent，之后由退款 Agent 直接回答用户。本章后文说的派发都指前一种。
+
+### 2.2 交接包里放什么
+
+[core/08 第 4.1 节](../../../core/08-multi-agent/README.md#41-三种方式) 给了交接内容的四要素：目标、输出格式、可用工具和资料范围、任务边界。这四项是写给模型看的。运行时还要在同一个交接包里放一组写给 Harness 看的字段，子 Agent 的循环靠它们知道自己能花多少、什么时候必须停、能写什么：
+
+| 字段 | 例子 | 谁用它 | 缺了会怎样 |
+|---|---|---|---|
+| `task_path` | `root/research/C2` | Trace、检查点、幂等键 | 恢复时分不清哪个子任务做完了 |
+| `attempt` | `2` | 去重、成本归因 | 重试的花费和首跑混在一起 |
+| `deadline` | 绝对时间戳 | 子 Agent 的每个调用算剩余时间 | 子 Agent 按自己的固定超时跑，父任务早就放弃了它 |
+| `budget` | 从父预算里预留的额度 | 子 Agent 的预算检查 | 多个子 Agent 共用父预算，超支上界随并发数增长 |
+| `max_steps` | `20` | 子 Agent 的终止条件 | 死循环一直跑到父预算耗尽 |
+| `tools` / `scopes` | 只读搜索；可写 `sources/C2` | 权限检查 | 子 Agent 拿到比任务需要更宽的权限 |
+| `output_schema` | `{summary, sources[], open_questions[]}` | 结果校验 | 返回自由文本，主 Agent 汇总时丢事实 |
+| `context_refs` | `store://run42/plan.json` | 子 Agent 按需读取 | 主 Agent 把大段材料塞进交接包，或者干脆不给 |
+
+`context_refs` 对应 Anthropic 文中的做法：子 Agent 把产物写进外部系统，只把轻量的引用交回主 Agent；主 Agent 的计划也存进记忆，上下文超过 200,000 token 被截断后还能取回。交接包里传引用不传全文，[core/08 第 4.2 节](../../../core/08-multi-agent/README.md#42-交接为什么会丢信息) 推导过这样做为什么不丢信息。
+
+两条约束：子 Agent 的 `scopes` 只能是主 Agent 权限的子集（[harness/02 第 7.3 节](../02-context-compaction/README.md#73-代价和适用条件)）；`budget` 和 `deadline` 是从父节点切出来的，不是另给的，所以整棵树的花费和时间天然有上界（第 4 节、第 7 节）。
+
+### 2.3 结果怎么回收与合并
+
+fan-in 时，主 Agent 收到 n 份结果。合并有两种做法：
+
+1. **交给模型合并**：把 n 份结构化结果都写进主 Agent 的上下文，让它写最终答案。灵活，但每份结果都占上下文，n 大时主 Agent 的汇总本身就是一次长上下文调用（第 4.3 节的 b·n 项）。
+2. **先用代码合并，再交给模型**：结构化字段（来源列表、发现的实体、打分）用确定的规则合并，只把合并后的摘要交给模型。LangGraph 的 `Send` 就是这个形状：文档（2026-11-30 查阅）把它描述为 map-reduce 或 orchestrator-worker，条件边返回一组 `Send`，每个 `Send` 指定目标节点和那次调用的输入，这些调用并行运行；多个 worker 写同一个状态键时由 reducer 合并它们的更新。
+
+第二种做法要求合并规则对重复和乱序安全，第 5 节专门讲。结果校验放在合并之前：每份结果先按 `output_schema` 校验，不合格的走第 6 节的故障处理，不进入合并。
+
+## 3 fan-out 的等待策略：截断、截止与对冲
+
+### 3.1 推导
+
+[core/08 第 5.3 节](../../../core/08-multi-agent/README.md#53-并行的延迟最慢者决定关键路径) 给出了结论：同步等 n 个子 Agent 全部完成，期望耗时是 E[max T_i]，指数分布下等于 μ·H_n，随 n 对数增长；还用对数正态模拟了截止时间下的完成个数。这一节换三个角度：只等前 k 个、截止时间下的期望等待、对冲请求，并且算它们各自多花多少。
+
+**只等前 k 个**。T_i 独立同分布于均值 μ 的指数分布。第一个完成的等待是 n 个指数变量的最小值，均值 μ/n；由无记忆性，剩下 n−1 个从此刻起仍是独立的指数分布，下一个完成再等 μ/(n−1)；依此类推，第 k 个完成的时刻是前 k 段之和：
+
+```text
+E[T_(k)] = μ/n + μ/(n−1) + … + μ/(n−k+1) = μ · (H_n − H_{n−k})
+```
+
+k = n 时退化成 μ·H_n。省下的是最后 n−k 段：μ·H_{n−k}。n = 10、k = 8 时，H_10 − H_2 = 2.929 − 1.5 = 1.429，期望等待从 2.93μ 降到 1.43μ，少等 2 个就省了约一半。原因是最后几段最长：最后一段单独就是 μ/1。
+
+**截止时间 D**。总等待是 min(max T_i, D)。用 E[X] = ∫₀^∞ P(X > t) dt：
+
+```text
+E[min(max T_i, D)] = ∫₀^D P(max T_i > t) dt = ∫₀^D [1 − (1 − e^{−t/μ})^n] dt
+完成个数的期望 = n · P(T ≤ D) = n · (1 − e^{−D/μ})
+```
+
+第一个式子没有简单的闭式，数值积分即可。
+
+**对冲（hedged request）**。子任务跑到 h 秒还没完成，就派一个同样的副本，两者谁先完成用谁，然后取消另一个。由无记忆性，到 h 时原件剩余的时间仍是 Exp(μ)，副本也是 Exp(μ)，两者取最小是 Exp(μ/2)。所以单个子任务的完成时间 T' 的分布是：
+
+```text
+P(T' ≤ t) = 1 − e^{−t/μ}                          t ≤ h
+P(T' ≤ t) = 1 − e^{−h/μ} · e^{−2(t−h)/μ}           t > h
+E[T'] = E[min(T, h)] + P(T > h) · μ/2 = μ(1 − e^{−h/μ}) + e^{−h/μ} · μ/2 = μ · (1 − e^{−h/μ}/2)
+```
+
+n 个取最慢时，把 P(T' ≤ t)^n 代入 ∫[1 − F(t)^n] dt。每个子任务多发副本的概率是 P(T > h) = e^{−h/μ}。
+
+**对冲的成本**。按“Agent 运行秒数”计，原件和副本在 h 之后并跑到先完成者为止：
+
+```text
+E[成本] = E[min(T, h)] + P(T > h) · 2 · (μ/2) = μ(1 − e^{−h/μ}) + μ e^{−h/μ} = μ
+```
+
+指数分布下对冲不增加期望成本：多跑的副本恰好被提前结束的原件抵消。这个结论依赖无记忆性。耗时集中的分布正好相反：设 T 均匀分布在 40 到 80 秒，h = 60。原件跑过 60 秒时剩余不到 20 秒，副本至少要 40 秒，永远追不上，对冲只多花钱，延迟一点不降。多花的是 P(T > 60) × E[T − 60 | T > 60] = 0.5 × 10 = 5 秒。
+
+结论：对冲只对长尾有用，尾巴来自“偶尔卡住”（慢网页、反复重试、排队）而不是“任务本来就大”。上线前要看子 Agent 耗时的实际分布，看已经跑了 h 秒的子任务剩余耗时是否明显长于新任务。
+
+### 3.2 实现：解析式和模拟对照
+
+模拟用 20 万次、固定种子。容差取 5 个标准误：均值的标准误是样本标准差 / √M，在正确的解析式下，模拟均值落在 5 个标准误之外的概率约为 6 × 10⁻⁷，换种子不会误报；解析式错一个百分点（μ·H_10 的 1% 约 1.8 秒，标准误约 0.17 秒）就会被抓到。
+
+```python
+# fan-out 的等待策略：等全部、等前 k 个、截止时间、对冲。指数分布下先推导解析式，再用模拟核对
+import numpy as np
+
+mu, n, M = 60.0, 10, 200_000                 # 单个子 Agent 平均 60 秒（假设），10 个子任务，20 万次模拟
+H = lambda m: sum(1 / i for i in range(1, m + 1))
+rng = np.random.default_rng(7)
+T = rng.exponential(mu, (M, n))
+srt = np.sort(T, axis=1)
+
+
+def close(sample, expect):
+    """模拟均值与解析值之差不超过 5 个标准误。"""
+    se = sample.std() / np.sqrt(len(sample))
+    return abs(sample.mean() - expect) < 5 * se
+
+
+# 1) 等前 k 个：E[T_(k)] = mu · (H_n − H_{n−k})
+for k in (5, 8, 9, 10):
+    ana = mu * (H(n) - H(n - k))
+    print(f"等前 {k:2d} 个：解析 {ana:6.1f}s  模拟 {srt[:, k - 1].mean():6.1f}s")
+    assert close(srt[:, k - 1], ana)
+assert round((H(10) - H(2)) / H(10), 2) == 0.49      # 少等最慢的 2 个，期望等待约减半
+
+# 2) 截止时间 D：E[min(max, D)] = ∫_0^D 1 − (1 − e^{−t/mu})^n dt；完成个数期望 n(1 − e^{−D/mu})
+D = 120.0
+t = np.linspace(0, D, 200_001)
+ana_D = np.trapezoid(1 - (1 - np.exp(-t / mu)) ** n, t)
+wait_D = np.minimum(srt[:, -1], D)
+done = (T <= D).sum(1)
+print(f"截止 {D:.0f}s：期望等待 解析 {ana_D:.1f}s 模拟 {wait_D.mean():.1f}s；完成 {done.mean():.2f}/{n}")
+assert close(wait_D, ana_D)
+assert close(done, n * (1 - np.exp(-D / mu)))
+
+# 3) 对冲：子任务到 h 秒还没完成，再发一个副本，取先完成的。
+#    无记忆性：剩余时间是两个 Exp(mu) 的最小值，即 Exp(mu/2)。
+#    单个：E = mu(1 − e^{−h/mu}/2)；多发调用期望 e^{−h/mu} 次；
+#    n 个取最慢：F(t) = 1 − e^{−t/mu}（t ≤ h），1 − e^{−h/mu}·e^{−2(t−h)/mu}（t > h）
+for h in (60.0, 180.0):
+    T2 = rng.exponential(mu, (M, n))
+    Th = np.where(T <= h, T, np.minimum(T, h + T2))
+    tt = np.linspace(0, 40 * mu, 400_001)
+    F = np.where(tt <= h, 1 - np.exp(-tt / mu), 1 - np.exp(-h / mu) * np.exp(-2 * (tt - h) / mu))
+    ana_max = np.trapezoid(1 - F ** n, tt)
+    extra = np.exp(-h / mu)
+    print(f"对冲 h={h:.0f}s：单个 {Th[:, 0].mean():5.1f}s  10 个取最慢 解析 {ana_max:6.1f}s 模拟 {Th.max(1).mean():6.1f}s"
+          f"  多发调用 {(T > h).mean():.3f}/子任务")
+    assert close(Th[:, 0], mu * (1 - extra / 2))
+    assert close(Th.max(1), ana_max)
+    assert close((T > h).astype(float).ravel(), extra)
+    assert ana_max < mu * H(n)                       # 对冲总能缩短最慢者
+
+# 4) 对冲的成本：副本和原件并跑到先完成者为止，然后取消另一个。按“Agent 运行秒数”计：
+#    指数分布无记忆，E[成本] = E[min(T, h)] + P(T > h)·2·(mu/2) = mu，和不对冲一样。
+#    耗时集中的分布（均匀 40–80 秒）里，副本至少要 40 秒，永远追不上已跑 60 秒的原件：只多花钱。
+h = 60.0
+T2 = rng.exponential(mu, (M, n))
+rem = np.minimum(T - h, T2)
+cost_exp = np.where(T <= h, T, h + 2 * rem)
+U, U2 = rng.uniform(40, 80, (M, n)), rng.uniform(40, 80, (M, n))
+rem_u = np.minimum(U - h, U2)
+cost_u = np.where(U <= h, U, h + 2 * rem_u)
+gain_u = (np.where(U <= h, U, h + rem_u) < U).mean()
+print(f"对冲成本 h=60s：指数 {cost_exp.mean():.1f}s/子任务（不对冲 {mu:.0f}s）；"
+      f"均匀 {cost_u.mean():.1f}s（不对冲 60s），副本胜出比例 {gain_u:.3f}")
+assert close(cost_exp.ravel(), mu)
+assert close(cost_u.ravel(), 65.0) and gain_u == 0.0     # 0.5 × E[U − 60 | U > 60] = 0.5 × 10 = 5 秒
+```
+
+运行结果：
+
+```text
+等前  5 个：解析   38.7s  模拟   38.7s
+等前  8 个：解析   85.7s  模拟   85.7s
+等前  9 个：解析  115.7s  模拟  115.7s
+等前 10 个：解析  175.7s  模拟  175.5s
+截止 120s：期望等待 解析 114.2s 模拟 114.3s；完成 8.65/10
+对冲 h=60s：单个  48.9s  10 个取最慢 解析  117.8s 模拟  117.7s  多发调用 0.368/子任务
+对冲 h=180s：单个  58.3s  10 个取最慢 解析  162.3s 模拟  162.1s  多发调用 0.050/子任务
+对冲成本 h=60s：指数 60.0s/子任务（不对冲 60s）；均匀 65.0s（不对冲 60s），副本胜出比例 0.000
+```
+
+换种子 1、2、3 结果在第一位小数上浮动，assert 都成立。
+
+### 3.3 部分结果可用时的质量与延迟
+
+“只等前 k 个”和“截止时间”都是用完整度换延迟。代价落在答案上：缺了的方向要么在最终答案里注明，要么被悄悄漏掉。三条做法：
+
+- **按方向而不是按个数截断**。只等前 k 个时，被丢掉的是最慢的那几个，而慢往往意味着那个方向难、资料少。如果某些方向是答案的必要部分，给它们标“必须等”，截断只作用于可选方向。
+- **截止时间用剩余时间算**。子 Agent 的截止时间取“整棵树的截止时间减去汇总要花的时间”，不是一个固定值，否则主 Agent 等到最后一刻，没时间汇总。
+- **未完成的不一定取消**。截止时间到了，可以先用已有结果给出答案，让慢的子 Agent 继续跑到它自己的预算上限，完成后作为补充。这就从 fan-out 变成了异步队列，要接受第 7.2 节的孤儿风险。
+
+## 4 并发与预算在任务树上的分配
+
+### 4.1 预算：先给主 Agent 留汇总的钱
+
+[harness/01 第 6.3 节](../01-loop-and-harness/README.md#63-并发下最多超多少) 推导过：k 个调用共用一个计数器、调用后记账时，超支上界是 k·c_max；改成调用前按 c_max 预留就不超。任务树上同一个问题多了一层：子 Agent 自己也是循环，一个子 Agent 的“一次调用”可能是几十次模型调用。做法是把预留做成两级：
+
+1. 主 Agent 派发子 Agent 时，从树的账本里给它预留一个额度 c_child（交接包的 `budget` 字段）；账本放不下就不派，排队等前面的子 Agent 结算；
+2. 子 Agent 内部每次模型调用，再从自己的额度里预留；
+3. 子 Agent 结束时按实际花费结算，退回差额，排队的子 Agent 才能放行。
+
+主 Agent 自己的规划和汇总也要花钱，必须先留出来。否则子 Agent 把预算花完，所有结果都收回来了，主 Agent 却没钱写最终答案。设主 Agent 留 c_lead，同时能放行的子 Agent 数是 ⌊(B − c_lead) / c_child⌋。第 10 节算了一组数。
+
+c_child 怎么定：按这类子任务的历史花费取一个高分位（例如 p95），而不是平均值。取平均值，一半的子 Agent 会在中途撞上自己的额度上限，交回不完整的结果；取最大值，预留太多，能并发的子 Agent 太少。
+
+### 4.2 并发上限和限流
+
+并发上限至少有三层：全局（网关能承受的总在途请求数）、每租户、每棵任务树（K）。K 限制的是一棵树同时在跑的子 Agent 数，防止一个用户的一次大查询占满整个租户的配额。
+
+**嵌套 fan-out 会死锁**。设树的并发槽 K = 4，主 Agent 派出 4 个子 Agent，每个子 Agent 又要派 2 个孙 Agent，并且在等孙 Agent 时一直占着自己的槽。4 个槽全被等待中的子 Agent 占着，孙 Agent 拿不到槽，子 Agent 永远等不到结果。这和线程池里“任务等待同一个池里的子任务”是同一个问题。处理方法：等待子任务时释放自己的槽（槽只计“正在调用模型或工具”的 Agent）；或者每一层用独立的槽池；或者限制委派深度，最简单的是子 Agent 不允许再派子 Agent。
+
+**限流时的排队与降级**。网关返回 429 时（三种 429 的区分见 [harness/05 第 3.5 节](../05-gateway-reliability/README.md#35-三种-429-和租户隔离)），重试由网关做，Harness 这一层要决定的是任务树怎么收缩：
+
+| 手段 | 做法 | 代价 |
+|---|---|---|
+| 排队 | 子 Agent 在树的队列里等槽，关键路径上的（必须等的方向）优先 | 延迟增加 |
+| 收窄 fan-out | 主 Agent 重新规划，把 n 个方向合并成更少的子任务 | 每个子任务更大，第 3 节的长尾更明显 |
+| 降级模型 | 子 Agent 改用更便宜、配额更宽的模型 | 子结果质量下降，要在 Trace 里标出来 |
+| 部分交付 | 到截止时间用已有结果作答，注明缺失的方向 | 答案不完整 |
+
+不要做的是让每个子 Agent 各自退避重试。n 个子 Agent 同时撞上限流、同时退避、同时醒来，又同时撞上，退避的抖动要在网关一层统一做（[harness/04 第 6.4 节](../04-tool-orchestration/README.md#64-退避抖动与重试预算)）。
+
+### 4.3 fan-out 宽度：关键路径与成本的权衡
+
+拆得越细，每份越小，等最慢者的时间越短；但每个子 Agent 有固定开销 a，主 Agent 汇总每份结果还要 b。把串行要 W 秒的工作平均拆给 n 个子 Agent，每份耗时取均值 W/n 的指数分布（推导）：
+
+```text
+延迟  L(n) = a + (W/n) · H_n + b · n
+成本  C(n) = n · a + W + b · n           （按 Agent 运行秒数计）
+```
+
+(W/n)·H_n ≈ W·(ln n + 0.577)/n 随 n 下降，b·n 随 n 线性上升，所以 L(n) 先降后升，有一个最优宽度；成本 C(n) 随 n 单调上升。延迟最优的宽度从来不是成本最优的宽度。
+
+并发上限 K < n 时，子任务排队，L(n) 不再成立。拆成比 K 多的份数还有一点好处：排队把长尾摊平，一个慢的子任务只占一个槽，其他槽继续处理别的；但每个槽要串行付 n/K 次固定开销 a，拆得太细延迟又回升。
+
+```python
+# fan-out 宽度怎么选：串行要 W 秒的工作拆给 n 个子 Agent。
+# 每个子 Agent 有固定开销 a（装配上下文、读任务描述、写总结），主 Agent 汇总每份结果花 b 秒。
+# 推导（工作耗时取指数分布，均值 W/n）：
+#   延迟 L(n) = a + (W/n)·H_n + b·n        成本 C(n) = n·a + W + b·n   （按 Agent 运行秒数计）
+# 并发上限 K < n 时子任务排队，延迟用模拟算。
+import heapq
+import numpy as np
+
+W, a, b, M = 600.0, 20.0, 5.0, 100_000          # 参数均为假设
+H = lambda m: sum(1 / i for i in range(1, m + 1))
+L = lambda n: a + W / n * H(n) + b * n
+C = lambda n: n * (a + b) + W
+
+show = (1, 2, 4, 8, 16, 32)
+best = min(range(1, 65), key=L)
+print("n     " + "".join(f"{n:6d}" for n in show))
+print("延迟  " + "".join(f"{L(n):6.0f}" for n in show))
+print("成本  " + "".join(f"{C(n):6.0f}" for n in show))
+print(f"延迟最小的 n = {best}：L = {L(best):.0f}s，成本 {C(best):.0f}")
+assert all(L(n) > L(n + 1) for n in range(1, best))          # 先降
+assert all(L(n) < L(n + 1) for n in range(best, 64))         # 过了最优点就升：汇总开销 b·n 压过并行收益
+assert best == 17 and C(best) > 1.6 * C(1)                # 延迟最优点的成本是串行的 1.64 倍
+
+rng = np.random.default_rng(3)
+for n in (4, best):                                          # 模拟核对 L(n)
+    sim = a + rng.exponential(W / n, (M, n)).max(1) + b * n
+    assert abs(sim.mean() - L(n)) < 5 * sim.std() / np.sqrt(M)
+
+
+def makespan(durs, K):
+    """K 个并发槽，按派发顺序排队执行，返回全部完成的时刻。"""
+    slots = [0.0] * K
+    for d in durs:
+        heapq.heappush(slots, heapq.heappop(slots) + d)
+    return max(slots)
+
+
+K, R = 4, 20_000
+cap = {}
+for n in (4, 8, 16):
+    lat = np.array([makespan(a + rng.exponential(W / n, n), K) for _ in range(R)]) + b * n
+    cap[n] = lat.mean()
+    print(f"并发上限 K={K}，n={n:2d}：延迟 {lat.mean():5.0f}s  成本 {C(n):5.0f}")
+    if n == 4:                                               # n = K 时不排队，回到解析式
+        assert abs(lat.mean() - L(4)) < 5 * lat.std() / np.sqrt(R)
+assert cap[8] < cap[4]                  # 拆成 2K 份：排队把长尾摊平，延迟下降
+assert cap[16] > cap[8] + 20            # 拆成 4K 份：每份的固定开销 a 在 K 个槽里串行累加，延迟回升
+```
+
+运行结果：
+
+```text
+n          1     2     4     8    16    32
+延迟     625   480   352   264   227   256
+成本     625   650   700   800  1000  1400
+延迟最小的 n = 17：L = 226s，成本 1025
+并发上限 K=4，n= 4：延迟   354s  成本   700
+并发上限 K=4，n= 8：延迟   312s  成本   800
+并发上限 K=4，n=16：延迟   352s  成本  1000
+```
+
+W = 600、a = 20、b = 5 时，延迟最优是 n = 17，延迟 226 秒，成本 1,025，是串行的 1.64 倍。n 从 16 到 32，延迟从 227 秒回升到 256 秒，成本从 1,000 涨到 1,400。并发上限 K = 4 时，n = 8 的延迟 312 秒比 n = 4 的 354 秒短，n = 16 又回到 352 秒。换种子 4、5、6，排队那三行的数字在 ±3 秒内浮动，三条 assert 都成立。
+
+实际怎么选：先定延迟目标，在满足目标的宽度里选最窄的。宽度的上限再受 K 和预算约束（第 4.1 节）。
+
+## 5 共享状态：写冲突、幂等写与权限边界
+
+[core/08 第 4.3 节](../../../core/08-multi-agent/README.md#43-共享状态与并发写) 用黑板演示了丢失更新，以及用版本号做乐观并发控制。运行时里还有三件事：
+
+**重复送达**。同一份子结果会被提交多次：网络超时后客户端重试；进程崩溃恢复后重跑了已经提交过的子任务；异步队列通常是至少一次投递。合并层必须幂等。两种办法：
+
+- 提交带幂等键，键在恢复前后不变。[harness/04 第 6.5 节](../04-tool-orchestration/README.md#65-幂等键) 的规则在树上变成：键用 `task_path` 加尝试号加写入的字段。带尝试号是为了让同一子任务的两次尝试各自成立，此时 reducer 必须是幂等的（集合并、取最大值、按键覆盖）；如果 reducer 是计数或追加这种不幂等的，键里不要带尝试号，同一子任务只允许有一次提交生效。
+- reducer 本身幂等、可交换、可结合（集合并就是），这样重复和乱序都不影响结果。LangGraph 的并行 worker 写同一个键时由 reducer 合并，就是要求 reducer 满足这些性质；用列表追加当 reducer，并行分支的结果顺序取决于谁先完成，重复送达会被追加两次。
+
+**权限边界**。默认子 Agent 对共享状态只读，写只发生在两个地方之一：子 Agent 提交结果时写自己名下的字段；或者由主 Agent 在汇总时写。主 Agent 的计划、其他子 Agent 的字段，子 Agent 都不能写。这条规则要在合并层用代码检查，不能只写在交接包里请模型遵守。原因和 [core/08 第 8 节](../../../core/08-multi-agent/README.md#8-工程细节与常见坑) 第 3 条一样：并行写者看不到彼此的决策，写集中才能保持一致。
+
+**对外部世界的写**。子 Agent 如果要改外部系统（提交代码、发消息、改数据库），那就不只是共享状态的问题了，是带副作用的工具调用，按 [harness/04 第 5.5 节](../04-tool-orchestration/README.md#55-有副作用工具的串行化) 串行化并带幂等键；并行的子 Agent 最好只做只读调查。
+
+下面的合并层同时处理重复送达、越权写和乱序。验证方法：7 条消息取 720 种到达顺序，最终结果必须只有一种。
+
+```python
+# 结果回收：子 Agent 的结果可能重复送达（重试、恢复后重跑、at-least-once 队列）、乱序到达，
+# 还可能越权写别人的字段。合并层用三条规则挡住：按 (子任务路径, 尝试号, 字段) 去重、按字段归属校验写权限、用可交换的 reducer 合并。
+import itertools
+import random
+
+
+class ResultStore:
+    def __init__(self, owners):
+        self.owners = owners                    # 字段 → 允许写它的子任务路径；没登记的字段子 Agent 只读
+        self.seen, self.data, self.rejected = set(), {}, []
+
+    def submit(self, path, attempt, field, items):
+        if self.owners.get(field) != path:      # 先查权限，越权写不占用幂等键
+            self.rejected.append((path, field))
+            return "forbidden"
+        key = (path, attempt, field)            # 幂等键：同一子任务、同一次尝试、同一字段只算一次
+        if key in self.seen:
+            return "duplicate"
+        self.seen.add(key)
+        old = self.data.get(field, frozenset())
+        self.data[field] = old | frozenset(items)   # 集合并：可交换、可结合、幂等，到达顺序不影响结果
+        return "ok"
+
+
+owners = {"sources/A": "A", "sources/B": "B", "sources/C": "C"}
+msgs = [
+    ("A", 1, "sources/A", ["a1", "a2"]),
+    ("B", 1, "sources/B", ["b1"]),
+    ("B", 1, "sources/B", ["b1"]),          # 网络重试，重复送达
+    ("C", 2, "sources/C", ["c1", "c2"]),    # C 第 1 次崩溃，第 2 次成功
+    ("C", 2, "sources/C", ["c1", "c2"]),    # 恢复后重放了同一条
+    ("C", 2, "sources/A", ["c-wrong"]),     # C 想改 A 的字段
+    ("A", 1, "plan", ["rewrite plan"]),     # 子 Agent 想改主 Agent 的计划
+]
+
+finals = set()
+for perm in itertools.islice(itertools.permutations(msgs), 0, 5040, 7):   # 720 种到达顺序
+    s = ResultStore(owners)
+    statuses = [s.submit(*m) for m in perm]
+    finals.add(tuple(sorted((k, tuple(sorted(v))) for k, v in s.data.items())))
+    assert statuses.count("duplicate") == 2 and statuses.count("forbidden") == 2
+
+print("不同到达顺序下的最终结果种数:", len(finals))
+print(dict(list(finals)[0]))
+assert len(finals) == 1                                           # 顺序无关
+assert dict(list(finals)[0])["sources/A"] == ("a1", "a2")         # 越权写没有生效
+
+# 对照：用列表追加做合并，重复送达会多算，且结果依赖顺序
+random.seed(0)
+naive = set()
+for _ in range(200):
+    m = msgs[:5]
+    random.shuffle(m)
+    out = []
+    for _, _, _, items in m:
+        out += items
+    naive.add(tuple(out))
+assert len(naive) > 1 and all(len(o) == 8 for o in naive)         # 8 条里有 3 条是重复的
+```
+
+运行结果：
+
+```text
+不同到达顺序下的最终结果种数: 1
+{'sources/A': ('a1', 'a2'), 'sources/B': ('b1',), 'sources/C': ('c1', 'c2')}
+```
+
+先查权限再查幂等键：越权写不应该占掉一个合法的幂等键。
+
+## 6 故障处理与任务树恢复
+
+### 6.1 子 Agent 的四类故障
+
+| 故障 | 现象 | 怎么检测 | 主 Agent 怎么处理 | 能不能自动重试 |
+|---|---|---|---|---|
+| 返回格式错 | 自由文本、缺字段、字段类型不对 | 按 `output_schema` 校验 | 把校验错误写回子 Agent，让它修一次；还不对就记为失败，保留原文作证据 | 修复重试 1 次 |
+| 死循环 | 同一动作反复出现，步数涨到上限 | 子 Agent 循环里的重复检测（[harness/01 第 7 节](../01-loop-and-harness/README.md#7-三种失败模式与检测)） | 终止子 Agent，记为失败；不用同一份交接包重跑，重跑大概率还是循环 | 不重试；主 Agent 可以改写交接包重派 |
+| 超时 | 到截止时间没交回结果 | 交接包里的 `deadline` | 取子 Agent 已有的部分结果（结论、已查到的来源），标注不完整 | 剩余时间够才重派，一般不重试 |
+| 崩溃 | 进程、沙箱或连接断开，没有任何结果 | 子任务异常退出或心跳超时 | 环境问题可能是暂时的，同一份交接包重试 1 次；还失败就标为“恢复时重跑” | 重试 1 次 |
+
+处理策略的差别来自故障原因。格式错和崩溃多半和这次运行的偶然性有关，再试一次有机会成功；死循环来自交接包本身（目标不清、边界不清），重跑同一份输入只会再循环一次，要么改交接包，要么放弃这个方向。超时要看原因：子任务本身太大，重跑还会超时，应该拆小；偶发的卡住才值得重派（第 3 节的对冲就是自动化的重派）。
+
+超时时要能拿到部分结果，前提是子 Agent 持续把中间结论写到外部存储，而不是只在最后一步写。Anthropic 文中提到一条经验：告诉 Agent 某个工具在失败，让它自己调整，效果出奇地好。对应到这里，子 Agent 失败的原因（超时、哪个工具挂了）要写进主 Agent 收到的工具结果，让主 Agent 决定是换方向、重派还是接受缺失。
+
+### 6.2 部分失败下的重试与补偿
+
+一批 n 个子 Agent 里有几个失败，主 Agent 有三种选择：用已有结果继续并注明缺失；只重派失败的；整体失败。选哪个由任务定义，不由运行时猜：交接包里标“必须”的方向失败了才整体失败，其余缺失时继续。
+
+重试要计入预算。重派的子 Agent 从同一个树账本里预留额度，重试的花费在 Trace 上用尝试号区分（第 8 节），否则成本报表里看不出钱花在重试上。
+
+补偿只对有副作用的子 Agent 有意义。一个子 Agent 已经在外部系统里建了一条记录，后续子 Agent 失败导致整个任务放弃，那条记录要撤销。做法和 Saga 一样：每个有副作用的子任务登记一个补偿动作，放弃时按完成顺序的逆序执行补偿；补偿本身也要幂等，因为它也可能失败重试。只读的子 Agent 不需要补偿，这是“并行子 Agent 只读”的又一个好处。
+
+### 6.3 检查点与只重跑失败的子树
+
+[harness/02 第 4 节](../02-context-compaction/README.md#4-event-logcheckpoint-与-resume) 讲了单个 Agent 的事件日志与恢复：日志是事实，状态是日志的折叠，恢复时已有结果的步骤不重做。任务树上的规则是同一个思路，单位换成节点：
+
+1. 每个节点（子任务）完成时，把它的终局结果写进检查点：成功、部分成功、确定性失败（死循环、格式修不好）。
+2. 可重试的失败（崩溃）不写终局结果，只记录失败；
+3. 恢复时从根往下走：检查点里有终局结果的节点直接用，不重跑；没有的节点重跑；中间节点在子节点都有结果后重新合并。
+
+这样恢复只会重跑失败的那棵子树，以及它到根的路径上的合并。确定性失败写进检查点、恢复时不重跑，是有意的：恢复不该把已经确认会循环的子 Agent 再跑一遍。
+
+LangGraph 的检查点机制是同一个思路（文档 2026-11-30 查阅）：每个 super-step 边界保存一次检查点，一个 super-step 里所有被调度的节点可能并行执行；某个节点失败时，同一 super-step 里已经成功的节点的写入作为 pending writes 保存下来，从这个 super-step 恢复时不重跑这些成功的节点。文档也写明只能从检查点（super-step 边界）恢复，节点函数内部没有中间检查点，所以节点里的副作用要自己保证幂等。
+
+Anthropic 文中的做法和理由：Agent 有状态、错误会累积，重启代价大，所以系统要能从出错时 Agent 所在的位置恢复，配合重试逻辑和定期检查点这类确定性的保护。
+
+叶子节点有副作用时，“完成后写检查点”和“副作用生效”之间可能崩溃：副作用生效了，检查点没写，恢复时又跑一遍。这就是叶子要带幂等键的原因（[harness/02 第 4.2 节](../02-context-compaction/README.md#42-重放和副作用为什么恢复时不能重新执行)）。
+
+### 6.4 实现：四类故障与子树恢复
+
+任务树：A、B 是叶子，C 下面有 C1、C2，D、E 是叶子。B 第一次返回自由文本；C2 首跑时沙箱崩溃（重试一次仍崩）；D 死循环；E 太慢，到截止步数只交回部分结果。首跑后检查点落盘，第二次运行时环境恢复正常。
+
+```python
+# 子 Agent 的四类故障（格式错、死循环、超时、崩溃）各自怎么处理；任务树检查点恢复时只重跑失败的子树
+import json
+
+DEADLINE, REPEAT = 8, 3       # 截止步数；同一动作连续出现 3 次算死循环
+
+
+def fake_agent(kind, run):
+    """假子 Agent：逐步产出动作，最后产出结果。run 是第几次整体运行（1 首跑，2 恢复）。"""
+    if kind == "crash" and run == 1:
+        yield "search a"
+        raise ConnectionError("sandbox died")
+    if kind == "loop":
+        while True:
+            yield "search same query"
+    steps = 10 if kind == "slow" else 2
+    for i in range(steps):
+        yield f"search {i}"
+    yield {"summary": f"{kind} done", "sources": [f"doc-{kind}"]}
+
+
+def valid(out):
+    return isinstance(out, dict) and isinstance(out.get("summary"), str) and isinstance(out.get("sources"), list)
+
+
+def run_child(kind, run, attempt):
+    """执行一个子 Agent，返回 (status, result, steps)。status ∈ done / partial / failed。"""
+    gen, actions = fake_agent(kind, run), []
+    try:
+        for step, item in enumerate(gen, 1):
+            if not isinstance(item, str):                       # 子 Agent 交回结果
+                if kind == "bad_once" and attempt == 1:
+                    item = "here is my summary: ..."             # 第一次返回自由文本
+                if not valid(item):
+                    return "bad_format", None, step
+                return "done", item, step
+            actions.append(item)
+            if len(actions) >= REPEAT and len(set(actions[-REPEAT:])) == 1:
+                return "failed", {"reason": "loop", "last": item}, step
+            if step >= DEADLINE:                                # 到截止步数：交回已有的部分
+                return "partial", {"summary": "incomplete", "sources": [], "done_steps": actions}, step
+    except ConnectionError as e:                                # 子 Agent 进程或沙箱崩溃
+        return "crashed", {"reason": str(e)}, len(actions)
+
+
+def supervise(path, kind, run, log):
+    """主 Agent 侧的处理策略：格式错带错误信息重试一次；崩溃重试一次；死循环和超时不重试。"""
+    for attempt in (1, 2):
+        status, res, steps = run_child(kind, run, attempt)
+        log.append((path, attempt, status))
+        if status == "bad_format" and attempt == 1:
+            continue                                           # 把“格式不符合 schema”写回，再给一次机会
+        if status == "crashed" and attempt == 1:
+            continue                                           # 环境故障可能是暂时的
+        if status == "bad_format":
+            status = "failed"
+        if status == "crashed":
+            status = "failed_retryable"                        # 留给恢复时重跑
+        return status, res
+
+
+TREE = {"A": "ok", "B": "bad_once", "C": {"C1": "ok", "C2": "crash"}, "D": "loop", "E": "slow"}
+side_effects = []                                               # 叶子任务完成时写一次外部存储
+
+
+def run_tree(tree, run, ckpt, prefix="", log=None):
+    results = {}
+    for name, spec in tree.items():
+        path = prefix + name
+        if path in ckpt and ckpt[path]["status"] in ("done", "partial", "failed"):
+            results[name] = ckpt[path]                         # 检查点里已有终局结果：不重跑
+            continue
+        if isinstance(spec, dict):                             # 中间节点：先跑子树，再合并
+            sub = run_tree(spec, run, ckpt, path + "/", log)
+            ok = all(r["status"] in ("done", "partial") for r in sub.values())
+            entry = {"status": "done" if ok else "failed_retryable",
+                     "result": {k: v["status"] for k, v in sub.items()}}
+            log.append((path, 1, "merge"))
+        else:
+            status, res = supervise(path, spec, run, log)
+            entry = {"status": status, "result": res}
+            if status == "done":
+                side_effects.append(f"{path}:write")
+        if entry["status"] != "failed_retryable":
+            ckpt[path] = entry                                 # 只把终局结果写进检查点
+        results[name] = entry
+    return results
+
+
+ckpt, log1 = {}, []
+r1 = run_tree(TREE, run=1, ckpt=ckpt, log=log1)
+print("首跑:", {k: v["status"] for k, v in r1.items()})
+saved = json.dumps(ckpt)                                        # 进程退出，检查点落盘
+
+ckpt2, log2 = json.loads(saved), []
+r2 = run_tree(TREE, run=2, ckpt=ckpt2, log=log2)
+print("恢复:", {k: v["status"] for k, v in r2.items()})
+print("恢复时执行的节点:", [(p, s) for p, _, s in log2])
+
+assert [s for p, _, s in log1 if p == "B"] == ["bad_format", "done"]       # 格式错重试一次就好
+assert [s for p, _, s in log1 if p == "C/C2"] == ["crashed", "crashed"]   # 崩溃重试一次仍失败
+assert r1["D"]["status"] == "failed" and r1["D"]["result"]["reason"] == "loop"
+assert r1["E"]["status"] == "partial"                                     # 超时交回部分结果
+assert r1["C"]["status"] == "failed_retryable"
+assert {p for p, _, _ in log2} == {"C/C2", "C"}                            # 恢复只重跑失败的子树
+assert r2["C"]["status"] == "done" and r2["D"]["status"] == "failed"       # 死循环不自动重跑
+assert sorted(side_effects) == ["A:write", "B:write", "C/C1:write", "C/C2:write"]  # 每个叶子只写一次
+```
+
+运行结果：
+
+```text
+首跑: {'A': 'done', 'B': 'done', 'C': 'failed_retryable', 'D': 'failed', 'E': 'partial'}
+恢复: {'A': 'done', 'B': 'done', 'C': 'done', 'D': 'failed', 'E': 'partial'}
+恢复时执行的节点: [('C/C2', 'done'), ('C', 'merge')]
+```
+
+恢复时只执行了 C2 和 C 的合并。D 在检查点里是确定性失败，没有被重跑；A、B、C1 的外部写入各只发生一次。
+
+## 7 取消与预算传播
+
+### 7.1 取消信号怎么往下传
+
+用户取消主任务、主任务超预算或超时，都要让整棵树停下来。分进程内和跨进程两种情况。
+
+**进程内：结构化并发**。父任务结束之前，它派生的所有子任务必须已经结束。Python 的 `asyncio.TaskGroup` 就是这个语义，文档（Python 3.11，2026-11-30 查阅）写明：`async with` 退出时等待组内所有任务完成；组内任务第一次以非取消异常失败时，其余任务被取消；`async with` 的主体因异常退出（包括父任务被取消）时，按同样方式处理，其余任务被取消并等待它们结束。所以父任务被取消，取消会自动传到所有子任务，而且父任务返回时子任务一定都结束了。
+
+**截止时间往下传**。每一层的超时取“树的绝对截止时间减去现在”，不是自己的固定值（[harness/04 第 6.1 节](../04-tool-orchestration/README.md#61-超时不等于没执行) 引的 Google SRE 的 deadline 传递）。这样即使取消信号丢了，子任务也会在树的截止时间到达时自己停下。
+
+**跨进程：取消是请求，不是保证**。
+
+- MCP 的 `notifications/cancelled`（规范 2025-11-25 版，2026-11-30 查阅）：任一方都可以发；接收方应当停止处理、释放资源、不再发响应；但如果请求已完成、未知或不能取消，接收方可以忽略。规范专门说明取消通知可能在处理完成甚至响应发出之后才到，双方必须处理这种竞争。
+- MCP Tasks（同一版本引入，标为实验性）：用 `tasks/cancel` 取消，接收方必须在响应前把任务置为 `cancelled`，即使执行仍在继续直到完成或失败，任务也必须保持 `cancelled`；对已是终止态的任务，取消请求以 `-32602` 拒绝。
+- A2A 的 `CancelTask`（规范 1.0，2026-11-30 查阅）：服务端尝试取消，规范写明不保证成功；对已完成、失败或已取消的任务返回 `TaskNotCancelableError`。
+
+三份规范共同的含义：发出取消之后，主 Agent 不能假设子任务已经停了。在途的模型调用可能照样计费，已经发出的写操作可能已经生效。所以取消之后还要做三件事：等待取消确认或者等到截止时间；把在途调用按 [harness/01 第 6.4 节](../01-loop-and-harness/README.md#64-预算用完时还有调用在途) 记为“已取消”或“结果未知”；对可能已生效的写操作走第 6.2 节的补偿。
+
+### 7.2 孤儿任务
+
+孤儿是父任务已经结束、自己还在跑的子任务。它占着并发槽和沙箱，继续花钱，可能继续写共享状态，写的结果没人读。来源：
+
+- 进程内用“派出即不管”的方式起子任务（`create_task` 后不持有、不等待），父任务被取消时它们没收到取消；
+- 跨进程的子任务，取消通知丢了，或者对方忽略了（7.1 节的 MAY）；
+- 主 Agent 进程崩溃，没有机会发取消。
+
+处理：进程内一律用结构化并发；跨进程的子任务持有一个租约，定期续约，主 Agent 那边负责续约，主 Agent 消失后租约过期，子任务自己停（这是常见做法，不是上述协议的规定）；运维上定期扫描“父任务已终止、自己还在运行”的任务，作为一个告警指标。
+
+### 7.3 实现：结构化取消与孤儿
+
+三个子 Agent 分别要跑 3、6、9 步，每步 0.10 美元、10 毫秒，预算 1 美元。结构化版本里，c2 预留失败时通知父任务取消整棵树；对照版本派出后不跟踪，c0 完成时用户取消父任务。
+
+```python
+# 取消与预算传播：子 Agent 从整棵树共用的账本里预留额度；预算用完时父任务取消整棵树。
+# 对照：用 create_task 派出后不跟踪，父任务被取消后子任务继续跑、继续花钱，成了孤儿。
+import asyncio
+
+
+class Budget:
+    """一棵任务树共用的账本：先预留再调用，返回后按实际花费结算。"""
+    def __init__(self, limit):
+        self.limit, self.spent, self.reserved = limit, 0.0, 0.0
+
+    def reserve(self, amt):
+        if self.spent + self.reserved + amt > self.limit + 1e-9:
+            return False
+        self.reserved += amt
+        return True
+
+    def settle(self, reserved, actual):
+        self.reserved -= reserved
+        self.spent += actual
+
+
+COST, STEP_TIME = 0.10, 0.01          # 每步花 0.10 美元、10 毫秒；按单步最大花费 0.10 预留
+STEPS = (3, 6, 9)                     # 三个子 Agent 各要跑的步数，全跑完共 18 步 = 1.80 美元
+
+
+async def child(name, steps, budget, events, on_exhaust):
+    done = 0
+    try:
+        for _ in range(steps):
+            if not budget.reserve(COST):
+                events.append((name, "budget_exhausted"))
+                on_exhaust()                      # 通知父任务：树的预算用完了
+                await asyncio.Event().wait()      # 不再发调用，等父任务传来的取消
+            try:
+                await asyncio.sleep(STEP_TIME)    # 一次在途的模型调用
+                budget.settle(COST, COST)
+            except asyncio.CancelledError:
+                budget.settle(COST, 0.0)          # 在途调用被取消：退回预留（假设取消的调用不计费）
+                raise
+            done += 1
+        events.append((name, "done"))
+    except asyncio.CancelledError:
+        events.append((name, f"canceled_after_{done}"))
+        raise
+
+
+async def structured(limit):
+    """结构化并发：TaskGroup 退出前，所有子任务一定已经结束。"""
+    budget, events = Budget(limit), []
+    me = asyncio.current_task()
+    try:
+        async with asyncio.TaskGroup() as tg:
+            for i, s in enumerate(STEPS):
+                tg.create_task(child(f"c{i}", s, budget, events, me.cancel))
+    except asyncio.CancelledError:
+        events.append(("parent", "canceled"))
+    return budget, events
+
+
+async def fire_and_forget(limit):
+    """派出后不跟踪；c0 完成时用户取消了父任务。"""
+    budget, events, spawned = Budget(limit), [], []
+    me = asyncio.current_task()
+    user_cancel = asyncio.Event()
+
+    async def watch_c0():
+        await spawned[0]
+        user_cancel.set()
+
+    try:
+        for i, s in enumerate(STEPS):
+            spawned.append(asyncio.create_task(child(f"c{i}", s, budget, events, lambda: None)))
+        asyncio.create_task(watch_c0())
+        await user_cancel.wait()
+        raise asyncio.CancelledError              # 父任务被取消，但没有把取消传给子任务
+    except asyncio.CancelledError:
+        events.append(("parent", "canceled"))
+    spent_at_parent_end = budget.spent
+    orphans = sum(not t.done() for t in spawned)
+    await asyncio.gather(*spawned)                # 没人取消它们：孤儿一直跑到自己结束
+    return budget, events, orphans, spent_at_parent_end
+
+
+async def main():
+    b, ev = await structured(limit=1.0)
+    print("结构化:", ev, f"spent={b.spent:.2f} reserved={b.reserved:.2f}")
+    assert ev[-1] == ("parent", "canceled")
+    assert {n for n, _ in ev if n != "parent"} == {"c0", "c1", "c2"}   # 每个子任务都有终局事件
+    assert ("c0", "done") in ev and ("c2", "done") not in ev
+    assert b.spent <= 1.0 + 1e-9 and abs(b.reserved) < 1e-9             # 预留制不超支；取消后预留全部退回
+
+    b2, ev2, orphans, at_end = await fire_and_forget(limit=10.0)
+    print(f"不跟踪: 父任务结束时孤儿 {orphans} 个，已花 {at_end:.2f}，最终花 {b2.spent:.2f}")
+    assert orphans == 2                                                  # c1、c2 还在跑
+    assert abs(b2.spent - COST * sum(STEPS)) < 1e-9                      # 18 步全跑完：取消后还在花钱
+    assert b2.spent - at_end > 0.5
+
+    # 截止时间向下传：子任务的超时取“树的绝对截止时间 − 现在”，不是自己的固定值
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + 0.05
+    t0 = loop.time()
+    try:
+        await asyncio.wait_for(asyncio.sleep(1), timeout=max(0.0, deadline - loop.time()))
+    except TimeoutError:
+        pass
+    assert loop.time() - t0 < 0.5
+
+
+asyncio.run(main())
+```
+
+运行结果：
+
+```text
+结构化: [('c0', 'done'), ('c2', 'budget_exhausted'), ('c1', 'canceled_after_3'), ('c2', 'canceled_after_3'), ('parent', 'canceled')] spent=0.90 reserved=0.00
+不跟踪: 父任务结束时孤儿 2 个，已花 0.90，最终花 1.80
+```
+
+结构化版本里，第 4 轮 c1 预留成功、c2 预留失败（0.9 + 0.1 + 0.1 > 1.0），c2 触发取消，c1 的在途调用被取消、预留退回，最终花 0.90 美元，账本里没有残留的预留。对照版本里父任务结束时还有 2 个子任务在跑，它们一直跑完，最终花 1.80 美元，是父任务结束时的 2 倍。这里给对照版本放宽了预算（10 美元），是为了显示孤儿会一直跑；如果它们共用一个 1 美元的账本，账本能挡住超支，挡不住它们继续占着并发槽和沙箱。
+
+## 8 可观测：任务树的 Trace 与归因
+
+[harness/06 第 2 节](../06-tracing-replay/README.md#2-trace-的数据模型) 讲了 Span 树和自身耗时，第 4.1 节讲了 OpenTelemetry GenAI 约定里的 `invoke_agent` Span。任务树的 Trace 结构是：主 Agent 一个 `invoke_agent` 根 Span；每个子 Agent 一个 `invoke_agent` 子 Span，挂在派发它的那次主 Agent 调用下面；子 Agent 的 `chat`、`execute_tool` 挂在自己的 `invoke_agent` 下面。每个 Span 带 `task_path` 和尝试号作为属性。
+
+几个任务树特有的规则：
+
+- **异步派发的子 Agent 用 Span Link**。子任务进了队列，几分钟后才被执行，执行时开新的 Trace，用 Span Link 指回派发它的 Span（[harness/06 第 4.3 节](../06-tracing-replay/README.md#43-异步与长任务)）。同步和 fan-out 的子 Agent 直接做子 Span。
+- **重试是新的 Span，不是覆盖**。同一个子任务的第 2 次尝试是一个新的 Span，`attempt = 2`；这样重试的耗时和成本能单独统计。
+- **跨进程用 `traceparent` 传**。远端子 Agent 的请求头里带上派发 Span 的上下文，对方以它为父开 Span（[harness/06 第 2.3 节](../06-tracing-replay/README.md#23-跨进程传播)）。
+
+**成本归因**：一个子 Agent 的成本是它整棵子树的成本之和，包括它的重试；主 Agent 自身的成本是总成本减去所有子 Agent 子树。这样能回答“子 Agent 值不值”（[harness/06 第 7.5 节](../06-tracing-replay/README.md#75-归因到谁)）。
+
+**失败归因**：父 Span 的 Error 状态往往只是子 Span 错误的传播。从根沿着出错的子 Span 一路往下走，最深的那个出错 Span 才是根因。
+
+```python
+# 任务树的 Trace：每个子 Agent 一个 invoke_agent Span，模型调用和工具调用挂在它下面。
+# 归因三件事：每个子 Agent 子树的成本、失败从哪个叶子冒上来、重试花掉的钱算在谁头上。
+from collections import defaultdict
+
+spans = [  # (span_id, parent_id, name, agent, cost_usd, status, attempt)
+    ("r",  None, "invoke_agent lead",   "lead", 0.00, "error", 1),
+    ("l1", "r",  "chat",                "lead", 0.04, "ok",    1),
+    ("a",  "r",  "invoke_agent search", "A",    0.00, "ok",    1),
+    ("a1", "a",  "chat",                "A",    0.12, "ok",    1),
+    ("a2", "a",  "execute_tool web",    "A",    0.01, "ok",    1),
+    ("b",  "r",  "invoke_agent search", "B",    0.00, "error", 1),
+    ("b1", "b",  "chat",                "B",    0.30, "ok",    1),
+    ("b2", "b",  "execute_tool web",    "B",    0.00, "error", 1),   # 超时
+    ("b3", "b",  "execute_tool web",    "B",    0.00, "error", 2),   # 重试再超时
+    ("b4", "b",  "chat",                "B",    0.25, "ok",    2),
+    ("c",  "r",  "invoke_agent code",   "C",    0.00, "ok",    1),
+    ("c1", "c",  "chat",                "C",    0.08, "ok",    1),
+    ("l2", "r",  "chat",                "lead", 0.05, "ok",    1),
+]
+kids, by_id = defaultdict(list), {}
+for s in spans:
+    by_id[s[0]] = s
+    kids[s[1]].append(s[0])
+
+
+def subtree_cost(sid):
+    return by_id[sid][4] + sum(subtree_cost(c) for c in kids[sid])
+
+
+def error_origin(sid):
+    """沿着出错的子 Span 往下走，找到最深的出错 Span：那才是根因，上层的 error 只是传播。"""
+    bad = [c for c in kids[sid] if by_id[c][5] == "error"]
+    return error_origin(bad[0]) if bad else sid
+
+
+total = subtree_cost("r")
+per_agent = {by_id[c][3]: round(subtree_cost(c), 2) for c in kids["r"] if by_id[c][2].startswith("invoke_agent")}
+lead_self = round(total - sum(per_agent.values()), 2)
+retry_cost = sum(s[4] for s in spans if s[6] > 1)
+print(f"总成本 {total:.2f}；主 Agent 自身 {lead_self}；各子 Agent {per_agent}")
+print("失败根因:", error_origin("r"), by_id[error_origin("r")][2], "；重试花费", round(retry_cost, 2))
+
+assert abs(total - 0.85) < 1e-9
+assert per_agent == {"A": 0.13, "B": 0.55, "C": 0.08} and lead_self == 0.09
+assert error_origin("r") == "b2"                       # 根因是 B 的工具超时，不是 lead 或 B 本身
+assert round(per_agent["B"] / total, 2) == 0.65        # 一个失败的子 Agent 花了全树 65% 的钱
+assert round(retry_cost / per_agent["B"], 2) == 0.45   # 其中 45% 花在重试上
+```
+
+运行结果：
+
+```text
+总成本 0.85；主 Agent 自身 0.09；各子 Agent {'A': 0.13, 'B': 0.55, 'C': 0.08}
+失败根因: b2 execute_tool web ；重试花费 0.25
+```
+
+全树 0.85 美元，失败的子 Agent B 花了 0.55 美元，占 65%，其中 0.25 美元（45%）花在第 2 次尝试上；根因是 B 的第一次 `execute_tool web` 超时，不是主 Agent 也不是 B 的模型调用。只看根 Span 的 Error 状态，这些都看不出来。
+
+Anthropic 文中提到，加上完整的生产 Trace 后才能系统地诊断 Agent 为什么失败；他们监控 Agent 的决策模式和交互结构，而不监控单个对话的内容。后一点对应 [harness/06 第 8 节](../06-tracing-replay/README.md#8-隐私保留与访问控制) 的隐私要求：归因用的结构化字段（路径、尝试号、成本、状态）和对话正文分开存。
+
+## 9 协议层：MCP 与 A2A 在运行时里各管什么
+
+两个协议的定位和对象模型见 [core/04 第 6 节](../../../core/04-tool-use-mcp/README.md#6-mcp) 和 [第 7 节](../../../core/04-tool-use-mcp/README.md#7-a2a)。这里只讲它们接进任务树时运行时要处理什么。
+
+| 子 Agent 在哪 | 怎么调用 | 生命周期在谁手里 | 取消 | 恢复时 |
+|---|---|---|---|---|
+| 同一进程 | 函数调用，包成工具 | 主 Agent 这一步 | 结构化并发，可靠 | 按检查点重跑 |
+| 包成 MCP 工具的远端服务 | `tools/call`；长任务用 MCP Tasks（实验性） | 普通调用：这次请求；Task：接收方，有 `ttl` | `notifications/cancelled` 或 `tasks/cancel`，尽力而为 | 有 taskId 就 `tasks/get` / `tasks/result` 查，不重发 |
+| 另一个团队或组织的 Agent | A2A `SendMessage` / `SendStreamingMessage` | 远端，A2A Task | `CancelTask`，尽力而为 | 有 taskId 就 `GetTask`，或用 `SubscribeToTask` 重新订阅 |
+
+**状态机要对齐到树节点的状态**。MCP Tasks 的状态是 `working`、`input_required`、`completed`、`failed`、`cancelled`；A2A 的是 submitted、working、input-required、auth-required、completed、failed、canceled、rejected（[core/04 第 7.3 节](../../../core/04-tool-use-mcp/README.md#73-任务状态机)）。运行时把它们映射到自己的节点状态：`completed` 对应成功；`failed`、`rejected` 对应失败，按第 6.1 节判断是否可重试；中断态（`input_required` 等）对应“等待主 Agent”，不是失败，主 Agent 要给出补充信息，或者把它转给用户。
+
+**远端任务的 ID 要先落盘**。A2A 规范（第 3.4.2 节）不支持客户端在创建任务时指定 taskId，taskId 由服务端生成；MCP Tasks 也规定 taskId 由接收方生成。所以“发出请求”和“记下返回的 taskId”之间如果崩溃，恢复时不知道远端是否已经建了任务。处理方法：派发前先在本地日志写一条“准备派发”，带上自己生成的关联标识（A2A 可以放进 `contextId` 或消息内容，MCP 可以放进参数）；拿到 taskId 立刻写日志；恢复时对“准备派发但没有 taskId”的节点先去对方查，查不到再重发。这是 [harness/02 第 4.2 节](../02-context-compaction/README.md#42-重放和副作用为什么恢复时不能重新执行) 的“结果未知”问题在远端子 Agent 上的形态。
+
+**结果的保留期**。MCP Tasks 的接收方在 `ttl` 到期后可以删除任务和结果；A2A 任务被清理后查询会返回 `TaskNotFoundError`。恢复晚于保留期时，远端结果已经没了，只能重跑这个子任务，而且要考虑它的副作用是否已经生效。
+
+**什么时候不用协议**。[core/04 第 7.4 节](../../../core/04-tool-use-mcp/README.md#74-和-mcp-的分工) 的结论：同一系统内的子 Agent 用普通函数调用更简单。协议带来的是跨进程、跨组织的发现、认证和长任务管理，代价是取消和恢复都从“可靠”变成“尽力而为”。
+
+## 10 数值例子：一次 8 路 fan-out
+
+一个调研任务派 8 个子 Agent，耗时取指数分布、均值 60 秒（假设）。预算 2 美元，主 Agent 的规划加汇总留 0.20 美元，每个子 Agent 预留 0.30 美元（这类子任务花费的 p95，假设）。
+
+```python
+# 数值例子：一个调研任务派 8 个子 Agent。耗时取指数分布、均值 60 秒；预算 2 美元；单个子 Agent 最多花 0.30 美元。
+import math
+import numpy as np
+
+mu, n, D, h = 60.0, 8, 120.0, 90.0
+H = lambda m: sum(1 / i for i in range(1, m + 1))
+
+wait_all = mu * H(n)                                   # 等全部
+wait_6 = mu * (H(n) - H(n - 6))                         # 等前 6 个
+p = 1 - math.exp(-D / mu)
+done_D, all_D = n * p, p ** n                           # 截止 120 秒
+hedge_one = mu * (1 - math.exp(-h / mu) / 2)            # 对冲 h = 90 秒，单个子任务的期望耗时
+extra = n * math.exp(-h / mu)                           # 期望多发几个副本
+t = np.linspace(0, 40 * mu, 400_001)                    # 对冲后 8 个取最慢：对 1 − F(t)^n 积分（F 见第 3.1 节）
+F = np.where(t <= h, 1 - np.exp(-t / mu), 1 - np.exp(-h / mu) * np.exp(-2 * (t - h) / mu))
+hedge_max = float(np.trapezoid(1 - F ** n, t))
+
+B, c_child, lead = 2.00, 0.30, 0.20                     # 预算、单个子 Agent 上限、主 Agent 规划加汇总
+max_children = int((B - lead) // c_child)               # 预留制下同时能放行的子 Agent 数
+
+print(f"等全部 {wait_all:.0f}s；等前 6 个 {wait_6:.0f}s；截止 {D:.0f}s 平均完成 {done_D:.2f}/8，全完成概率 {all_D:.2f}")
+print(f"对冲 h={h:.0f}s：单个 {hedge_one:.1f}s，平均多发 {extra:.2f} 个副本，8 个取最慢 {hedge_max:.0f}s；预算可同时放行 {max_children} 个子 Agent")
+assert round(wait_all) == 163 and round(wait_6) == 73
+assert round(done_D, 2) == 6.92 and round(all_D, 2) == 0.31
+assert round(hedge_one, 1) == 53.3 and round(extra, 2) == 1.79 and round(hedge_max) == 125
+assert max_children == 6                                # 8 个里有 2 个要等前面的结算后才放行
+```
+
+运行结果：
+
+```text
+等全部 163s；等前 6 个 73s；截止 120s 平均完成 6.92/8，全完成概率 0.31
+对冲 h=90s：单个 53.3s，平均多发 1.79 个副本，8 个取最慢 125s；预算可同时放行 6 个子 Agent
+```
+
+逐项看：
+
+- 等全部：60 × H_8 = 60 × 2.718 ≈ 163 秒。
+- 只等前 6 个：60 × (H_8 − H_2) = 60 × 1.218 ≈ 73 秒，不到一半。代价是每次丢掉最慢的 2 个方向。
+- 截止 120 秒：平均完成 8 × (1 − e⁻²) ≈ 6.92 个，8 个全完成的概率只有 0.31。
+- 对冲 h = 90 秒：单个子任务期望 60 × (1 − e^{−1.5}/2) ≈ 53.3 秒；8 个平均多发 8 × e^{−1.5} ≈ 1.79 个副本，指数分布下期望成本不变；8 个取最慢降到约 125 秒。
+- 预算：⌊(2.00 − 0.20) / 0.30⌋ = 6，8 个子 Agent 里只有 6 个能同时放行，另外 2 个要等前面的结算退回差额。这时 8 路 fan-out 实际上是 6 路并发加排队，第 4.3 节的排队模型适用。如果不先给主 Agent 留这 0.20 美元，排队的 2 个子 Agent 会在前面的结算后继续放行，8 个子 Agent 最多能把 2 美元全部花完，主 Agent 汇总时一分不剩。
+
+## 11 工程细节与常见坑
+
+**1. 嵌套 fan-out 卡死**
+
+- 现象：任务一直不结束，CPU 和 token 消耗都接近 0；Trace 里一批子 Agent 的 Span 都开着，下面没有新的调用。
+- 原因：子 Agent 等孙 Agent 时占着并发槽，槽被等待者占满，孙 Agent 拿不到槽（第 4.2 节）。
+- 排查：统计“占着槽、但处于等待子任务状态”的 Agent 数，等于 K 时就是这个问题。
+- 处理：等待时释放槽；每层独立的槽池；限制委派深度。
+
+**2. 子 Agent 把预算花完，主 Agent 没钱汇总**
+
+- 现象：Trace 里子 Agent 都成功了，最终答案缺失或只有一句话；任务以“超预算”结束。
+- 原因：主 Agent 的汇总没有预留，子 Agent 共用的账本被花光（第 4.1 节）。
+- 排查：看超预算时刻主 Agent 处于哪个阶段。
+- 处理：派发子 Agent 之前先给主 Agent 预留汇总额度。
+
+**3. 取消后账单还在涨**
+
+- 现象：用户取消任务后几分钟内，这个任务的 token 计量还在增加。
+- 原因：子任务是派出即不管的，没收到取消；或者远端子 Agent 忽略了取消（MCP 的 MAY、A2A 的尽力而为）。
+- 排查：按 `task_path` 查父任务终止时间之后还有新 Span 的子任务。
+- 处理：进程内用结构化并发；截止时间往下传；远端子任务加租约；把“父终止后的花费”做成指标。
+
+**4. 恢复后外部写入重复**
+
+- 现象：恢复后外部系统里出现两条一样的记录，或者共享状态里一份结果被合并了两次。
+- 原因：叶子在副作用生效之后、写检查点之前崩溃；合并层对重复提交不幂等（第 5 节、第 6.3 节）。
+- 排查：按幂等键查重复；对比检查点和外部系统的状态。
+- 处理：叶子的副作用带稳定的幂等键（`task_path` 加步骤号）；reducer 用幂等的合并规则。
+
+**5. 恢复时把死循环的子 Agent 又跑了一遍**
+
+- 现象：恢复后花费和首跑差不多，同一个子 Agent 又跑到步数上限。
+- 原因：检查点只记“成功”，所有失败都当成可重试。
+- 排查：看恢复时重跑的节点里，首跑失败原因是什么。
+- 处理：检查点区分确定性失败和可重试失败，前者写终局结果，恢复时不重跑（第 6.3 节）。
+
+**6. 对冲让成本上升、延迟不降**
+
+- 现象：开了对冲后子 Agent 调用数上升，P99 延迟没变化。
+- 原因：耗时的尾巴来自任务本身大，不是偶然卡住；已经跑了 h 秒的任务剩余时间比新副本短，副本追不上（第 3.1 节的均匀分布例子）。
+- 排查：统计“副本先完成”的比例，接近 0 就说明对冲无效。
+- 处理：关掉对冲；把慢的子任务拆小；对冲阈值 h 取在耗时分布的高分位上，只对少数真正卡住的任务生效。
+
+**7. 子 Agent 越权改了主 Agent 的计划**
+
+- 现象：后半程子 Agent 的方向和最初计划不一致；共享状态里计划字段的写者是某个子 Agent。
+- 原因：共享状态没有按字段做写权限检查，只在交接包里写了“不要修改计划”。
+- 排查：审计共享状态每次写入的写者和字段。
+- 处理：合并层按字段归属检查写权限，默认子 Agent 只读（第 5 节）。
+
+**8. 远端子任务在恢复后变成两个**
+
+- 现象：远端 Agent 那边对同一个子任务有两个 A2A 任务在跑，结果都回来了。
+- 原因：发出 `SendMessage` 后、记下 taskId 前进程崩溃，恢复时重发了一次；协议不支持客户端指定 taskId。
+- 排查：对比本地日志里“准备派发”的记录和远端的任务列表。
+- 处理：派发前写日志并带关联标识；恢复时先查后发（第 9 节）。
+
+**9. Trace 里看不出钱花在重试上**
+
+- 现象：某类任务的成本突然翻倍，按 Agent 名统计看不出原因。
+- 原因：重试复用了首跑的 Span 或者没有尝试号，重试的花费算进了首跑。
+- 排查：看同一 `task_path` 下的 Span 数和总成本。
+- 处理：每次尝试一个新 Span，带 `attempt` 属性；成本报表单列重试花费（第 8 节）。
+
+**10. 格式错的子结果被模型“将就着用了”**
+
+- 现象：最终答案里出现了子 Agent 没查到的内容，或者引用和来源对不上。
+- 原因：子结果没有按 schema 校验，直接把自由文本写进主 Agent 的上下文，主 Agent 从中“理解”出了不存在的事实。
+- 排查：对每份子结果记录校验结果；从最终答案反查每个论断落在哪份子结果的哪个字段上。
+- 处理：校验放在合并之前，不合格的走修复重试，修不好就记为失败，不进入合并（第 2.3 节、第 6.1 节）。
+
+## 12 对比与取舍
+
+### 12.1 派发方式
+
+| 方式 | 延迟 | 失败隔离 | 取消 | 恢复 | 什么时候选 |
+|---|---|---|---|---|---|
+| 同步调用（子 Agent 当工具） | 子任务串行相加 | 一个失败不影响已完成的 | 结构化，可靠 | 按步骤恢复 | 子任务有依赖 |
+| handoff | 只有接手方在跑 | 接手方失败就是整个对话失败 | 同一次 run 内 | 跟随对话 | 转接给专家直接面对用户，不需要汇总 |
+| fan-out / fan-in | 一批取最慢者，可截断 | 部分失败可以继续 | 结构化，可靠 | 只重跑失败子树 | 独立的只读调研 |
+| 异步队列 | 主 Agent 不阻塞 | 好，但错误传播更晚被发现 | 靠任务 ID，尽力而为 | 按任务 ID 查询 | 长任务、跨进程 |
+
+### 12.2 等待策略
+
+| 策略 | 期望等待（指数分布） | 额外成本 | 结果完整度 | 适合 |
+|---|---|---|---|---|
+| 等全部 | μ·H_n | 0 | 完整 | n 小，或每个方向都必须有 |
+| 只等前 k 个 | μ·(H_n − H_{n−k}) | 被取消的 n−k 个已花的部分 | 缺最慢的 n−k 个 | 方向可替代，多数就够 |
+| 截止时间 D | ∫₀^D [1 − (1 − e^{−t/μ})^n] dt | 被取消的部分 | 平均 n(1 − e^{−D/μ}) 个 | 有硬延迟目标 |
+| 对冲 h | 见第 3.1 节 | 指数分布下 0；耗时集中时为正 | 完整 | 长尾来自偶然卡住 |
+
+### 12.3 协议
+
+| | 进程内 | MCP | A2A |
+|---|---|---|---|
+| 子 Agent 的身份 | 一个函数 | 一个工具（服务端内部可以是 Agent） | 一个有 Agent Card 的远端 Agent |
+| 长任务 | 自己管 | MCP Tasks（实验性），轮询 `tasks/get` | Task，流式订阅或推送通知 |
+| 取消 | 可靠 | 尽力而为 | 尽力而为 |
+| 中途要补信息 | 直接返回给主 Agent | `input_required` | input-required、auth-required |
+| 适合 | 同一系统内 | 把能力当工具接入 | 跨团队、跨组织的 Agent 协作 |
+
+## 13 自测清单
+
+- [ ] 说出同步调用、fan-out/fan-in、异步队列三种派发方式下子 Agent 的生命周期由谁持有
+- [ ] 区分 OpenAI Agents SDK 里 handoff 和 `as_tool` 的控制权与上下文继承
+- [ ] 写出交接包里给 Harness 用的字段，说出缺了 `deadline` 或 `budget` 会怎样
+- [ ] 推导指数分布下 E[T_(k)] = μ(H_n − H_{n−k})，算出 n = 10、k = 8 时省下多少
+- [ ] 推导对冲后单个子任务的期望耗时，说明为什么指数分布下对冲不增加期望成本、耗时集中时只多花钱
+- [ ] 写出 fan-out 宽度的延迟和成本式子，说明延迟最优宽度为什么不是成本最优
+- [ ] 说清预算为什么要先给主 Agent 留汇总额度，以及嵌套 fan-out 为什么会死锁
+- [ ] 设计一个对重复送达、乱序、越权写都安全的合并层
+- [ ] 给超时、崩溃、死循环、格式错四类故障各定一个处理策略并说明理由
+- [ ] 说明任务树检查点怎么做到只重跑失败子树，为什么确定性失败也要写进检查点
+- [ ] 说出结构化并发怎么传递取消，以及 MCP、A2A 的取消为什么只是尽力而为
+- [ ] 组织一棵任务树的 Trace，从 Span 树算出某个子 Agent 的成本和失败根因
+- [ ] 说明远端子 Agent 在“发出请求、记下 taskId”之间崩溃时怎么恢复
+
+## 资料
+
+- Anthropic（Hadfield 等），[How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)，2025-06-13，2026-11-30 查阅
+- OpenAI，[Agents SDK：Handoffs](https://openai.github.io/openai-agents-python/handoffs/) 与 [Tools：Agents as tools](https://openai.github.io/openai-agents-python/tools/)，官方文档，2026-11-30 查阅
+- A2A Project，[A2A Protocol Specification](https://a2a-protocol.org/latest/specification/)（1.0，第 3.1.5、3.3、3.4、4.1.3 节），2026-11-30 查阅
+- Model Context Protocol，[Cancellation](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/cancellation) 与 [Tasks](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/tasks)（规范 2025-11-25 版，Tasks 标为实验性），2026-11-30 查阅
+- LangChain，[LangGraph Graph API：Send 与 Super-steps](https://docs.langchain.com/oss/python/langgraph/graph-api) 与 [Checkpointers：Pending writes](https://docs.langchain.com/oss/python/langgraph/checkpointers)，官方文档，2026-11-30 查阅
+- Python 文档，[asyncio：Task Groups](https://docs.python.org/3.11/library/asyncio-task.html#task-groups)（3.11），2026-11-30 查阅

@@ -57,6 +57,12 @@
       "title": "MoE 训练",
       "minutes": 180,
       "weight": 2
+    },
+    {
+      "id": "training/09-long-context-training",
+      "title": "长上下文训练",
+      "minutes": 180,
+      "weight": 2
     }
   ]
 }

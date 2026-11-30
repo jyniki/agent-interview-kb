@@ -48,6 +48,12 @@
       "title": "MoE 推理与专家并行",
       "minutes": 150,
       "weight": 2
+    },
+    {
+      "id": "inference/08-long-context-serving",
+      "title": "长上下文推理",
+      "minutes": 150,
+      "weight": 2
     }
   ]
 }
