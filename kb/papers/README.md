@@ -1,6 +1,6 @@
 # 论文精读
 
-面试里常被追问到原文细节的 13 篇论文。每篇精读都打开原文核对过公式、超参数和章节图表编号，只作阅读材料，不出题。题目在对应章节的 `questions.md` 里。
+面试里常被追问到原文细节的 13 篇论文。每篇精读都打开原文核对过公式、超参数和章节图表编号，按原文节号写出关键推导，结尾附 2–3 段只用 numpy 的最小复现。只作阅读材料，不出题。题目在对应章节的 `questions.md` 里。
 
 | 编号 | 论文 | 一句话 | 对应章节 | 相关方向 |
 |---|---|---|---|---|
@@ -9,7 +9,7 @@
 | 03 | [DeepSeek-R1](03-deepseek-r1.md)（2501.12948） | 基座上直接用规则奖励做 GRPO，推理行为自然涌现；再用多阶段流水线做成可用模型 | [training/03](../tracks/training/03-grpo-family/README.md)、[training/05](../tracks/training/05-reward-verifier/README.md) | training |
 | 04 | [DAPO](04-dapo.md)（2503.14476） | Clip-Higher、动态采样、token 级 loss、超长奖励整形四项改进 | [training/03](../tracks/training/03-grpo-family/README.md) | training |
 | 05 | [Dr. GRPO](05-dr-grpo.md)（2503.20783） | GRPO 的长度归一化和 std 归一化带来偏差，去掉即可；基座本来就会反思 | [training/03](../tracks/training/03-grpo-family/README.md) | training |
-| 06 | [GSPO](06-gspo.md)（2507.18071） | 重要性比率和 clip 改到序列级，和序列级奖励对齐，MoE 上更稳 | [training/03](../tracks/training/03-grpo-family/README.md) | training |
+| 06 | [GSPO](06-gspo.md)（2507.18071） | 重要性比率和 clip 改到序列级，和序列级奖励对齐，MoE 上更稳 | [training/03](../tracks/training/03-grpo-family/README.md)、[training/08](../tracks/training/08-moe-training/README.md) | training |
 | 07 | [DPO](07-dpo.md)（2305.18290） | 从 KL 约束的奖励最大化推出分类 loss，不用奖励模型也不用 RL | [core/11](../core/11-post-training-basics/README.md)、[training/02](../tracks/training/02-preference-optimization/README.md) | training、core |
 | 08 | [Search-R1](08-search-r1.md)（2503.09516） | 用结果奖励和检索 token mask 训练模型多轮调用搜索 | [training/04](../tracks/training/04-agentic-rl/README.md) | training、harness |
 | 09 | [SWE-bench](09-swe-bench.md)（2310.06770） | 用真实 GitHub issue 和 PR 构造任务，FAIL_TO_PASS 与 PASS_TO_PASS 测试判对错 | [core/09](../core/09-evaluation/README.md)、[evaluation/04](../tracks/evaluation/04-benchmarks/README.md) | evaluation、harness |
