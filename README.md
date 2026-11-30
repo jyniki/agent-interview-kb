@@ -39,7 +39,7 @@ cd agent-interview-kb && ./install.sh
 | 参数 | 装到 | 适用 |
 |---|---|---|
 | `claude` | `~/.claude/skills/` | Claude Code |
-| `codex` | `~/.codex/skills/` 和 `~/.agents/skills/` | Codex CLI（不同版本读不同位置，两个都装） |
+| `codex` | `~/.agents/skills/` 和 `~/.codex/skills/` | Codex CLI：0.95.0 起读 `~/.agents/skills/`；更早的版本只读 `~/.codex/skills/`，新版本仍兼容但已标为弃用 |
 | `dsh` | `~/.dsh/skills/` | dsh |
 
 不带参数（`./install.sh`）三个都装。软链接指向本仓库，`git pull` 更新知识库后 skill 自动生效。其他支持 Agent Skills 的工具，把 `skills/interview-coach` 链接或复制到它的 skill 目录即可。

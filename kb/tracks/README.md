@@ -41,19 +41,15 @@
 ## 考虑过、没有单列的方向
 
 - **Agentic Search**：有独立的 AI 搜索、搜推 Agent 岗位（JD 里 RAG 约 11 次、Search / Deep Research 约 6 次），证据中等。没有单列：检索基础放在通用层 [07 RAG、搜索与 Deep Research](../core/07-rag-search/README.md)，Search Agent 的训练放在 [training/04](training/04-agentic-rl/README.md)。
-- **GUI / 端侧 Agent**：面试指南把 GUI / Computer-Use 列为独立方向，但可核实的 2026 样本少。没有单列：Computer-Use 的交互、校验和授权问题并入 [harness/07](harness/07-coding-agent/README.md)，端侧模型选型和端云协同并入 [inference/06](inference/06-on-device/README.md)。
+- **GUI / 端侧 Agent**：面试指南把 GUI / Computer-Use 列为独立方向，但可核实的 2026 样本少，只做端侧的 Agent 岗位也很少。没有单列：Computer-Use 的交互、校验和授权问题并入 [harness/07](harness/07-coding-agent/README.md)，端侧模型选型和端云协同并入 [inference/06](inference/06-on-device/README.md)。
+- **Coding Agent**：面试内容（上下文选择、工作区隔离、回滚、验证）和 Harness 高度重叠，并入 [harness/07](harness/07-coding-agent/README.md)。
+- **记忆、多 Agent、规划**：在 JD 里出现次数高，但所有方向都会问，没有对应的独立岗位，放在通用层。
 
-以后这两类岗位的样本多了，可以再拆出来。
+以后 Agentic Search、GUI / 端侧岗位的样本多了，可以再拆出来。
 
-## 和最初设想的差别
+## inference 的范围
 
-最初按技术领域设想了四个方向：harness、training、端侧、推理 infra。按上面的证据做了以下调整：
-
-- **新增 evaluation**：在 JD 和面经里都是独立、高频的需求，原来放在通用层，讲不深。
-- **端侧不单列**：只做“端侧”的 Agent 岗位样本很少，相关内容分到 harness 和 inference。
-- **推理 infra 收窄为 inference**：专职推理引擎岗（CUDA kernel、引擎开发）是另一个职业方向，不在本库范围。这里只保留 Agent 岗位会考到的推理知识。
-- **Coding Agent 并入 harness**：面试内容（上下文选择、工作区隔离、回滚、验证）和 Harness 高度重叠。
-- **记忆、多 Agent、规划留在通用层**：它们在 JD 里出现次数高，但所有方向都会问，没有对应的独立岗位。
+专职推理引擎岗（CUDA kernel、引擎开发）是另一个职业方向，不在本库范围。inference 只收 Agent 岗位会考到的推理知识。
 
 ## 已知局限
 

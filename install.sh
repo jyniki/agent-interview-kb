@@ -4,7 +4,7 @@
 #
 # 用法：./install.sh [claude|codex|dsh|all]   默认 all
 #   claude   Claude Code        ~/.claude/skills
-#   codex    Codex CLI          ~/.codex/skills、~/.agents/skills（两个都装，不同版本读不同位置）
+#   codex    Codex CLI          ~/.agents/skills（0.95.0 起）、~/.codex/skills（0.95.0 以前；新版本仍兼容，已标为弃用）
 #   dsh      dsh                ~/.dsh/skills
 # 卸载：删除对应目录下的 interview-coach 软链接即可。
 set -eu
