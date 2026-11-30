@@ -100,8 +100,10 @@ skill 的做法基于这些研究（出处见 [scoring.md](skills/interview-coac
 | 文件 | 内容 |
 |---|---|
 | `profile.json` | 目标方向、每天时长、面试日期、强弱项 |
-| `state.json` | 学习计划、已学章节、每道题的复习状态 |
-| `log.jsonl` | 每次作答的记录 |
+| `plan.json` | 新学计划 |
+| `events.jsonl` | 事件日志：学完章节、每次作答、自己记下的面试题 |
+
+每道题的复习状态不单独保存，每次运行都从 `events.jsonl` 按日期重放算出。记错了用 `coach.py undo` 撤销，补记前几天的作答加 `--date`，排期都会自动重算。
 
 题目靠题号关联，知识库更新后已有记录照常可用。
 

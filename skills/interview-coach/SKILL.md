@@ -4,7 +4,7 @@ description: Agent 算法岗面试学习教练。按用户的目标方向（后�
 license: MIT
 metadata:
   repo: agent-interview-kb
-  version: "0.2.1"
+  version: "0.3.0"
 ---
 
 # interview-coach
@@ -32,6 +32,7 @@ python3 <skill目录>/scripts/coach.py <子命令> [--json]
 | 刚面完、记录面试题 | — | [references/debrief.md](references/debrief.md) |
 | 看进度 | — | 运行 `coach.py stats` 并解读，先讲“最该补的章节” |
 | 看周报、这周学得怎么样 | — | 运行 `coach.py export --week`，见 [references/daily.md](references/daily.md#周报) |
+| 记错了分、题号或日期 | — | `coach.py undo [题号]` 撤销最后一次记录，再重新 `record` |
 
 没有画像时，不论用户问什么，先走 intake。打分标准对所有练习都适用，见 [references/scoring.md](references/scoring.md)。
 
@@ -42,6 +43,6 @@ python3 <skill目录>/scripts/coach.py <子命令> [--json]
 3. **答不上时不直接给完整答案**。指出缺的点和原文位置，让用户读完后合上再答一遍，再打分。用户明确要求看答案时可以给，但这题记 0 分。
 4. **按评分参考打分，不凭印象**。0/1/2 三档，定义见 scoring.md。打完分立刻 `coach.py record`。
 5. **不编造**。知识库没有的内容，说明是你的补充并给出处；不确定就说不确定。不替用户编项目经历或数字。
-6. **用户数据只写在 `$AIKB_HOME`**，不要把画像、记录写进仓库，也不要发给任何外部服务。
+6. **用户数据只写在 `$AIKB_HOME`**，不要把画像、记录写进仓库，也不要发给任何外部服务。不要手改 `events.jsonl`，记错了用 `undo`。
 7. 默认用中文，除非用户要求别的语言。建议用户用语音作答，更接近真实面试。
 8. **不要把 `references/` 的内容整段贴给用户**。那里是给你看的流程和命令示例；用户看到的只该是当前这一步的问题或任务清单。用户要命令时，给能直接复制的一条，不要给整份说明。

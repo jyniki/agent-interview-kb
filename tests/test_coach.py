@@ -30,77 +30,86 @@ def run_json(*argv):
     return json.loads(run(*argv, "--json"))
 
 
+def att(date, score, source="drill", **kw):
+    return {"type": "attempt", "date": date, "qid": "q", "score": score, "source": source, **kw}
+
+
+def play(*events, interview=None):
+    """在一道题上依次应用作答，返回最终状态。"""
+    it = coach.Item("q", due=D)
+    iv = dt.date.fromisoformat(interview) if interview else None
+    for e in events:
+        coach.apply_attempt(it, e, iv)
+    return it
+
+
 class ScheduleTest(unittest.TestCase):
     def test_zero_next_day(self):
-        it = coach.schedule({}, 0, D, None)
-        self.assertEqual(it["due"], "2026-12-02")
-        self.assertEqual(it["streak"], 0)
+        it = play(att("2026-12-01", 0))
+        self.assertEqual((it.due, it.streak), (dt.date(2026, 12, 2), 0))
 
     def test_one_three_days(self):
-        self.assertEqual(coach.schedule({}, 1, D, None)["due"], "2026-12-04")
+        self.assertEqual(play(att("2026-12-01", 1)).due, dt.date(2026, 12, 4))
 
     def test_two_doubles_then_weekly_then_retire(self):
-        it, day, intervals = {}, D, []
+        it, day, intervals = coach.Item("q", due=D), D, []
         for _ in range(4):
-            it = coach.schedule(it, 2, day, None)
-            if it["retired"]:
+            coach.apply_attempt(it, att(day.isoformat(), 2), None)
+            if it.retired:
                 break
-            intervals.append(it["interval"])
-            day = dt.date.fromisoformat(it["due"])
+            intervals.append(it.interval)
+            day = it.due
         self.assertEqual(intervals, [2, 4, 7])
-        self.assertTrue(it["retired"])
-        self.assertIsNone(it["due"])
+        self.assertTrue(it.retired)
+        self.assertIsNone(it.due)
 
     def test_failure_resets_streak(self):
-        it = coach.schedule({}, 2, D, None)
-        it = coach.schedule(it, 2, D, None)
-        it = coach.schedule(it, 1, D, None)
-        self.assertEqual(it["streak"], 0)
-        self.assertEqual(it["interval"], 3)
+        it = play(att("2026-12-01", 2), att("2026-12-03", 2), att("2026-12-07", 1))
+        self.assertEqual((it.streak, it.interval), (0, 3))
 
     def test_capped_before_interview(self):
-        it = {"interval": 30, "streak": 1}
-        it = coach.schedule(it, 2, D, "2026-12-10")
-        self.assertEqual(it["due"], "2026-12-09")
+        it = play(att("2026-12-01", 2), att("2026-12-03", 2), att("2026-12-07", 2), interview="2026-12-10")
+        self.assertEqual(it.due, dt.date(2026, 12, 9))
 
     def test_same_day_repeat_does_not_advance(self):
-        # 同一天连记 4 次 2 分，不能因此退出复习
-        it = {}
-        for _ in range(4):
-            it = coach.schedule(it, 2, D, None)
-        self.assertFalse(it["retired"])
-        self.assertEqual((it["streak"], it["due"], it["reps"]), (1, "2026-12-03", 4))
+        it = play(*[att("2026-12-01", 2)] * 4)
+        self.assertFalse(it.retired)
+        self.assertEqual((it.streak, it.due, it.reps), (1, dt.date(2026, 12, 3), 4))
 
-    def test_same_day_lower_score_still_applies(self):
-        it = coach.schedule({}, 2, D, None)
-        it = coach.schedule(it, 0, D, None)
-        self.assertEqual((it["streak"], it["last_score"], it["due"]), (0, 0, "2026-12-02"))
-        # 当天 0 分后又答到 1 分：比当天已记的高，不改排期
-        again = coach.schedule(it, 1, D, None)
-        self.assertEqual((again["last_score"], again["due"]), (0, "2026-12-02"))
-
-    def test_next_day_counts_again(self):
-        it = coach.schedule({}, 2, D, None)
-        it = coach.schedule(it, 2, D + dt.timedelta(days=2), None)
-        self.assertEqual((it["streak"], it["interval"]), (2, 4))
-
-    def test_old_item_without_last_field(self):
-        # 旧版 state.json 里的条目可能没有 last 字段，按普通作答处理
-        it = coach.schedule({"reps": 3, "streak": 2, "interval": 4, "last_score": 2}, 2, D, None)
-        self.assertEqual((it["streak"], it["interval"]), (3, 7))
+    def test_same_day_lower_score_applies_then_higher_does_not(self):
+        it = play(att("2026-12-01", 2), att("2026-12-01", 0), att("2026-12-01", 1))
+        self.assertEqual((it.streak, it.last_score, it.due), (0, 0, dt.date(2026, 12, 2)))
 
     def test_assisted_caps_at_one(self):
-        it = coach.schedule({"streak": 2, "interval": 4, "reps": 2, "last_score": 2,
-                             "last": "2026-11-20"}, 2, D, None, assisted=True)
-        self.assertEqual((it["last_score"], it["streak"], it["interval"]), (1, 0, 3))
+        it = play(att("2026-12-01", 2), att("2026-12-03", 2), att("2026-12-07", 2, assisted=True))
+        self.assertEqual((it.last_score, it.streak, it.interval, it.assisted), (1, 0, 3, True))
+        it = play(att("2026-12-01", 2, assisted=True), att("2026-12-04", 2))
+        self.assertFalse(it.assisted)
+
+    def test_interview_priority_until_two_in_practice(self):
+        it = play(att("2026-12-01", 2, "interview"))
+        self.assertTrue(it.priority)
+        self.assertEqual(it.due, dt.date(2026, 12, 2))  # 面试题答得再好也第二天复习
+        it = play(att("2026-12-01", 0, "interview"), att("2026-12-02", 1))
+        self.assertTrue(it.priority)
+        it = play(att("2026-12-01", 0, "interview"), att("2026-12-02", 2))
+        self.assertFalse(it.priority)
+
+    def test_replay_orders_by_date(self):
+        # 补记更早日期的作答：按日期重放，和按时间顺序记的结果一样
+        kb = KB(ROOT)
+        late = [att("2026-12-03", 2) | {"qid": "core-agent-001"}, att("2026-12-01", 2) | {"qid": "core-agent-001"}]
+        st = coach.replay(kb, late, None)
+        it = st.items["core-agent-001"]
+        self.assertEqual((it.streak, it.interval, it.due), (2, 4, dt.date(2026, 12, 7)))
 
     def test_due_reason(self):
         day = dt.date(2026, 12, 6)
-        self.assertEqual(coach.due_reason({"due": "2026-12-06"}, day), "新题，第一次练")
-        r = coach.due_reason({"due": "2026-12-02", "reps": 2, "last_score": 1, "assisted": True}, day)
-        self.assertEqual(r, "上次 1 分；上次靠提示答出；已逾期 4 天")
-        r = coach.due_reason({"due": "2026-12-06", "reps": 1, "last_score": 0, "priority": True}, day)
-        self.assertTrue(r.startswith("真实面试被问到"))
+        self.assertEqual(coach.due_reason(coach.Item("q", due=day), day), "新题，第一次练")
+        it = play(att("2026-11-30", 2, assisted=True))
+        self.assertEqual(coach.due_reason(it, day), "上次 1 分；上次靠提示答出；已逾期 3 天")
+        it = play(att("2026-12-05", 0, "interview"))
+        self.assertTrue(coach.due_reason(it, day).startswith("真实面试被问到"))
 
 
 class ParseTest(unittest.TestCase):
@@ -186,12 +195,13 @@ class FlowTest(unittest.TestCase):
         run("record", "core-agent-001", "0", "--date", D.isoformat())
         run("record", "core-agent-002", "1", "--date", D.isoformat())
         run("record", "core-agent-003", "2", "--date", D.isoformat())
-        state = json.loads((Path(self.tmp.name) / "state.json").read_text())
-        self.assertEqual(state["items"]["core-agent-001"]["due"], "2026-12-02")
-        self.assertEqual(state["items"]["core-agent-002"]["due"], "2026-12-04")
-        self.assertEqual(state["items"]["core-agent-003"]["due"], "2026-12-03")
-        log = (Path(self.tmp.name) / "log.jsonl").read_text().splitlines()
-        self.assertEqual(len(log), 3)
+        st = coach.load_state(KB(ROOT), coach.read_json(coach.PROFILE))
+        self.assertEqual(st.items["core-agent-001"].due, dt.date(2026, 12, 2))
+        self.assertEqual(st.items["core-agent-002"].due, dt.date(2026, 12, 4))
+        self.assertEqual(st.items["core-agent-003"].due, dt.date(2026, 12, 3))
+        self.assertEqual(sorted(p.name for p in Path(self.tmp.name).iterdir()),
+                         ["events.jsonl", "plan.json", "profile.json"])
+        self.assertEqual(len(coach.read_events()), 4)  # learned + 3 次作答
 
         later = run_json("today", "--date", "2026-12-02")
         ids = [r["id"] for r in later["reviews"]]
@@ -204,33 +214,49 @@ class FlowTest(unittest.TestCase):
         ch = next(c for c in stats["chapters"] if c["chapter"] == "core/02-agent-architecture")
         self.assertEqual((ch["tried"], ch["solid"], ch["weak"]), (3, 1, 1))
 
+    def state(self):
+        return coach.load_state(KB(ROOT), coach.read_json(coach.PROFILE))
+
     def test_record_same_day_and_assisted(self):
         self.init()
         for _ in range(4):
             out = run("record", "core-agent-001", "2", "--date", D.isoformat())
         self.assertIn("今天已练过", out)
-        state = json.loads((Path(self.tmp.name) / "state.json").read_text())
-        it = state["items"]["core-agent-001"]
-        self.assertFalse(it["retired"])
-        self.assertEqual(it["streak"], 1)
+        it = self.state().items["core-agent-001"]
+        self.assertFalse(it.retired)
+        self.assertEqual((it.streak, it.reps), (1, 4))
         out = run("record", "core-agent-002", "2", "--assisted", "--date", D.isoformat())
         self.assertIn("记 1 分", out)
         self.assertIn("有提示", out)
-        state = json.loads((Path(self.tmp.name) / "state.json").read_text())
-        self.assertTrue(state["items"]["core-agent-002"]["assisted"])
-        log = [json.loads(x) for x in (Path(self.tmp.name) / "log.jsonl").read_text().splitlines()]
-        self.assertEqual(len(log), 5)
-        self.assertEqual(log[-1]["score"], 1)
-        self.assertTrue(log[-1]["assisted"])
-        # 下次复习时理由里写明上次靠提示；独立答对后标记清掉
+        self.assertTrue(self.state().items["core-agent-002"].assisted)
+        last = coach.read_events()[-1]
+        self.assertEqual((last["score"], last["assisted"]), (2, True))  # 日志存原始得分，重放时封顶
         nxt = run_json("next", "--date", "2026-12-04")["next"]
         self.assertEqual(nxt["id"], "core-agent-002")
         self.assertIn("上次靠提示答出", nxt["reason"])
         run("record", "core-agent-002", "2", "--date", "2026-12-04")
-        state = json.loads((Path(self.tmp.name) / "state.json").read_text())
-        self.assertNotIn("assisted", state["items"]["core-agent-002"])
-        reviews = run_json("today", "--date", "2026-12-06")["reviews"]
-        self.assertTrue(all(r["reason"] for r in reviews))
+        self.assertFalse(self.state().items["core-agent-002"].assisted)
+        self.assertTrue(all(r["reason"] for r in run_json("today", "--date", "2026-12-06")["reviews"]))
+
+    def test_backdated_record_and_undo(self):
+        self.init()
+        run("record", "core-agent-001", "2", "--date", "2026-12-03")
+        out = run("record", "core-agent-001", "2", "--date", "2026-12-01")
+        self.assertIn("补记", out)
+        it = self.state().items["core-agent-001"]
+        self.assertEqual((it.streak, it.due), (2, dt.date(2026, 12, 7)))
+        out = run("undo", "core-agent-001")
+        self.assertIn("已撤销 2026-12-01", out)
+        it = self.state().items["core-agent-001"]
+        self.assertEqual((it.streak, it.due), (1, dt.date(2026, 12, 5)))
+        run("debrief", "--text", "讲讲 MoE", "--score", "0", "--date", D.isoformat())
+        self.assertIn("custom-001", self.state().custom)
+        run("undo")
+        self.assertEqual(self.state().custom, {})          # 只为这次作答建的自记题一起删掉
+        self.assertNotIn("custom-001", self.state().items)
+        run("undo")
+        with self.assertRaises(SystemExit):
+            run("undo")
 
     def test_debrief_priority(self):
         self.init()
@@ -279,14 +305,11 @@ class FlowTest(unittest.TestCase):
         sunday = run_json("today", "--date", "2026-12-06")
         self.assertEqual(sunday["design"]["chapter"], "design/01-enterprise-kb-qa")
 
-    def test_schema_version(self):
+    def test_corrupt_event_log_stops(self):
         self.init()
-        run("plan", "--date", D.isoformat())
-        f = Path(self.tmp.name) / "state.json"
-        st = json.loads(f.read_text())
-        self.assertEqual(st["schema"], coach.SCHEMA)
-        st["schema"] = coach.SCHEMA + 1
-        f.write_text(json.dumps(st))
+        run("record", "core-agent-001", "2", "--date", D.isoformat())
+        with open(Path(self.tmp.name) / "events.jsonl", "a", encoding="utf-8") as f:
+            f.write("{坏行\n")
         with self.assertRaises(SystemExit):
             run("today", "--date", D.isoformat())
 
@@ -298,6 +321,8 @@ class FlowTest(unittest.TestCase):
             run("record", "core-agent-001", "3")
         with self.assertRaises(SystemExit):
             run("record", "no-such-001", "1")
+        with self.assertRaises(SystemExit):
+            run("debrief", "--text", "x", "--score", "5")
 
 
 class ReportTest(unittest.TestCase):
@@ -321,17 +346,17 @@ class ReportTest(unittest.TestCase):
 
     def test_mock_report_sessions_and_compare(self):
         self.assertIsNone(run_json("mock-report", "--date", D.isoformat())["report"])
-        # 第一场：没带 --session，按日期分；同一题记两次取最后一次
-        self.rec("core-agent-002", 0, "2026-12-01", "--source", "mock", "--note", "没讲代价")
-        self.rec("core-agent-002", 1, "2026-12-01", "--source", "mock", "--note", "讲了一半")
-        self.rec("core-rl-002", 0, "2026-12-01", "--source", "mock")
+        # 第一场：同一题记两次取最后一次
+        self.rec("core-agent-002", 0, "2026-12-01", "--mock", "2026-12-01", "--note", "没讲代价")
+        self.rec("core-agent-002", 1, "2026-12-01", "--mock", "2026-12-01", "--note", "讲了一半")
+        self.rec("core-rl-002", 0, "2026-12-01", "--mock", "2026-12-01")
         self.rec("core-agent-001", 2, "2026-12-01")  # 日常练习不算进模拟
         # mock 给出的场次标识：同一天第二场带后缀
         self.assertEqual(run_json("mock", "-n", "2", "--date", "2026-12-01")["session"], "2026-12-01-2")
         self.assertEqual(run_json("mock", "-n", "2", "--date", "2026-12-06")["session"], "2026-12-06")
-        self.rec("core-agent-002", 2, "2026-12-06", "--source", "mock", "--session", "s2")
-        self.rec("core-rl-002", 1, "2026-12-06", "--source", "mock", "--session", "s2", "--note", "推导卡住")
-        self.rec("core-rl-003", 0, "2026-12-06", "--source", "mock", "--session", "s2")
+        self.rec("core-agent-002", 2, "2026-12-06", "--mock", "s2")
+        self.rec("core-rl-002", 1, "2026-12-06", "--mock", "s2", "--note", "推导卡住")
+        self.rec("core-rl-003", 0, "2026-12-06", "--mock", "s2")
 
         first = run_json("mock-report", "--session", "2026-12-01")
         r = first["report"]
@@ -399,7 +424,7 @@ class ReportTest(unittest.TestCase):
 
     def test_export_week(self):
         self.rec("core-agent-001", 0, "2026-12-01")
-        self.rec("core-agent-002", 2, "2026-12-02", "--source", "mock")
+        self.rec("core-agent-002", 2, "2026-12-02", "--mock", "s1")
         self.rec("core-agent-003", 1, "2026-12-06")
         self.rec("core-agent-004", 2, "2026-12-08")  # 下一周，不算
         run("debrief", "--text", "讲讲 MoE", "--score", "0", "--date", "2026-12-03")
@@ -408,7 +433,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(res["practice_days"], 4)
         self.assertEqual(res["answers"], 4)
         self.assertEqual(res["scores"], {"0": 2, "1": 1, "2": 1})
-        self.assertEqual(res["interview_records"], 1)
+        self.assertEqual(res["by_source"]["interview"], 1)
         self.assertEqual(res["mock_sessions"], 1)
         self.assertEqual({x["chapter"] for x in res["learned"]},
                          {"core/02-agent-architecture", "core/12-rl-basics"})
@@ -429,20 +454,3 @@ class ReportTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             run("export", "--out", str(ROOT / "weekly.md"))
         self.assertFalse((ROOT / "weekly.md").exists())
-
-    def test_old_state_and_log_compatible(self):
-        # 旧数据：state.json 没有 schema 字段，log 没有 session 字段
-        (self.home / "state.json").write_text(json.dumps({
-            "learned": {"core/02-agent-architecture": "2026-12-01"},
-            "items": {"core-agent-001": {"due": "2026-12-02", "interval": 1, "streak": 0, "reps": 1,
-                                         "last_score": 0, "last": "2026-12-01"}}}), encoding="utf-8")
-        (self.home / "log.jsonl").write_text(
-            json.dumps({"date": "2026-12-01", "qid": "core-agent-001", "score": 0, "source": "mock",
-                        "note": ""}) + "\n", encoding="utf-8")
-        st = run_json("stats", "--date", "2026-12-02")
-        self.assertEqual(st["weak_chapters"][0]["chapter"], "core/02-agent-architecture")
-        self.assertEqual(run_json("mock-report", "--date", "2026-12-02")["report"]["session"], "2026-12-01")
-        self.assertEqual(run_json("export", "--date", "2026-12-02")["answers"], 1)
-
-if __name__ == "__main__":
-    unittest.main()

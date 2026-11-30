@@ -19,7 +19,7 @@
 | 题量 | 每次若干题 | 默认 6 题，30-45 分钟 | 1 道整题，一般 45 分钟 |
 | 反馈时机 | 每题答完立刻打分 | 全部问完统一复盘 | 讲完后按评分要点打分 |
 | 中途提示 | 答不上时指出缺的点 | 没有，只说“好，下一题” | 澄清阶段按题目假设回答，其余不提示 |
-| 记分来源 | `record` 默认 `--source drill` | `record --source mock` | 设计题本身不单独记分 |
+| 记分方式 | `record <题号> <得分>` | `record <题号> <得分> --mock <场次>` | 设计题本身不单独记分 |
 | 适合阶段 | 学完一章后 | 通用层学完大半后，面试前每周一两次 | 学完 [core/13](../core/13-system-design/README.md) 后 |
 
 日常练题时能拿到 2 分的题，模拟面试里常常掉到 1 分。原因是没有提示、要连续接追问。这个落差就是模拟面试要暴露的东西。
@@ -37,7 +37,7 @@
    脚本优先选没练过和上次得分低的题，难度高的在前；大约一半来自该方向章节，其余来自通用层。
 2. **开场**：告诉你题数和时长。请你用语音作答、自己计时。
 3. **提问**：一次一题，答完从追问链里选 1-2 个继续追问，追到你答不上或答完为止。中途不评价。
-4. **复盘**：逐题打 0/1/2 分，指出答得好的一点、最该改的一点、卡住的追问和原文位置，并对每题运行 `coach.py record <题号> <得分> --source mock`。
+4. **复盘**：逐题打 0/1/2 分，指出答得好的一点、最该改的一点、卡住的追问和原文位置，并对每题运行 `coach.py record <题号> <得分> --mock <场次>`。
 
 几个使用建议：
 
@@ -117,15 +117,15 @@
 
 ### 4.2 记录命令
 
-复盘时 skill 对每题运行一次 `record`，`--note` 写卡住的点：
+复盘时 skill 对每题运行一次 `record`，`--mock` 写这场的场次标识（`mock` 组卷时给出），`--note` 写卡住的点：
 
 ```bash
-python3 <skill目录>/scripts/coach.py record harness-tool-004 2 --source mock
-python3 <skill目录>/scripts/coach.py record harness-loop-003 1 --source mock --note "卡在：循环检测规则"
-python3 <skill目录>/scripts/coach.py record harness-trace-003 0 --source mock --note "卡在：确定性重放，工具走桩"
-python3 <skill目录>/scripts/coach.py record core-safety-003 2 --source mock
-python3 <skill目录>/scripts/coach.py record core-eval-004 1 --source mock --note "卡在：按题无偏估计"
-python3 <skill目录>/scripts/coach.py record core-agent-002 2 --source mock
+python3 <skill目录>/scripts/coach.py record harness-tool-004 2 --mock 2026-12-06
+python3 <skill目录>/scripts/coach.py record harness-loop-003 1 --mock 2026-12-06 --note "卡在：循环检测规则"
+python3 <skill目录>/scripts/coach.py record harness-trace-003 0 --mock 2026-12-06 --note "卡在：确定性重放，工具走桩"
+python3 <skill目录>/scripts/coach.py record core-safety-003 2 --mock 2026-12-06
+python3 <skill目录>/scripts/coach.py record core-eval-004 1 --mock 2026-12-06 --note "卡在：按题无偏估计"
+python3 <skill目录>/scripts/coach.py record core-agent-002 2 --mock 2026-12-06
 ```
 
 按 [scoring.md](../../skills/interview-coach/references/scoring.md) 的排期，0 分的题第二天复习，1 分的 3 天后，2 分的间隔翻倍（最少 2 天）。

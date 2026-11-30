@@ -35,7 +35,7 @@ python3 <skill目录>/scripts/coach.py mock --track <方向> -n 6 --json
 - 得分（0/1/2，按 [scoring.md](scoring.md)），并记录：
 
   ```bash
-  python3 <skill目录>/scripts/coach.py record <题号> <得分> --source mock --session <场次> --note "卡在：xxx"
+  python3 <skill目录>/scripts/coach.py record <题号> <得分> --mock <场次> --note "卡在：xxx"
   ```
 
   `--note` 写一句卡住的点，汇总表里会显示。
@@ -54,7 +54,7 @@ python3 <skill目录>/scripts/coach.py mock-report --session <场次> --json
 - `report.by_chapter`、`report.by_level`：按章节、按难度的题数、平均分和 0/1/2 分题数。
 - `previous`：和上一场的对比（平均分变化、两场都出现的题、两场都出现的章节）；第一场为 `null`。
 
-分场规则：记录带 `--session` 的按场次标识分；没带的按日期分，同一天的算一场。同一场同一题记了多次时取最后一次。`mock-report --list` 列出全部场次；不带 `--session` 时取 `--date`（默认今天）当天或之前最近的一场。
+分场规则：按 `--mock` 写的场次标识分。同一场同一题记了多次时取最后一次。`mock-report --list` 列出全部场次；不带 `--session` 时取 `--date`（默认今天）当天或之前最近的一场。记错了用 `undo <题号>` 撤销再重记。
 
 把汇总表（不加 `--json` 的文本输出即可）给用户看，然后给整体评价：哪类题稳、哪类题弱、和上一场比哪里进步或退步、下一周的复习重点。不要给“通过概率”之类的预测，模拟分数预测不了真实结果。
 
