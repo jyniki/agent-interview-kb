@@ -4,7 +4,7 @@ description: Agent 算法岗面试学习教练。按用户的目标方向（后�
 license: MIT
 metadata:
   repo: agent-interview-kb
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # interview-coach
@@ -30,7 +30,8 @@ python3 <skill目录>/scripts/coach.py <子命令> [--json]
 | 模拟面试 | 已有画像 | [references/mock.md](references/mock.md) |
 | 系统设计题、白板设计 | 已有画像 | [references/design.md](references/design.md) |
 | 刚面完、记录面试题 | — | [references/debrief.md](references/debrief.md) |
-| 看进度 | — | 运行 `coach.py stats` 并解读 |
+| 看进度 | — | 运行 `coach.py stats` 并解读，先讲“最该补的章节” |
+| 看周报、这周学得怎么样 | — | 运行 `coach.py export --week`，见 [references/daily.md](references/daily.md#周报) |
 
 没有画像时，不论用户问什么，先走 intake。打分标准对所有练习都适用，见 [references/scoring.md](references/scoring.md)。
 

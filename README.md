@@ -51,6 +51,7 @@ cd agent-interview-kb && ./install.sh
 - “考考我” / “开始复习”：闭卷练习；
 - “来一场 training 方向的模拟面试”；
 - “来一道系统设计题”；
+- “看周报”：本周练习情况和下周重点；
 - “我刚面完，帮我复盘”。
 
 不用 agent 也可以直接用脚本：
@@ -72,6 +73,12 @@ python3 skills/interview-coach/scripts/coach.py --help
   ```
 
 - **无人值守调用 Claude Code**：`claude -p "用 interview-coach 生成今天的学习任务"`，配合系统定时任务使用。
+
+- **每周周报**：`coach.py export --week` 输出本周（周一到周日）的 Markdown 周报：练习天数、得分分布、新学章节、薄弱章节和下周到期题数；`--out` 写到你指定的文件（不能写进仓库）。例如每周日晚 9 点导出：
+
+  ```bash
+  0 21 * * 0 python3 /path/to/agent-interview-kb/skills/interview-coach/scripts/coach.py export --week --out ~/Desktop/学习周报.md
+  ```
 
 定时触发时，skill 只输出当天清单，不会开始提问；你回来后说“开始复习”即可。
 

@@ -15,7 +15,9 @@
   record    记录一次作答得分并重排
   debrief   记录真实面试被问到的题
   mock      按方向组一套模拟面试题
-  stats     掌握情况统计
+  mock-report  汇总一场模拟面试的得分，并和上一场对比
+  stats     掌握情况统计（含薄弱章节排序）
+  export    导出 Markdown 周报
 """
 from __future__ import annotations
 
@@ -66,6 +68,24 @@ def write_json(name: str, data) -> None:
 def append_log(entry: dict) -> None:
     with open(home() / LOG, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def read_log() -> list[dict]:
+    """读 log.jsonl，按日期排序（同一天保持写入顺序）。坏行跳过。"""
+    f = home() / LOG
+    rows = []
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(e, dict) and e.get("date"):
+                rows.append(e)
+    rows.sort(key=lambda e: e["date"])
+    return rows
 
 
 def load_profile() -> dict:
@@ -554,8 +574,11 @@ def cmd_record(a, kb: KB):
         new["retired"] = False
     state["items"][a.qid] = new
     write_json(STATE, state)
-    append_log({"date": day.isoformat(), "qid": a.qid, "score": a.score,
-                "source": a.source, "note": a.note or ""})
+    entry = {"date": day.isoformat(), "qid": a.qid, "score": a.score,
+             "source": a.source, "note": a.note or ""}
+    if getattr(a, "session", None):
+        entry["session"] = a.session
+    append_log(entry)
     nxt = "不再安排复习" if new.get("retired") else f"下次 {new['due']}"
     print(f"{a.qid} 记 {a.score} 分，{nxt}（连续达标 {new.get('streak', 0)} 次）。")
 
@@ -614,7 +637,8 @@ def cmd_mock(a, kb: KB):
             if q not in picked:
                 picked.append(q)
                 k -= 1
-    data = {"track": track, "questions": [describe(kb, q.id, state) for q in picked]}
+    data = {"track": track, "questions": [describe(kb, q.id, state) for q in picked],
+            "session": suggest_session(parse_date(a.date))}
     notes = []
     if not pool_track:
         notes.append(f"{track} 方向还没有题目，这套题全部来自通用层。")
@@ -623,8 +647,9 @@ def cmd_mock(a, kb: KB):
     if notes:
         data["note"] = "".join(notes)
     out(data, a.json, lambda d: "\n".join(
-        [f"# 模拟面试：{d['track']}（{len(d['questions'])} 题）"] +
+        [f"# 模拟面试：{d['track']}（{len(d['questions'])} 题，场次 {d['session']}）"] +
         [f"{i}. {q['id']} {q['title']}" for i, q in enumerate(d["questions"], 1)] +
+        [f"\n复盘记分时用 `record <题号> <得分> --source mock --session {d['session']}`。"] +
         ([f"\n> {d['note']}"] if d.get("note") else [])))
 
 
@@ -662,12 +687,12 @@ def cmd_stats(a, kb: KB):
             "retired": sum(1 for i in tried if i.get("retired")),
             "learned": state["learned"].get(cid),
         })
-    days = set()
-    log = home() / LOG
-    if log.exists():
-        for line in log.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                days.add(json.loads(line)["date"])
+    log = read_log()
+    days = {e["date"] for e in log}
+    weak_rows = chapter_weakness(kb, state, profile, day, [e for e in log if e["date"] <= day.isoformat()])
+    by_id = {w["chapter"]: w["score"] for w in weak_rows}
+    for r in rows:
+        r["weakness"] = by_id.get(r["chapter"])
     streak, d = 0, day
     while d.isoformat() in days:
         streak += 1
@@ -677,7 +702,8 @@ def cmd_stats(a, kb: KB):
     data = {"chapters": rows, "practice_days": len(days), "streak": streak,
             "due_today": len(due_items(state, day)),
             "weakest": [{**describe(kb, q, state), "last_score": it.get("last_score")} for q, it in worst
-                        if it.get("last_score", 2) < 2]}
+                        if it.get("last_score", 2) < 2],
+            "weak_chapters": weak_rows[:WEAK_TOP]}
 
     def render(d):
         L = [f"练习 {d['practice_days']} 天，连续 {d['streak']} 天；今天到期 {d['due_today']} 题。", "",
@@ -688,9 +714,311 @@ def cmd_stats(a, kb: KB):
         if d["weakest"]:
             L += ["", "最需要补的题："] + [f"- {w['id']} {w['title']}（上次 {w['last_score']} 分）"
                                           for w in d["weakest"]]
+        if d["weak_chapters"]:
+            L += ["", "最该补的章节（薄弱度 0-100，越高越该补）："]
+            L += [render_weak(w) for w in d["weak_chapters"]]
         return "\n".join(L)
 
     out(data, a.json, render)
+
+
+# ---------- 薄弱章节 ----------
+
+WEAK_TOP = 5          # stats 和周报里列出的薄弱章节数
+WEAK_FIRST = 3        # 每章列出的“先练”题数
+TREND_WINDOW = 5      # 趋势：最近 5 次作答对比再往前 5 次
+
+
+def chapter_weakness(kb: KB, state: dict, profile: dict, day: dt.date, log: list[dict]) -> list[dict]:
+    """给已学或已练过的章节算薄弱度（0-100，越高越该补），按分数从高到低返回。
+
+    薄弱度 = 40 × 零分率 + 20 × 未覆盖率 + 20 × 退步幅度 + 20 × 到期积压率
+      零分率     = 上次得 0 分的题数 / 已练题数（没练过的章节记 0）
+      未覆盖率   = 1 - 已练题数 / 本章题数
+      退步幅度   = max(0, 再往前 5 次平均分 - 最近 5 次平均分) / 2；作答不足 10 次时用前一半对比后一半，
+                   不足 2 次记 0。作答次数来自 log.jsonl（含日常、模拟、真实面试），只算 --date 当天及以前
+      到期积压率 = min(1, 到期未复习题数 / 本章题数)；到期指 due ≤ 当天且未停止复习
+    零分率权重最高：答不出比没覆盖更需要补。分数相同时按学习顺序。
+    没学也没练过的章节不参与排序（那是计划进度问题，不是薄弱）。
+    """
+    order = chapter_sequence(profile, kb) if profile else list(kb.chapters)
+    order += [c for c in kb.chapters if c not in order]
+    hist: dict[str, list[int]] = {}
+    for e in log:
+        q = kb.questions.get(e.get("qid", ""))
+        if q is not None and q.chapter and e.get("score") in (0, 1, 2):
+            hist.setdefault(q.chapter, []).append(e["score"])
+    rows = []
+    for pos, cid in enumerate(order):
+        ch = kb.chapters[cid]
+        if not ch.questions:
+            continue
+        items = {q.id: state["items"].get(q.id) for q in ch.questions}
+        tried = {k: v for k, v in items.items() if v and v.get("reps")}
+        if cid not in state["learned"] and not tried:
+            continue
+        total = len(ch.questions)
+        zeros = sum(1 for v in tried.values() if v.get("last_score") == 0)
+        zero_rate = zeros / len(tried) if tried else 0.0
+        uncovered = 1 - len(tried) / total
+        sc = hist.get(cid, [])
+        recent, prior = sc[-TREND_WINDOW:], sc[-2 * TREND_WINDOW:-TREND_WINDOW]
+        if not prior and len(sc) >= 2:  # 不足 2 × 5 次时，前一半对比后一半
+            half = len(sc) // 2
+            prior, recent = sc[:half], sc[half:]
+        trend = (sum(recent) / len(recent) - sum(prior) / len(prior)) if prior and recent else 0.0
+        decline = max(0.0, -trend) / 2
+        overdue_ids = [k for k, v in items.items() if v and not v.get("retired") and v.get("due")
+                       and dt.date.fromisoformat(v["due"]) <= day]
+        overdue_rate = min(1.0, len(overdue_ids) / total)
+        score = 40 * zero_rate + 20 * uncovered + 20 * decline + 20 * overdue_rate
+
+        def first_key(qid):
+            v = items[qid] or {}
+            due = v.get("due") or "9999-12-31"
+            is_due = bool(v.get("due")) and not v.get("retired") and dt.date.fromisoformat(due) <= day
+            if v.get("reps") and v.get("last_score") == 0:
+                rank = 0
+            elif is_due:
+                rank = 1
+            elif v.get("reps") and v.get("last_score") == 1:
+                rank = 2
+            elif not v.get("reps"):
+                rank = 3
+            else:
+                rank = 9  # 已达标且没到期，不推荐
+            return (rank, due)
+
+        first = [q for q in sorted(items, key=first_key) if first_key(q)[0] < 9][:WEAK_FIRST]
+        rows.append({
+            "chapter": cid, "title": ch.title, "score": round(score, 1),
+            "total": total, "tried": len(tried), "zeros": zeros,
+            "zero_rate": round(zero_rate, 2), "coverage": round(1 - uncovered, 2),
+            "trend": round(trend, 2), "overdue": len(overdue_ids),
+            "first": first, "_pos": pos,
+        })
+    rows.sort(key=lambda r: (-r["score"], r["_pos"]))
+    for r in rows:
+        r.pop("_pos")
+    return rows
+
+
+def render_weak(w: dict) -> str:
+    trend = f"，趋势 {w['trend']:+.2f}" if w["trend"] else ""
+    first = "、".join(w["first"]) or "-"
+    return (f"- {w['chapter']} {w['title']}：{w['score']}（0 分 {w['zeros']}/{w['tried']}，"
+            f"覆盖 {w['tried']}/{w['total']}，到期 {w['overdue']}{trend}）先练 {first}")
+
+
+# ---------- 模拟面试汇总 ----------
+
+def mock_sessions(log: list[dict]) -> list[tuple[str, list[dict]]]:
+    """把 source == mock 的记录分场。有 session 字段按它分，没有按日期分。
+    同一场同一题记了多次时取最后一次。按每场第一条记录的日期排序。"""
+    groups: dict[str, list[dict]] = {}
+    for e in log:
+        if e.get("source") != "mock":
+            continue
+        groups.setdefault(e.get("session") or e["date"], []).append(e)
+    out_ = []
+    for sid, es in groups.items():
+        last: dict[str, dict] = {}
+        for e in es:
+            last.pop(e.get("qid"), None)
+            last[e.get("qid")] = e
+        out_.append((sid, list(last.values())))
+    out_.sort(key=lambda g: (g[1][0]["date"], g[0]))
+    return out_
+
+
+def suggest_session(day: dt.date) -> str:
+    """给新一场模拟面试起标识：当天第一场用日期，之后是 日期-2、日期-3 ……"""
+    used = {sid for sid, _ in mock_sessions(read_log())}
+    base = day.isoformat()
+    if base not in used:
+        return base
+    n = 2
+    while f"{base}-{n}" in used:
+        n += 1
+    return f"{base}-{n}"
+
+
+def _dist(rows: list[dict], key: str) -> list[dict]:
+    groups: dict = {}
+    for r in rows:
+        groups.setdefault(r[key], []).append(r["score"])
+    res = []
+    for k, sc in groups.items():
+        res.append({key: k, "n": len(sc), "sum": sum(sc), "avg": round(sum(sc) / len(sc), 2),
+                    "zeros": sc.count(0), "ones": sc.count(1), "twos": sc.count(2)})
+    return res
+
+
+def summarize_mock(kb: KB, state: dict, sid: str, entries: list[dict]) -> dict:
+    rows = []
+    for i, e in enumerate(entries, 1):
+        d = describe(kb, e["qid"], state)
+        ch = d.get("chapter")
+        rows.append({"no": i, "id": e["qid"], "title": d["title"], "chapter": ch,
+                     "chapter_title": kb.chapters[ch].title if ch in kb.chapters else "",
+                     "level": d.get("level"), "score": e["score"], "note": e.get("note", ""),
+                     "date": e["date"]})
+    total = sum(r["score"] for r in rows)
+    by_ch = _dist([{**r, "chapter": r["chapter"] or "（知识库外）"} for r in rows], "chapter")
+    by_lv = sorted(_dist([{**r, "level": r["level"] or 0} for r in rows], "level"), key=lambda x: x["level"])
+    return {"session": sid, "date": rows[0]["date"] if rows else None, "questions": rows,
+            "total": total, "max": 2 * len(rows),
+            "avg": round(total / len(rows), 2) if rows else 0.0,
+            "by_chapter": by_ch, "by_level": by_lv}
+
+
+def cmd_mock_report(a, kb: KB):
+    state = load_state()
+    day = parse_date(a.date)
+    sessions = mock_sessions(read_log())
+    if a.list:
+        data = {"sessions": [{"session": sid, "date": es[0]["date"], "n": len(es),
+                              "avg": round(sum(e["score"] for e in es) / len(es), 2)} for sid, es in sessions]}
+        out(data, a.json, lambda d: "\n".join(
+            f"- {x['session']}（{x['date']}）{x['n']} 题，平均 {x['avg']}" for x in d["sessions"])
+            or "还没有模拟面试记录。")
+        return
+    if a.session:
+        idx = next((i for i, (sid, _) in enumerate(sessions) if sid == a.session), None)
+        if idx is None:
+            die(f"没有模拟面试场次 {a.session}。用 `mock-report --list` 查看。")
+    else:
+        cands = [i for i, (_, es) in enumerate(sessions) if es[0]["date"] <= day.isoformat()]
+        if not cands:
+            out({"report": None}, a.json, lambda d: "还没有模拟面试记录（record 时加 --source mock）。")
+            return
+        idx = cands[-1]
+    cur = summarize_mock(kb, state, *sessions[idx])
+    prev = summarize_mock(kb, state, *sessions[idx - 1]) if idx > 0 else None
+    cmp_ = None
+    if prev:
+        pscore = {r["id"]: r["score"] for r in prev["questions"]}
+        pch = {c["chapter"]: c["avg"] for c in prev["by_chapter"]}
+        cmp_ = {"session": prev["session"], "date": prev["date"], "avg": prev["avg"],
+                "avg_delta": round(cur["avg"] - prev["avg"], 2),
+                "same_questions": [{"id": r["id"], "before": pscore[r["id"]], "after": r["score"]}
+                                   for r in cur["questions"] if r["id"] in pscore],
+                "chapters": [{"chapter": c["chapter"], "before": pch[c["chapter"]], "after": c["avg"],
+                              "delta": round(c["avg"] - pch[c["chapter"]], 2)}
+                             for c in cur["by_chapter"] if c["chapter"] in pch]}
+    data = {"report": cur, "previous": cmp_}
+
+    def render(d):
+        r = d["report"]
+        L = [f"# 模拟面试汇总：{r['session']}（{r['date']}）",
+             f"共 {len(r['questions'])} 题，总分 {r['total']}/{r['max']}，平均 {r['avg']}。", "",
+             "| # | 题号 | 题目 | 章节 | 难度 | 得分 | 卡住的点 |", "|---|---|---|---|---|---|---|"]
+        for q in r["questions"]:
+            L.append(f"| {q['no']} | {q['id']} | {q['title']} | {q['chapter'] or '-'} | "
+                     f"{q['level'] or '-'} | {q['score']} | {q['note'] or '-'} |")
+        L += ["", "按章节：", "", "| 章节 | 题数 | 平均 | 0/1/2 分 |", "|---|---|---|---|"]
+        for c in r["by_chapter"]:
+            L.append(f"| {c['chapter']} | {c['n']} | {c['avg']} | {c['zeros']}/{c['ones']}/{c['twos']} |")
+        L += ["", "按难度：", "", "| 难度 | 题数 | 平均 | 0/1/2 分 |", "|---|---|---|---|"]
+        for c in r["by_level"]:
+            L.append(f"| {c['level'] or '-'} | {c['n']} | {c['avg']} | {c['zeros']}/{c['ones']}/{c['twos']} |")
+        p_ = d["previous"]
+        L.append("")
+        if not p_:
+            L.append("这是第一场模拟面试，没有可对比的上一场。")
+        else:
+            L.append(f"和上一场 {p_['session']}（{p_['date']}）比：平均 {p_['avg']} → {r['avg']}"
+                     f"（{p_['avg_delta']:+.2f}）。")
+            for q in p_["same_questions"]:
+                L.append(f"- 重复题 {q['id']}：{q['before']} → {q['after']}")
+            for c in p_["chapters"]:
+                L.append(f"- 章节 {c['chapter']}：{c['before']} → {c['after']}（{c['delta']:+.2f}）")
+        return "\n".join(L)
+
+    out(data, a.json, render)
+
+
+# ---------- 周报 ----------
+
+def week_report(kb: KB, state: dict, profile: dict, anchor: dt.date, today: dt.date) -> dict:
+    mon = anchor - dt.timedelta(days=anchor.weekday())
+    sun = mon + dt.timedelta(days=6)
+    nmon, nsun = sun + dt.timedelta(days=1), sun + dt.timedelta(days=7)
+    log = read_log()
+    week = [e for e in log if mon.isoformat() <= e["date"] <= sun.isoformat()]
+    scores = [e.get("score") for e in week]
+    src = {k: sum(1 for e in week if e.get("source", "drill") == k) for k in ("drill", "mock", "interview")}
+    learned = sorted(((d, c) for c, d in state["learned"].items()
+                      if mon.isoformat() <= d <= sun.isoformat()))
+    as_of = min(sun, today)
+    upto = [e for e in log if e["date"] <= as_of.isoformat()]
+    weak = chapter_weakness(kb, state, profile, as_of, upto)[:WEAK_TOP]
+    live = [it for it in state["items"].values() if not it.get("retired") and it.get("due")]
+    next_due = sum(1 for it in live if nmon.isoformat() <= it["due"] <= nsun.isoformat())
+    overdue = sum(1 for it in live if it["due"] < nmon.isoformat())
+    mocks = {e.get("session") or e["date"] for e in week if e.get("source") == "mock"}
+    return {
+        "week_start": mon.isoformat(), "week_end": sun.isoformat(),
+        "practice_days": len({e["date"] for e in week}),
+        "answers": len(week), "distinct_questions": len({e.get("qid") for e in week}),
+        "scores": {"0": scores.count(0), "1": scores.count(1), "2": scores.count(2)},
+        "by_source": src, "mock_sessions": len(mocks),
+        "learned": [{"chapter": c, "title": kb.chapters[c].title if c in kb.chapters else "", "date": d}
+                    for d, c in learned],
+        "interview_records": src["interview"],
+        "weak_chapters": weak,
+        "next_week": {"start": nmon.isoformat(), "end": nsun.isoformat(), "due": next_due,
+                      "overdue_now": overdue},
+    }
+
+
+def render_week(d: dict) -> str:
+    s = d["scores"]
+    n = d["answers"]
+    rate = f"，达标率 {s['2'] * 100 // n}%" if n else ""
+    L = [f"# 学习周报 {d['week_start']} 至 {d['week_end']}", "",
+         "## 概况", "",
+         f"- 练习天数：{d['practice_days']} 天",
+         f"- 作答：{n} 次（{d['distinct_questions']} 道题），0 分 {s['0']}、1 分 {s['1']}、2 分 {s['2']}{rate}",
+         f"- 来源：日常练习 {d['by_source']['drill']}、模拟面试 {d['by_source']['mock']}"
+         f"（{d['mock_sessions']} 场）、真实面试复盘 {d['interview_records']}",
+         "", "## 新学章节", ""]
+    L += [f"- {x['date']} {x['chapter']} {x['title']}" for x in d["learned"]] or ["- 本周没有新学章节。"]
+    L += ["", "## 薄弱章节", ""]
+    L += [render_weak(w) for w in d["weak_chapters"]] or ["- 还没有可评估的章节。"]
+    nw = d["next_week"]
+    L += ["", "## 下周", "",
+          f"- {nw['start']} 至 {nw['end']} 到期 {nw['due']} 题。"]
+    if nw["overdue_now"]:
+        L.append(f"- 另有 {nw['overdue_now']} 题在下周一之前就已到期，先清掉这些。")
+    return "\n".join(L) + "\n"
+
+
+def cmd_export(a, kb: KB):
+    profile = read_json(PROFILE, {}) or {}
+    state = load_state()
+    today = parse_date(a.date)
+    anchor = parse_date(a.week) if a.week else today
+    data = week_report(kb, state, profile, anchor, today)
+    md = render_week(data)
+    if a.out:
+        dest = Path(a.out).expanduser().resolve()
+        try:
+            dest.relative_to(kb.root.resolve())
+            die(f"周报含个人学习数据，不要写进知识库仓库：{dest}")
+        except ValueError:
+            pass
+        if not dest.parent.is_dir():
+            die(f"目录不存在：{dest.parent}")
+        dest.write_text(md, encoding="utf-8")
+        data["out"] = str(dest)
+        if not a.json:
+            print(f"周报已写入 {dest}")
+            return
+    if a.json:
+        print(json.dumps({**data, "markdown": md}, ensure_ascii=False, indent=2))
+    else:
+        print(md, end="")
 
 
 # ---------- 入口 ----------
@@ -749,6 +1077,7 @@ def main(argv=None):
     sp.add_argument("score", type=int)
     sp.add_argument("--note", help="卡住的点")
     sp.add_argument("--source", choices=("drill", "mock", "interview"), default="drill")
+    sp.add_argument("--session", help="模拟面试场次标识（用 mock 输出的 session）；不写时按日期分场")
 
     sp = add("debrief", cmd_debrief, "记录真实面试题")
     g = sp.add_mutually_exclusive_group(required=True)
@@ -764,6 +1093,15 @@ def main(argv=None):
     sp.add_argument("-n", type=int, default=6)
 
     add("stats", cmd_stats, "掌握情况统计")
+
+    sp = add("mock-report", cmd_mock_report, "汇总一场模拟面试的得分")
+    sp.add_argument("--session", help="场次标识，默认 --date 当天或之前最近的一场")
+    sp.add_argument("--list", action="store_true", help="列出全部模拟面试场次")
+
+    sp = add("export", cmd_export, "导出 Markdown 周报")
+    sp.add_argument("--week", nargs="?", const="", metavar="YYYY-MM-DD",
+                    help="导出这一天所在的周（周一到周日）；不写日期时用 --date 或今天")
+    sp.add_argument("--out", help="写到这个文件；不写时打印到标准输出")
 
     a = p.parse_args(argv)
     kb = KB()

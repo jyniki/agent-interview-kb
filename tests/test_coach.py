@@ -233,5 +233,149 @@ class FlowTest(unittest.TestCase):
             run("record", "no-such-001", "1")
 
 
+class ReportTest(unittest.TestCase):
+    """mock-report、stats 薄弱章节、export 周报。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        os.environ["AIKB_HOME"] = self.tmp.name
+        os.environ.pop("AIKB_KB", None)
+        run("init", "--tracks", "training,harness", "--daily-minutes", "180",
+            "--start", D.isoformat(), "--interview", "2027-01-20")
+        run("learned", "core/02-agent-architecture", "core/12-rl-basics", "--date", D.isoformat())
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        os.environ.pop("AIKB_HOME", None)
+
+    def rec(self, qid, score, date, *extra):
+        run("record", qid, str(score), "--date", date, *extra)
+
+    def test_mock_report_sessions_and_compare(self):
+        self.assertIsNone(run_json("mock-report", "--date", D.isoformat())["report"])
+        # 第一场：没带 --session，按日期分；同一题记两次取最后一次
+        self.rec("core-agent-002", 0, "2026-12-01", "--source", "mock", "--note", "没讲代价")
+        self.rec("core-agent-002", 1, "2026-12-01", "--source", "mock", "--note", "讲了一半")
+        self.rec("core-rl-002", 0, "2026-12-01", "--source", "mock")
+        self.rec("core-agent-001", 2, "2026-12-01")  # 日常练习不算进模拟
+        # mock 给出的场次标识：同一天第二场带后缀
+        self.assertEqual(run_json("mock", "-n", "2", "--date", "2026-12-01")["session"], "2026-12-01-2")
+        self.assertEqual(run_json("mock", "-n", "2", "--date", "2026-12-06")["session"], "2026-12-06")
+        self.rec("core-agent-002", 2, "2026-12-06", "--source", "mock", "--session", "s2")
+        self.rec("core-rl-002", 1, "2026-12-06", "--source", "mock", "--session", "s2", "--note", "推导卡住")
+        self.rec("core-rl-003", 0, "2026-12-06", "--source", "mock", "--session", "s2")
+
+        first = run_json("mock-report", "--session", "2026-12-01")
+        r = first["report"]
+        self.assertEqual([q["id"] for q in r["questions"]], ["core-agent-002", "core-rl-002"])
+        self.assertEqual(r["questions"][0]["score"], 1)
+        self.assertEqual(r["questions"][0]["note"], "讲了一半")
+        self.assertIsNone(first["previous"])
+
+        res = run_json("mock-report", "--date", "2026-12-07")  # 默认取最近一场
+        r = res["report"]
+        self.assertEqual(r["session"], "s2")
+        self.assertEqual((r["total"], r["max"], r["avg"]), (3, 6, 1.0))
+        self.assertEqual(r["questions"][1]["chapter"], "core/12-rl-basics")
+        self.assertEqual(r["questions"][1]["note"], "推导卡住")
+        ch = {c["chapter"]: c for c in r["by_chapter"]}
+        self.assertEqual((ch["core/12-rl-basics"]["n"], ch["core/12-rl-basics"]["avg"]), (2, 0.5))
+        self.assertEqual(sum(x["n"] for x in r["by_level"]), 3)
+        prev = res["previous"]
+        self.assertEqual(prev["session"], "2026-12-01")
+        self.assertEqual(prev["avg_delta"], 0.5)
+        self.assertIn({"id": "core-agent-002", "before": 1, "after": 2}, prev["same_questions"])
+
+        text = run("mock-report", "--session", "s2")
+        self.assertIn("| 1 | core-agent-002 |", text)
+        self.assertIn("和上一场 2026-12-01", text)
+        self.assertEqual(len(run_json("mock-report", "--list")["sessions"]), 2)
+        with self.assertRaises(SystemExit):
+            run("mock-report", "--session", "nope")
+
+    def test_stats_weak_chapters(self):
+        # agent 章：3 题全 0 分；rl 章：练了 2 题，都 2 分
+        for q in ("core-agent-001", "core-agent-002", "core-agent-003"):
+            self.rec(q, 0, "2026-12-01")
+        self.rec("core-rl-001", 2, "2026-12-01")
+        self.rec("core-rl-002", 2, "2026-12-01")
+        st = run_json("stats", "--date", "2026-12-01")
+        # 已有字段都在
+        for k in ("chapters", "practice_days", "streak", "due_today", "weakest"):
+            self.assertIn(k, st)
+        weak = st["weak_chapters"]
+        self.assertEqual([w["chapter"] for w in weak], ["core/02-agent-architecture", "core/12-rl-basics"])
+        w = weak[0]
+        kb = KB(ROOT)
+        n = len(kb.chapters["core/02-agent-architecture"].questions)
+        # 40×零分率 1 + 20×未覆盖 (n-3)/n + 0 + 20×到期 (n-3)/n：0 分题排到明天，其余新题今天到期
+        self.assertAlmostEqual(w["score"], round(40 + 40 * (n - 3) / n, 1))
+        self.assertEqual(w["overdue"], n - 3)
+        self.assertEqual(w["zero_rate"], 1.0)
+        self.assertEqual(w["first"][0], "core-agent-001")
+        self.assertLessEqual(len(w["first"]), 3)
+        # 没学没练的章节不参与，chapters[].weakness 为 null
+        chs = {c["chapter"]: c for c in st["chapters"]}
+        self.assertEqual(chs["core/02-agent-architecture"]["weakness"], w["score"])
+        self.assertIsNone(chs["core/06-memory"]["weakness"])
+        self.assertIn("最该补的章节", run("stats", "--date", "2026-12-01"))
+
+        # 退步：rl 章前两次 2 分，后两次 0 分，趋势为负、分数上升
+        before = weak[1]["score"]
+        self.rec("core-rl-001", 0, "2026-12-03")
+        self.rec("core-rl-002", 0, "2026-12-03")
+        rl = next(x for x in run_json("stats", "--date", "2026-12-03")["weak_chapters"]
+                  if x["chapter"] == "core/12-rl-basics")
+        self.assertEqual(rl["trend"], -2.0)
+        self.assertGreater(rl["score"], before)
+
+    def test_export_week(self):
+        self.rec("core-agent-001", 0, "2026-12-01")
+        self.rec("core-agent-002", 2, "2026-12-02", "--source", "mock")
+        self.rec("core-agent-003", 1, "2026-12-06")
+        self.rec("core-agent-004", 2, "2026-12-08")  # 下一周，不算
+        run("debrief", "--text", "讲讲 MoE", "--score", "0", "--date", "2026-12-03")
+        res = run_json("export", "--week", "2026-12-03", "--date", "2026-12-10")
+        self.assertEqual((res["week_start"], res["week_end"]), ("2026-11-30", "2026-12-06"))
+        self.assertEqual(res["practice_days"], 4)
+        self.assertEqual(res["answers"], 4)
+        self.assertEqual(res["scores"], {"0": 2, "1": 1, "2": 1})
+        self.assertEqual(res["interview_records"], 1)
+        self.assertEqual(res["mock_sessions"], 1)
+        self.assertEqual({x["chapter"] for x in res["learned"]},
+                         {"core/02-agent-architecture", "core/12-rl-basics"})
+        self.assertTrue(res["weak_chapters"])
+        self.assertEqual(res["next_week"]["start"], "2026-12-07")
+        md = res["markdown"]
+        self.assertTrue(md.startswith("# 学习周报 2026-11-30 至 2026-12-06"))
+        for sec in ("## 新学章节", "## 薄弱章节", "## 下周"):
+            self.assertIn(sec, md)
+        # 不写日期：按 --date 所在周
+        self.assertEqual(run_json("export", "--week", "--date", "2026-12-09")["week_start"], "2026-12-07")
+        self.assertEqual(run_json("export", "--date", "2026-12-09")["week_start"], "2026-12-07")
+        # --out 写到指定文件；不允许写进仓库
+        dest = self.home / "out" / "week.md"
+        dest.parent.mkdir()
+        self.assertIn("周报已写入", run("export", "--week", "2026-12-03", "--out", str(dest)))
+        self.assertIn("## 薄弱章节", dest.read_text(encoding="utf-8"))
+        with self.assertRaises(SystemExit):
+            run("export", "--out", str(ROOT / "weekly.md"))
+        self.assertFalse((ROOT / "weekly.md").exists())
+
+    def test_old_state_and_log_compatible(self):
+        # 旧数据：state.json 没有 schema 字段，log 没有 session 字段
+        (self.home / "state.json").write_text(json.dumps({
+            "learned": {"core/02-agent-architecture": "2026-12-01"},
+            "items": {"core-agent-001": {"due": "2026-12-02", "interval": 1, "streak": 0, "reps": 1,
+                                         "last_score": 0, "last": "2026-12-01"}}}), encoding="utf-8")
+        (self.home / "log.jsonl").write_text(
+            json.dumps({"date": "2026-12-01", "qid": "core-agent-001", "score": 0, "source": "mock",
+                        "note": ""}) + "\n", encoding="utf-8")
+        st = run_json("stats", "--date", "2026-12-02")
+        self.assertEqual(st["weak_chapters"][0]["chapter"], "core/02-agent-architecture")
+        self.assertEqual(run_json("mock-report", "--date", "2026-12-02")["report"]["session"], "2026-12-01")
+        self.assertEqual(run_json("export", "--date", "2026-12-02")["answers"], 1)
+
 if __name__ == "__main__":
     unittest.main()
