@@ -6,6 +6,8 @@
 - level: 2
 - tags: [training, harness]
 
+<details><summary>答案</summary>
+
 **一句话答案**：模型写查询，系统把检索结果接回序列再继续生成。关键选择：检索 token 不计梯度，否则效果明显下降；奖励只用答案 EM，少一个可钻的口子；默认用 PPO，GRPO 收敛快但会崩。
 
 **要点**：
@@ -24,9 +26,13 @@
 **易错点**：
 - 说 Search-R1 用的是 GRPO。默认是 PPO。
 
+</details>
+
 ## train-arl-002 工具返回 mask 在实现上有哪些坑
 - level: 3
 - tags: [training, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：mask 必须在 token 序列上做并和分词边界对齐；新旧策略 log 概率、重要性比率、KL 要共用同一个 mask；聚合时分母只数策略 token；最后抽样解码检查。
 
@@ -45,9 +51,13 @@
 **易错点**：
 - 只 mask 策略梯度，忘了 KL 项。Search-R1 用 GRPO 时 KL 也同样屏蔽。
 
+</details>
+
 ## train-arl-003 多轮 Agent RL 的信用分配怎么做
 - level: 3
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：默认是整条轨迹共享一个优势，粗但简单；更细的做法有带 critic 的 PPO、轮级中间奖励、效率惩罚和过程奖励模型，每一种都在“信号更细”和“更难定义、更易被钻空子”之间取舍。
 
@@ -66,9 +76,13 @@
 **易错点**：
 - 说“信用分配差所以多轮 RL 学不到”。它学得慢、方差大，但仍能学到只在成功轨迹里出现的动作。
 
+</details>
+
 ## train-arl-004 多轮训练突然奖励下降、方差变大，怎么排查
 - level: 3
 - tags: [training, harness, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：先排除环境，再看 mask 和截断，最后看算法：查工具超时率和截断原因，抽样检查 mask，再看熵、clip 比例、KL 和梯度范数，判断是不是熵塌缩或类似 Echo Trap 的崩溃。
 
@@ -86,9 +100,13 @@
 **易错点**：
 - 一上来就改算法超参。多轮训练的很多“崩溃”是环境问题。
 
+</details>
+
 ## train-arl-005 同步 rollout 的长尾问题怎么解决，代价是什么
 - level: 2
 - tags: [training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：同步训练要等最慢的轨迹，GPU 空转；部分 rollout 把长轨迹切到多个迭代写完，完全异步让采样和训练解耦。代价都是样本有一部分来自旧策略，要控制滞后并修正目标。
 
@@ -105,9 +123,13 @@
 **易错点**：
 - 认为异步“只是工程优化”。它改变了数据的策略分布，目标函数也要跟着处理。
 
+</details>
+
 ## train-arl-006 Coding Agent 的 RL 奖励怎么设计，有哪些坑
 - level: 2
 - tags: [training, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：常见三种：测试通过、补丁相似度（SWE-RL）、解释器下的最终答案（ReTool）；主要坑是测试不全、模型改测试、相似度奖励不认功能等价的写法，以及环境成本高、早期奖励稀疏。
 
@@ -125,9 +147,13 @@
 **易错点**：
 - 只说“跑测试就行”，不提测试覆盖不全和模型修改测试这两种钻空子方式。
 
+</details>
+
 ## train-arl-007 为什么工具结果的 token 不 mask 时梯度不会在期望里抵消，答对和答错的轨迹各把模型推向哪里
 - level: 3
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：得分函数期望为 0 只对策略自己采的 token 成立；工具 token 服从环境分布 q，期望是 q − π 不为 0。答对时模型学着自己写工具结果，答错时压低文档内容，策略 token 还被稀释。
 
@@ -147,9 +173,13 @@
 **易错点**：
 - 说“工具 token 只是噪声，平均下来没影响”。它的期望梯度有方向。
 
+</details>
+
 ## train-arl-008 多轮轨迹存成整段文本、训练前再分词，会出哪些错，怎么构造 mask 才对
 - level: 3
 - tags: [training, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：标签和相邻字符会合成跨段 token，mask 标不了；训练端算的是没采过的 token，old_logp 错位。应按段存，策略段用采到的 id，工具段单独分词再拼，loss mask 随移位对齐。
 
@@ -167,9 +197,13 @@
 **易错点**：
 - 只检查解码后的文本一致。文本一样，token 序列可以不一样。
 
+</details>
+
 ## train-arl-009 只有结果奖励时，一个不影响成败的多余工具调用得到的期望梯度是多少，效率惩罚和轮级奖励分别改变了什么
 - level: 3
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：期望为 0：奖励和该动作独立，期望拆开后得分函数项为 0，但方差不为 0，所以学得慢。效率惩罚让它变负，过大会压制必要调用；奖励“调用了”的轮级信号会推高它。
 
@@ -187,9 +221,13 @@
 **易错点**：
 - 说“答对轨迹里的多余调用会被强化”。它在答错轨迹里一样常见，期望里正负抵消。
 
+</details>
+
 ## train-arl-010 异步 rollout 的样本来自旧策略，怎么修正，AReaL 为什么要把 clip 中心从行为策略换成近端策略
 - level: 3
 - tags: [training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：乘重要性比率修正，整条轨迹比率无偏但方差大。以旧策略为 clip 中心，比率早已远离 1，大量 token 被截断；AReaL 以更新前参数为中心，另乘一个比率修正采样分布。
 
@@ -209,3 +247,5 @@
 
 **易错点**：
 - 认为异步只是工程优化，不改目标函数。
+
+</details>

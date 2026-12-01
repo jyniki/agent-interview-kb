@@ -6,6 +6,8 @@
 - level: 1
 - tags: [training, inference]
 
+<details><summary>答案</summary>
+
 **一句话答案**：容量 C = ⌈CF·k·T/E⌉，为静态形状给每个专家开固定缓冲；超出的分配被丢弃，该专家不算它，token 只沿残差进下一层。CF 大丢得少，但浪费显存和计算。
 
 **要点**：
@@ -24,9 +26,13 @@
 - 容量公式漏掉 k：top-2 时每个 token 占两个分配。
 - 以为被丢弃的 token 输出是 0：残差还在，输出等于输入。
 
+</details>
+
 ## train-moe-002 Switch Transformer 的辅助负载均衡损失为什么写成 α·N·Σ f_i·P_i，它的梯度往哪推
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：想压的是 token 比例的方差：NΣf_i² = 1 + CV(f)²。f 来自 argmax 不可导，把一个 f_i 换成可导的平均概率 P_i。梯度压低负载高于平均的专家、抬高欠载的专家。
 
@@ -46,9 +52,13 @@
 - 以为 f 也有梯度。f 由 argmax 或 top-k 计数得到，梯度只走 P。
 - 忘了乘 N，换专家数时损失尺度跟着变。
 
+</details>
+
 ## train-moe-003 router z-loss 是什么，为什么能稳定 MoE 训练，能不能用 clip logits 代替
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：L_z 是路由 logits 的 logsumexp 平方的均值，把 logits 整体往小推。logits 大则 BF16 舍入误差大，经 exp 放大。clip 在舍入之后且本身不连续，不能代替。
 
@@ -68,9 +78,13 @@
 - 把 z-loss 当成负载均衡损失。
 - 以为 softmax 前减最大值就解决问题：那只防上溢，舍入误差发生在 logits 本身。
 
+</details>
+
 ## train-moe-004 DeepSeek-V3 的无辅助损失负载均衡怎么做，偏置为什么只影响选择不影响门控值
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每个专家加偏置 b_i，只用 s+b 选 top-k，门控仍用原始 s。每步按整批负载，过载的 b 减 γ、欠载的加 γ。b 不进计算图，不往主任务梯度里加干扰。
 
@@ -90,9 +104,13 @@
 - 以为偏置是可学习参数、靠反向传播更新。
 - 以为偏置法完全没有平衡损失：V3 还有一个极小的序列级损失。
 
+</details>
+
 ## train-moe-005 细粒度专家和共享专家各解决什么问题，代价是什么
 - level: 2
 - tags: [training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：细粒度把专家切小、激活更多，计算量不变而组合数暴增，专家更专精；共享专家让每个 token 都过，集中公共知识、减少冗余。代价是 k 变大，EP 通信和小 GEMM 开销上升。
 
@@ -111,9 +129,13 @@
 - 以为细粒度增加了每 token 的计算量：总专家参数和激活计算量都保持不变。
 - 忽略细粒度对通信的影响。
 
+</details>
+
 ## train-moe-006 专家并行（EP）每个 MoE 层有几次 all-to-all，每个 token 的通信量和什么成正比
 - level: 2
 - tags: [training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：前向 dispatch、combine 各一次，反向各一次，共四次。每 token 前向约发 2·k·h·(n_ep−1)/n_ep 个元素，和 top-k 成正比，和专家总数 E 无关。
 
@@ -133,9 +155,13 @@
 - 说成每层一次 all-to-all，漏了 combine 或反向。
 - 以为专家越多通信越大。
 
+</details>
+
 ## train-moe-007 EP 和 DP、TP、PP 怎么组合，专家参数和非专家参数的梯度在哪些卡上归约
 - level: 3
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：EP 组内各卡处理不同数据，对非专家参数它就是 DP 的一部分。非专家梯度在所有持有同一份参数的卡上归约；专家只在 EP 组的一张卡上，只在总卡数÷(PP×TP×EP) 张卡间归约。
 
@@ -155,9 +181,13 @@
 - 把专家参数也按全部 DP 卡数算 ZeRO 切分。
 - 以为 EP 也切了非专家参数。
 
+</details>
+
 ## train-moe-008 现场估算：DeepSeek-V3（61 层、h = 7168、前 3 层稠密、每层 1 个共享 + 256 个路由专家、专家中间维 2048、每 token 选 8 个，总参数 671B、激活 37B），训练 14.8T token 要多少 FLOPs，全量模型状态多大
 - level: 3
 - tags: [training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：FLOPs 按激活参数：6 × 37.5B × 14.8T ≈ 3.3e24。显存按总参数：16 字节 × 671B ≈ 10.7 TB。同规模稠密模型的计算约是它的 18 倍。
 
@@ -177,9 +207,13 @@
 - 用总参数算 FLOPs，高估约 18 倍。
 - 用激活参数估显存，低估一个数量级以上。
 
+</details>
+
 ## train-moe-009 MoE 模型做 GRPO 时为什么更不稳，Routing Replay 和 R3 分别重放什么
 - level: 3
 - tags: [training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：top-k 不连续，分数近似并列的 token 稍有扰动就换专家，token 级比率剧烈波动。Routing Replay 让新策略重放旧策略的路由；R3 让训练前向重放推理端的路由 mask。
 
@@ -198,3 +232,5 @@
 **易错点**：
 - 把 Routing Replay 和 R3 混为一谈：一个对齐新旧策略，一个对齐训练和推理。
 - 以为路由用 FP32、冻结路由器就能消除抖动。
+
+</details>

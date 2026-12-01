@@ -6,6 +6,8 @@
 - level: 2
 - tags: [harness, core]
 
+<details><summary>答案</summary>
+
 **一句话答案**：同步调用和 fan-out/fan-in 时子 Agent 活在主 Agent 这一步里，这一步结束前必须全部结束；异步队列时生命周期归任务系统，取消和恢复靠任务 ID。handoff 是转移控制权。
 
 **要点**：
@@ -23,9 +25,13 @@
 - 把 handoff 当成“调用子 Agent 再拿回结果”。
 - 以为 as_tool 的子 Agent 默认能看到父对话历史。
 
+</details>
+
 ## harness-multi-002 子 Agent 的交接包里除了目标和输出格式，还要给运行时放哪些字段
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：任务路径和尝试号（检查点、幂等、归因）、绝对截止时间、从父预算切出的额度、步数上限、工具和可写范围、输出 schema、外部存储的引用。截止时间和预算从父节点切出，整棵树才有上界。
 
@@ -45,9 +51,13 @@
 - 用相对超时（“给你 60 秒”）代替绝对截止时间，层层叠加后超过父任务的截止时间。
 - 把大段材料直接塞进交接包。
 
+</details>
+
 ## harness-multi-003 10 个并行子 Agent 耗时独立且服从均值 60 秒的指数分布，只等前 8 个和对冲请求各能把期望等待降到多少
 - level: 3
 - tags: [harness, core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：第 k 个完成的期望是 μ(H_n − H_{n−k})，k = 8 约 86 秒，等全部约 176 秒；60 秒未完成就派副本（对冲），10 个取最慢约 118 秒，指数分布下期望成本不变。
 
@@ -66,9 +76,13 @@
 - 把 E[max] 当成平均耗时，或者以为对冲总是划算。
 - 用模拟做 assert 时随手给容差，不按标准误推。
 
+</details>
+
 ## harness-multi-004 预算 2 美元的任务树要派 8 个子 Agent，预算和并发上限该怎么在主、子 Agent 之间分
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：先给主 Agent 留汇总额度，余下按子 Agent 花费的高分位预留，放不下的排队等结算；并发按全局、租户、任务树三层限，嵌套等待时释放槽。
 
@@ -87,9 +101,13 @@
 - 子 Agent 共用一个调用后记账的计数器。
 - 只限全局并发，不限单棵任务树。
 
+</details>
+
 ## harness-multi-005 多个子 Agent 把结果写回共享状态，怎么保证重复送达、乱序和越权写都不出错
 - level: 2
 - tags: [harness, core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：合并层先按字段归属查写权限，子 Agent 只写自己名下的字段；再用 (任务路径, 尝试号, 字段) 做幂等键去重；reducer 选幂等、可交换、可结合的规则（如集合并），顺序就不影响结果。
 
@@ -109,9 +127,13 @@
 - 以为加了版本号就解决了重复送达。
 - 让子 Agent 能写主 Agent 的计划字段。
 
+</details>
+
 ## harness-multi-006 子 Agent 超时、崩溃、死循环、返回格式错，主 Agent 应该分别怎么处理
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：格式错把校验错误写回让它修一次；崩溃用同一交接包重试一次，再失败留给恢复；死循环直接终止记为失败，不用同一输入重跑；超时取已写出的部分结果并标注不完整，只有剩余时间够才重派。
 
@@ -131,9 +153,13 @@
 - 所有失败一律重试 3 次。
 - 超时就丢弃子 Agent 的全部工作。
 
+</details>
+
 ## harness-multi-007 多 Agent 任务跑到一半进程崩溃，怎么只重跑失败的子树
 - level: 3
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每个节点完成时把终局结果写进检查点，包括成功、部分成功和确定性失败；可重试的失败不写终局。恢复时从根往下走，有终局结果的直接用，没有的重跑，中间节点在子节点齐了之后重新合并。
 
@@ -153,9 +179,13 @@
 - 从头重跑整棵树。
 - 以为日志完整就能精确重放模型当时的行为。
 
+</details>
+
 ## harness-multi-008 用户取消主任务后，怎么保证所有在跑的子 Agent 都停下来，不留孤儿
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：进程内用结构化并发，父任务结束前子任务必须结束，取消自动下传；绝对截止时间往下传，取消丢了也到点停；跨进程取消只是请求，要等确认、记下在途调用、补偿已生效的写，远端任务加租约。
 
@@ -175,9 +205,13 @@
 - 发出取消就当子任务已停。
 - 只给子 Agent 配固定超时，不传父任务的截止时间。
 
+</details>
+
 ## harness-multi-009 一个多 Agent 任务的成本突然翻倍、结果失败，怎么用 Trace 定位到具体子 Agent
 - level: 2
 - tags: [harness, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每个 Agent 一个 invoke_agent Span，模型和工具调用挂在下面，带任务路径和尝试号；按子树汇总各子 Agent 成本，重试单列；沿出错的子 Span 往下走，最深的是根因。
 
@@ -197,9 +231,13 @@
 - 只看根 Span 的状态判断谁失败了。
 - 把重试的花费合并进首跑。
 
+</details>
+
 ## harness-multi-010 多 Agent 运行时里 MCP 和 A2A 各管哪一段，远端子 Agent 的取消和恢复和进程内有什么不同
 - level: 2
 - tags: [harness, core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：MCP 把远端能力当工具接入，长任务用实验性的 Tasks；A2A 连接别的团队或组织的 Agent，有 Task 状态机。进程内取消可靠；远端取消尽力而为，恢复靠先落盘的 taskId 去查。
 
@@ -207,7 +245,7 @@
 - 状态映射：completed 对成功；failed、rejected 对失败再判断可否重试；input-required 等中断态对“等待主 Agent 补信息”，不是失败。
 - taskId 都由接收方生成：派发前先写日志并带关联标识。
 - 结果有保留期：MCP Tasks 的 ttl，A2A 清理后 TaskNotFoundError。
-- A2A 用 SubscribeToTask 重新订阅，第一条事件是 Task 对象；MCP Tasks 用 tasks/get 轮询、tasks/result 取结果。
+- A2A 用 SubscribeToTask 重新订阅，第一条事件是 Task 对象；MCP Tasks 在 2025-11-25 版用 tasks/get 轮询、tasks/result 取结果。截至 2026-12，2026-07-28 版把 Tasks 改成扩展，去掉 tasks/result，只用 tasks/get 轮询。
 - 同一系统内的子 Agent 用函数调用即可，协议的价值在跨进程、跨组织的发现、认证和长任务管理。
 
 **追问链**：
@@ -218,3 +256,27 @@
 **易错点**：
 - 把中断态当失败重派，造成重复任务。
 - 以为协议的取消能保证对方立刻停下。
+
+</details>
+
+## harness-multi-011 主 Agent 派发子 Agent 有同步调用、并行 fan-out、异步队列三种方式，各适合什么任务
+- level: 1
+- tags: [harness]
+
+<details><summary>答案</summary>
+
+**一句话答案**：同步调用适合有依赖、要串行的子任务；并行 fan-out 适合互相独立的只读调研，一批结果合并后写回；异步队列适合跑几十分钟以上或跨进程、跨组织的子任务，派完不等。
+
+**要点**：
+- 出处：[第 2.1 节](README.md#21-三种派发方式) 的对比表。
+- 同步和 fan-out 时子 Agent 活在主 Agent 的这一步里；异步时生命周期归任务系统。生命周期归谁的追问见 harness-multi-001。
+- Anthropic 的多 Agent 研究系统用的是 fan-out：主 Agent 并行启动 3 到 5 个子 Agent（2025-06）。
+
+**追问链**：
+1. fan-out 一定要等全部子 Agent 吗？→ 不一定，可以只等前 k 个或等到截止时间，见第 3 节。
+2. 子 Agent 结果怎么回到主 Agent？→ 同步时作为一次工具结果；fan-out 时一批合并后一次写回；异步时写进外部存储，主 Agent 之后去取。
+
+**易错点**：
+- 有写操作、互相依赖的子任务也拿来并行，结果互相覆盖。
+
+</details>

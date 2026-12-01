@@ -6,6 +6,8 @@
 - level: 1
 - tags: [core, harness]
 
+<details><summary>答案</summary>
+
 **一句话答案**：应用把工具定义和消息发给模型，模型返回结构化的调用（名称和参数），应用执行后用调用 ID 把结果发回，模型再给出答案或继续调用。
 
 **要点**：
@@ -21,9 +23,13 @@
 **易错点**：
 - 说“模型调用了 API”。准确说法是模型生成了调用请求，应用执行了 API。
 
+</details>
+
 ## core-tool-002 模型的工具调用能力是怎么训练出来的
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：合成或自采样工具调用轨迹，执行验证后做 SFT（早期代表 Toolformer、Gorilla、ToolLLM），再用结果奖励做 RL 学何时调用、何时停止；工具结果不计 loss。
 
@@ -40,9 +46,13 @@
 **易错点**：
 - 把 Toolformer 说成“人工标注调用位置”。它的数据是模型自己采样、按损失过滤出来的。
 
+</details>
+
 ## core-tool-003 一个好的工具定义应该怎么写
 - level: 1
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：按高频任务设计少而清晰的工具，名字带命名空间，描述写清做什么、何时用、何时不用和参数格式，参数用精确名称和枚举，程序已知的值不让模型填。
 
@@ -59,9 +69,13 @@
 **易错点**：
 - 只关注描述，忽视返回值。返回值同样占上下文、影响后续决策。
 
+</details>
+
 ## core-tool-004 MCP 是什么，和 Function Calling 是什么关系
 - level: 2
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：MCP 是应用连接工具和数据源的开放协议，把 M×N 集成变成 M+N；它不替代 Function Calling：Host 把工具定义交给模型，模型发出调用，Host 路由到 Server 执行。
 
@@ -79,9 +93,13 @@
 **易错点**：
 - 说“有了 MCP 就不需要 Function Calling 了”。两者在不同层。
 
+</details>
+
 ## core-tool-005 A2A 和 MCP 有什么区别，什么时候用 A2A
 - level: 2
 - tags: [core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：MCP 连接 Agent 和工具，A2A 连接 Agent 和 Agent；对方是需要推理、多轮交互、有自己状态，并且由别的团队或组织维护的 Agent 时，才用 A2A。
 
@@ -98,9 +116,13 @@
 **易错点**：
 - 把 A2A 说成 MCP 的替代品。两者解决的是不同连接。
 
+</details>
+
 ## core-tool-006 Agent Skills 是什么，为什么要渐进式加载
 - level: 2
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：Skill 是以 `SKILL.md` 为核心的文件夹；启动只加载 `name` 和 `description`，相关时才读正文，附加文件和脚本用到才读或执行，所以装很多 Skill 也不撑爆上下文。
 
@@ -117,9 +139,13 @@
 **易错点**：
 - 以为 Skill 会在启动时全部读进上下文。
 
+</details>
+
 ## core-tool-007 模型总是选错工具，你怎么排查和解决
 - level: 3
 - tags: [core, harness, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：先看轨迹确认模型看到的工具列表，再把错误分类（没调、调错、参数错、结果没用好），然后依次查描述重叠、工具数量和上下文干扰，用回归集验证每次修改，最后才考虑训练。
 
@@ -138,9 +164,13 @@
 **易错点**：
 - 一上来就说“换更强的模型”或“微调”，没有先看轨迹和描述。
 
+</details>
+
 ## core-tool-008 Function Calling 一轮并行调用时，tool_result 应该怎么回传
 - level: 2
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：原样放回 assistant 消息，再用一条 user 消息给每个调用回一个结果，按 ID 对应、结果块排最前；失败或没执行的也要回，标 is_error。
 
@@ -157,9 +187,13 @@
 **易错点**：
 - 只把成功的结果写回，超时或被拒绝的调用没有结果，下一次请求报错。
 
+</details>
+
 ## core-tool-009 strict 模式是怎么保证参数合法的，它保证不了什么
 - level: 2
 - tags: [core, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：用约束解码，每步只允许 schema 合法的 token，所以类型、必填、枚举一定对；但它不管语义和权限，不支持的约束也不是硬约束，应用侧仍要校验。
 
@@ -176,9 +210,13 @@
 **易错点**：
 - 以为开了 strict 就可以去掉应用侧的参数校验。
 
+</details>
+
 ## core-tool-010 Toolformer 怎么判断一个自动插入的 API 调用值得保留
 - level: 3
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：比较后续 token 的加权损失：给调用和结果的 L+，对比不调用和只给调用不给结果两者中较小的 L−；L− − L+ 至少达到阈值 τf 才保留。
 
@@ -195,21 +233,29 @@
 **易错点**：
 - 把 L− 说成“不调用时的损失”，漏掉“只给调用不给结果”这一项。
 
+</details>
+
 ## core-tool-011 MCP 2026-07-28 版为什么去掉 initialize 握手，新旧版本怎么共存
 - level: 3
 - tags: [core, harness]
 
-**一句话答案**：改成无状态：每个请求在 _meta 里带版本和客户端能力，服务端不记连接状态，任何实例都能处理，便于横向扩展；兼容靠 server/discover 探测，失败退回 initialize。
+<details><summary>答案</summary>
+
+**一句话答案**：截至 2026-12，新版改成无状态：每个请求在 _meta 里带版本和能力，服务端不记连接状态，任何实例都能处理；兼容靠 server/discover 探测，失败退回 initialize。
 
 **要点**：
 - 旧版：`initialize` 协商版本和能力 → `notifications/initialized`；HTTP 有 `Mcp-Session-Id`。
 - 新版：去掉握手和会话；新增服务端必须实现的 `server/discover`；版本不支持返回 -32022 并列出支持的版本。
 - 订阅改为 `subscriptions/listen` 按类型订阅；服务端反向请求改成返回 `input_required` 结果。
 - Roots、Sampling、Logging 标为弃用；跨调用状态用服务端生成的句柄当工具参数传。
+- Streamable HTTP 去掉了 `Last-Event-ID` 续传：响应流断了，客户端用新的请求 ID 重发。列表类结果必须带 `ttlMs` 和 `cacheScope`。
 
 **追问链**：
 1. 去掉会话后，需要跨调用保存的状态放哪？→ 服务端自己生成句柄，作为普通工具参数在后续调用里传；过期时返回工具执行错误让模型重建。
-2. MCP 的两类错误怎么区分处理？→ 未知工具、格式错误是 JSON-RPC error，进日志告警；执行失败放 result 的 isError: true，交给模型改参数重试。
+2. 新版 Streamable HTTP 的响应流中途断了怎么办？→ 新版不支持续传，在途请求丢失，客户端用新的请求 ID 重发；有副作用的工具要靠幂等键防止执行两次。
+3. MCP 的两类错误怎么区分处理？→ 未知工具、格式错误是 JSON-RPC error，进日志告警；执行失败放 result 的 isError: true，交给模型改参数重试。
 
 **易错点**：
 - 以为新版里能力协商没了。能力仍然要声明，只是从握手挪到了每个请求的 `_meta`。
+
+</details>

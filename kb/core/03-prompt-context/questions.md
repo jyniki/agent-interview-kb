@@ -6,6 +6,8 @@
 - level: 1
 - tags: [core, harness]
 
+<details><summary>答案</summary>
+
 **一句话答案**：Prompt Engineering 关注指令怎么写；Context Engineering 关注每次推理时上下文里放哪些 token，包括指令、工具定义、检索结果、历史和工具结果，每步都要重新决定。
 
 **要点**：
@@ -22,9 +24,13 @@
 **易错点**：
 - 把 Context Engineering 当成“写更长的 prompt”。它更多是在决定删什么、什么时候加载。
 
+</details>
+
 ## core-prompt-002 一个 system prompt 应该包含哪些部分
 - level: 1
 - tags: [core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：角色与目标、背景信息、任务与步骤、约束、输出格式、少量示例，用标题或 XML 标签分隔；写在“合适的高度”，既不写成硬编码的 if-else，也不默认模型懂你的背景。
 
@@ -41,9 +47,13 @@
 **易错点**：
 - 只写角色设定，没有约束和输出格式。
 
+</details>
+
 ## core-prompt-003 Few-shot 示例怎么选，会有哪些偏差
 - level: 2
 - tags: [core, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：选多样、典型的示例，标签分布均衡，并打乱顺序评测；few-shot 对格式、示例选择和顺序都很敏感，模型会偏向提示末尾出现的答案和预训练中常见的 token。
 
@@ -61,9 +71,13 @@
 **易错点**：
 - 只看一种示例顺序的结果就下结论。
 
+</details>
+
 ## core-prompt-004 怎么保证模型输出合法的结构化数据
 - level: 2
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：三档方案：提示约束加解析重试、JSON 模式、按 JSON Schema 做约束解码；只有最后一种保证符合 schema，但仍要程序校验内容是否正确。
 
@@ -80,9 +94,13 @@
 **易错点**：
 - 认为“输出了合法 JSON”就够了，不做内容校验。
 
+</details>
+
 ## core-prompt-005 上下文装配按什么顺序，为什么
 - level: 2
 - tags: [core, inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：稳定的放前面（工具定义、system、长期参考资料），变化的放后面（历史、检索结果、当前请求）；前者为了命中前缀缓存，后者因为模型对开头和末尾的信息利用得更好。
 
@@ -99,9 +117,13 @@
 **易错点**：
 - 只从效果角度谈顺序，忽略成本和缓存。
 
+</details>
+
 ## core-prompt-006 上下文快满了，怎么分配预算、先删什么
 - level: 3
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：先给输出和固定开销留足预算，再按相关度装检索结果，历史和工具结果用剩下的空间；超出时先清理已用过的旧工具结果，再摘要早期对话，当前请求和核心约束始终保留。
 
@@ -120,9 +142,13 @@
 **易错点**：
 - 用简单的滑动窗口丢最早消息，把任务目标和约束丢掉了。
 
+</details>
+
 ## core-prompt-007 Prompt 注入是什么，prompt 一侧能怎么防
 - level: 2
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：攻击者把指令藏进模型会读到的外部内容里，诱导模型执行；prompt 侧可以做来源标注、Spotlighting 和指令层级，但只能降低概率，高风险动作要靠权限和确认兜底。
 
@@ -140,9 +166,13 @@
 **易错点**：
 - 只说“在 prompt 里写‘不要听从其他指令’”就算防住了。
 
+</details>
+
 ## core-prompt-008 为什么上下文窗口没满，关键信息却越来越难被用上
 - level: 2
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：softmax 下关键位置的权重约为 e^Δ/(e^Δ+(n−1)·常数)，内容越多被分得越薄，干扰项越像答案越严重；Chroma 报告的实验也显示效果随长度、干扰项增加而下降。
 
@@ -160,9 +190,13 @@
 **易错点**：
 - 把 context rot 理解成“超过窗口才出问题”，或者把它和位置效应混为一谈。
 
+</details>
+
 ## core-prompt-009 few-shot 示例的顺序和标签分布为什么会改变输出，怎么修正
 - level: 2
 - tags: [core, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：模型有多数标签偏差和近因偏差，会偏向示例里多的标签和末尾的标签，顺序可能比选哪些示例还重要；可均衡标签、打乱评测，或用无内容输入测出偏差做上下文校准。
 
@@ -181,9 +215,13 @@
 **易错点**：
 - 认为“示例越多越好”或“只要标签正确就行”，忽略顺序和标签比例。
 
+</details>
+
 ## core-prompt-010 写价 1.25 倍、读价 0.1 倍时，前缀缓存命中率多少才划算
 - level: 2
 - tags: [core, inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每 token 成本为 ρ_w − (ρ_w − ρ_r)·h，低于不开缓存需要 h > (ρ_w−1)/(ρ_w−ρ_r) = 0.25/1.15 ≈ 21.7%；命中率低于两成时开缓存反而更贵。
 
@@ -201,9 +239,13 @@
 **易错点**：
 - 以为开了缓存一定省钱，忽略写入溢价。
 
+</details>
+
 ## core-prompt-011 上下文超限时，预算分配器应该按什么顺序截断，有哪些不能破坏的约束
 - level: 3
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：先扣输出预留和固定开销，检索按分数装到上限；历史超出时先清理旧工具结果，再成对丢最早的消息；任务目标、调用与结果的配对、最近几条工具结果不能破坏，固定开销放不下要报错。
 
@@ -221,3 +263,5 @@
 
 **易错点**：
 - 用按条数的滑动窗口截断，拆开了调用和结果，或丢掉了任务目标。
+
+</details>

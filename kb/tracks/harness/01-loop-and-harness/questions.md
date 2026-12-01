@@ -6,6 +6,8 @@
 - level: 2
 - tags: [harness, core]
 
+<details><summary>答案</summary>
+
 **一句话答案**：Loop 只管“调模型 → 执行工具 → 写回”这件事本身；Harness 管 Loop 外面的预算、终止、权限、上下文、日志、恢复和校验，也就是模型能看到什么、能做什么、做到哪停、出事怎么接着做。
 
 **要点**：
@@ -22,9 +24,13 @@
 - 把 Harness 说成 prompt 模板。模板只是上下文装配的一部分。
 - 说“用了框架就不用管 Harness”。框架给的是循环，完成标准和审批策略仍然要自己做。
 
+</details>
+
 ## harness-loop-002 Task、Turn、Step 怎么区分，预算应该设在哪一层
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：Task 是一个有完成标准的用户目标，Turn 是用户一条消息到系统一次回复，Step 是一次“调模型 → 执行 → 写回”；预算至少在 Task 和 Step 两层同时设。
 
@@ -41,9 +47,13 @@
 **易错点**：
 - 认为一个 Turn 就是一次模型调用。Agent 场景下一个 Turn 通常包含多次调用。
 
+</details>
+
 ## harness-loop-003 Agent 什么时候该停，为什么不能只靠模型说“完成”
 - level: 2
 - tags: [harness, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：设一组彼此独立的终止条件：最终答案且校验通过、步数、token 或金额、墙钟时间、循环检测、连续被拒、用户取消，任一触发就停；模型判断完成只依据它自己的上下文，会误判。
 
@@ -62,9 +72,13 @@
 - 只设步数上限。一个工具返回超长内容，几步就能打满 token，步数上限还没到。
 - 把终止当成失败。按预算截断并返回进度是一种正常结果。
 
+</details>
+
 ## harness-loop-004 设了金额预算，为什么实际花费还会超
 - level: 3
 - tags: [harness, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：花费通常在模型响应返回后才能算出来，触发上限的那次调用已经发出并会完整计费；并行的子 Agent 也可能在停止前继续花钱。所以上限要留余量，或者调用前按最大输出预估。
 
@@ -82,9 +96,13 @@
 - 以为设了上限就一分不会超。
 - 只统计主 Agent，漏掉子 Agent 和压缩这类额外调用。
 
+</details>
+
 ## harness-loop-005 人工审批时 Agent 要暂停几小时，Harness 怎么设计
 - level: 3
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：暂停时把当前状态写入 Checkpoint 并释放进程，人回复后用同一个任务 ID 加载状态继续；恢复时要防止暂停前的副作用被重复执行，并重新检查外部状态。
 
@@ -104,9 +122,13 @@
 - 用 `while True` 加 `sleep` 等审批，进程重启就丢了。
 - 恢复后不核对外部状态，在过时的信息上继续操作。
 
+</details>
+
 ## harness-loop-006 OpenAI Agents SDK 和 Claude Agent SDK 的 Agent 循环，各替你做了什么、没做什么
 - level: 2
 - tags: [harness, core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：OpenAI 的 Runner 管最终输出、Handoff、工具调用，限轮数；Claude Agent SDK 复用 Claude Code 循环，带工具、压缩、权限、花费上限。完成标准和审批自己定。
 
@@ -125,9 +147,13 @@
 - 背功能列表，说不出各自的默认值和抽象层次。
 - 描述 SDK 内部实现时说不出出处。只讲文档写明的部分。
 
+</details>
+
 ## harness-loop-007 预算 1 美元、单次调用最坏 0.12 美元、4 个子 Agent 共用预算且调用后记账，最多会花多少，怎么改成不超
 - level: 3
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：最后一次放行时已花小于 1 美元，之后最多 4 个调用在途、各花 0.12，所以最多接近 1.48 美元。不超有两种：共享计数器按 0.12 预留，或把内部阈值降到 0.52。
 
@@ -147,9 +173,13 @@
 - 以为单线程最多超一个调用，并发时也一样。
 - 只统计主 Agent，漏掉子 Agent；Claude Agent SDK 的 `usage` 只覆盖主循环，整棵树要看 `model_usage`。
 
+</details>
+
 ## harness-loop-008 Agent Loop 只设了 max_steps 和重试上限，怎么证明它一定会停
 - level: 3
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每条回到“装配上下文”的路径都经过一次成功的模型调用，步数加 1；唯一不加步数的自环是重试，受重试上限约束。二元组（剩余步数，剩余重试）按字典序严格下降，所以一定停。
 
@@ -167,9 +197,13 @@
 **易错点**：
 - 只说“有 max_steps 所以会停”，说不出哪些路径不计步、会绕过它。
 
+</details>
+
 ## harness-loop-009 工具死循环、过早宣布完成、无限重规划，Harness 各用什么信号检测
 - level: 2
 - tags: [harness, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：死循环看同一调用加同一结果的重复、调用序列的周期、连续无新信息；过早完成看最后一次修改后有没有通过的测试和完成清单；重规划看计划变了但期间没有新工具结果。
 
@@ -190,9 +224,13 @@
 - 只按“工具名 + 参数”判重复，把轮询误杀。
 - 用模型自己给的完成度打分做完成判定；自评偏宽松。
 
+</details>
+
 ## harness-loop-010 审批暂停后进程重启，怎么保证恢复时不重复执行已完成的步骤
 - level: 3
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：状态只存在只追加的事件日志；副作用拆成发出前的 intent 和拿到后的 result，带 Task ID 加步骤的幂等键；恢复时有 intent 无 result 的先按键查外部状态，查不清转人工。
 
@@ -211,3 +249,27 @@
 **易错点**：
 - 恢复时把日志里的工具调用重新执行一遍，而不是只读回记录。
 - 用内存里的变量记“做到哪一步”，进程重启就丢了。
+
+</details>
+
+## harness-loop-011 最小的 Agent Loop 只有“调模型、执行工具、写回结果”三步，上线前至少要补哪几样
+- level: 1
+- tags: [harness]
+
+<details><summary>答案</summary>
+
+**一句话答案**：至少补五样：步数、token、金额和时间上限；工具出错时写回错误而不是崩溃；执行前的权限检查；上下文增长控制；持久化，崩了能查能续。
+
+**要点**：
+- 出处：[第 2 节](README.md) 的“缺的东西”表，逐项列了会出什么事、归 Loop 还是 Harness。
+- 错误写回归 Loop：超时、异常都生成一条结果，模型才能换路；吞掉错误会让模型以为成功了。
+- 其余归 Harness：预算与终止、权限、压缩、Event Log 与 Checkpoint、人在回路、完成判定。
+
+**追问链**：
+1. 只设 `max_turns` 够不够？→ 不够。它管不住一次读进很大工具结果的 token，也管不住并行子 Agent 的花费，要多个维度一起限。
+2. 模型说“完成了”就停可以吗？→ 不行，要有独立的完成判定，例如测试、终态检查。
+
+**易错点**：
+- 把“补齐”理解成在 prompt 里写规则。预算、权限这些要在代码里强制。
+
+</details>

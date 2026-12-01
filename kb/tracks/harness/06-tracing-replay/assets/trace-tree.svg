@@ -1,41 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>一次 Agent 运行的 Trace</title>
 <defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern></defs>
-<rect width="960" height="420" rx="14" fill="#020617"/>
-<rect width="960" height="420" rx="14" fill="url(#grid)"/>
-<line x1="220.0" y1="84" x2="220.0" y2="330" stroke="#1e293b" stroke-width="1"/>
-<line x1="395.0" y1="84" x2="395.0" y2="330" stroke="#1e293b" stroke-width="1"/>
-<line x1="570.0" y1="84" x2="570.0" y2="330" stroke="#1e293b" stroke-width="1"/>
-<line x1="745.0" y1="84" x2="745.0" y2="330" stroke="#1e293b" stroke-width="1"/>
-<line x1="920.0" y1="84" x2="920.0" y2="330" stroke="#1e293b" stroke-width="1"/>
-<text x="24" y="34" fill="white" font-size="15" font-weight="700" text-anchor="start">一次 Agent 运行的 Trace</text>
-<text x="24" y="54" fill="#94a3b8" font-size="10" font-weight="400" text-anchor="start">Span 按父子关系组成树：时间轴上看关键路径，树上按子树归因成本和失败</text>
-<text x="30" y="107" fill="white" font-size="9" font-weight="400" text-anchor="start">invoke_agent</text>
-<rect x="220.0" y="95" width="700.0" height="18" rx="3" fill="rgba(8,51,68,0.4)" stroke="#22d3ee"/>
-<text x="46" y="141" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">chat  第 1 步</text>
-<rect x="220.0" y="129" width="105.0" height="18" rx="3" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
-<text x="333.0" y="142" fill="#34d399" font-size="8" font-weight="400" text-anchor="start">输入 12K · 输出 0.4K</text>
-<text x="46" y="175" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">execute_tool  search</text>
-<rect x="325.0" y="163" width="140.0" height="18" rx="3" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
-<text x="46" y="209" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">chat  第 2 步</text>
-<rect x="465.0" y="197" width="122.5" height="18" rx="3" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
-<text x="46" y="243" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">execute_tool  read_file</text>
-<rect x="587.5" y="231" width="35.0" height="18" rx="3" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
-<text x="46" y="277" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">execute_tool  run_tests</text>
-<rect x="587.5" y="265" width="210.0" height="18" rx="3" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
-<text x="805.5" y="278" fill="#fb7185" font-size="8" font-weight="400" text-anchor="start">status=ERROR</text>
-<text x="46" y="311" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">chat  第 3 步</text>
-<rect x="797.5" y="299" width="122.5" height="18" rx="3" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
-<text x="220.0" y="344" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">0s</text>
-<text x="395.0" y="344" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">10s</text>
-<text x="570.0" y="344" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">20s</text>
-<text x="745.0" y="344" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">30s</text>
-<text x="920.0" y="344" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">40s</text>
-<text x="628.5" y="243" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="start">← 与 run_tests 并行</text>
-<text x="920.0" y="358" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="end">父 Span 的耗时看关键路径，不是子 Span 之和</text>
-<rect x="40" y="372" width="420" height="34" rx="6" fill="#0f172a"/>
-<rect x="40" y="372" width="420" height="34" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
-<text x="250.0" y="392.5" fill="white" font-size="9" font-weight="600" text-anchor="middle">头部采样：开始时按 trace_id 哈希决定，整条一致</text>
-<rect x="480" y="372" width="440" height="34" rx="6" fill="#0f172a"/>
-<rect x="480" y="372" width="440" height="34" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
-<text x="700.0" y="392.5" fill="white" font-size="9" font-weight="600" text-anchor="middle">尾部采样：等 Trace 结束，出错或慢的必留，其余按比例</text>
+<rect x="1" y="1" width="958" height="538" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="538" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<line x1="270.0" y1="106" x2="270.0" y2="384" stroke="#1e293b" stroke-width="1"/>
+<line x1="432.5" y1="106" x2="432.5" y2="384" stroke="#1e293b" stroke-width="1"/>
+<line x1="595.0" y1="106" x2="595.0" y2="384" stroke="#1e293b" stroke-width="1"/>
+<line x1="757.5" y1="106" x2="757.5" y2="384" stroke="#1e293b" stroke-width="1"/>
+<line x1="920.0" y1="106" x2="920.0" y2="384" stroke="#1e293b" stroke-width="1"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">一次 Agent 运行的 Trace</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">Span 按父子关系组成树：时间轴上看关键路径，树上按子树归因成本和失败</text>
+<text x="270.0" y="402" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">0s</text>
+<text x="432.5" y="402" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">10s</text>
+<text x="595.0" y="402" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">20s</text>
+<text x="757.5" y="402" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">30s</text>
+<text x="920.0" y="402" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">40s</text>
+<text x="28" y="134" fill="white" font-size="12" font-weight="400" text-anchor="start">invoke_agent</text>
+<rect x="270.0" y="118" width="650.0" height="22" rx="3" fill="rgba(8,51,68,0.4)" stroke="#22d3ee"/>
+<text x="28" y="172" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">└ chat  第 1 步</text>
+<rect x="270.0" y="156" width="97.5" height="22" rx="3" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<text x="28" y="210" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">└ execute_tool  search</text>
+<rect x="367.5" y="194" width="130.0" height="22" rx="3" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<text x="28" y="248" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">└ chat  第 2 步</text>
+<rect x="497.5" y="232" width="113.8" height="22" rx="3" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<text x="28" y="286" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">└ execute_tool  read_file</text>
+<rect x="611.2" y="270" width="32.5" height="22" rx="3" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<text x="28" y="324" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">└ execute_tool  run_tests</text>
+<rect x="611.2" y="308" width="195.0" height="22" rx="3" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<text x="28" y="362" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">└ chat  第 3 步</text>
+<rect x="806.2" y="346" width="113.8" height="22" rx="3" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<text x="375.5" y="172" fill="#34d399" font-size="12" font-weight="400" text-anchor="start">输入 16,000 · 输出 400</text>
+<text x="651.8" y="286" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">← 与 run_tests 并行</text>
+<text x="798.2" y="324" fill="#fb7185" font-size="12" font-weight="400" text-anchor="end">status=ERROR</text>
+<text x="920" y="426" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="end">父 Span 的耗时看关键路径，不是子 Span 之和</text>
+<rect x="28" y="448" width="440" height="68" rx="8" fill="#0f172a"/>
+<rect x="28" y="448" width="440" height="68" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="248.0" y="477.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">头部采样</text>
+<text x="248.0" y="497.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">开始时按 trace_id 哈希决定，整条一致</text>
+<rect x="492" y="448" width="440" height="68" rx="8" fill="#0f172a"/>
+<rect x="492" y="448" width="440" height="68" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="712.0" y="477.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">尾部采样</text>
+<text x="712.0" y="497.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">等 Trace 结束，出错或慢的必留，其余按比例</text>
 </svg>

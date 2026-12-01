@@ -6,6 +6,8 @@
 - level: 1
 - tags: [core, training]
 
+<details><summary>答案</summary>
+
 **一句话答案**：BPE 从字符或字节出发，反复把最高频的相邻对合并成新 token，直到词表达到目标大小；词表大则序列短、推理快，但嵌入层和输出层变大，低频 token 训练不足。
 
 **要点**：
@@ -22,9 +24,13 @@
 **易错点**：
 - 说“token 就是词”。一个词可以是多个 token，一个 token 也可以跨越空格。
 
+</details>
+
 ## core-llm-002 写出注意力公式，为什么要除以 √d_k
 - level: 1
 - tags: [core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：`softmax(QKᵀ/√d_k)·V`；Q 和 K 内积的方差随维度增长，不缩放的话打分过大，softmax 接近 one-hot，梯度变小。
 
@@ -42,9 +48,13 @@
 **易错点**：
 - 说除以 √d_k 是“为了归一化概率”。概率归一化是 softmax 做的，缩放是为了控制打分的尺度。
 
+</details>
+
 ## core-llm-003 MHA、MQA、GQA 有什么区别，为什么要减少 KV 头
 - level: 2
 - tags: [core, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：MHA 每个查询头配一组 K、V；MQA 所有查询头共享一组；GQA 分组共享，组数介于两者之间。减少 KV 头是为了缩小 KV Cache，缓解解码时的显存带宽瓶颈。
 
@@ -61,9 +71,13 @@
 **易错点**：
 - 以为 MQA、GQA 减少的是计算量。主要减少的是 KV Cache 的显存和读取带宽。
 
+</details>
+
 ## core-llm-004 RoPE 的原理是什么，PI 和 YaRN 怎么做长度扩展
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：RoPE 按位置把 Q、K 的每两维旋转一个角度，旋转后内积只依赖相对距离；PI 把位置下标线性缩小到训练范围内，YaRN 按频率分段插值并加注意力温度修正。
 
@@ -82,9 +96,13 @@
 **易错点**：
 - 说 RoPE 是“相对位置编码，所以天然能外推”。它的内积只依赖相对距离，但训练外的角度仍会让效果退化。
 
+</details>
+
 ## core-llm-005 Kaplan 和 Chinchilla 的 Scaling Law 结论有什么不同
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：Kaplan 发现 loss 随参数、数据、算力呈幂律下降，建议算力优先给大模型；Chinchilla 发现给定算力时参数量和 token 数应同比例增长，当时的大模型普遍训练不足。
 
@@ -101,9 +119,13 @@
 **易错点**：
 - 把“20 token / 参数”说成定律，或说成 Kaplan 的结论。
 
+</details>
+
 ## core-llm-006 温度、top-k、top-p 分别怎么影响输出，温度设 0 为什么还会不一致
 - level: 2
 - tags: [core, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：温度缩放 logits 控制分布尖锐程度，top-k 只保留前 k 个，top-p 只保留累计概率到 p 的最小集合；温度 0 不一致的主因是推理内核缺少批不变性，批大小随负载变化导致数值结果变化。
 
@@ -120,9 +142,13 @@
 **易错点**：
 - 把温度 0 不一致归因于“GPU 并发随机”。按这篇博客的分析，前向计算本身通常是逐次确定的，变化来自批大小。
 
+</details>
+
 ## core-llm-007 KV Cache 为什么存在，怎么估算它的大小
 - level: 2
 - tags: [core, inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：历史 token 的 K、V 不会变，缓存下来避免每步重算；大小等于 2 × 层数 × KV 头数 × 头维度 × 元素字节数 × 序列长度 × 并发数。
 
@@ -141,9 +167,13 @@
 - 公式漏掉系数 2（K 和 V 各一份），或用查询头数代替 KV 头数。
 - 只算单请求，忘了乘并发数。
 
+</details>
+
 ## core-llm-008 BPE 编码一个新词时为什么要按合并规则的顺序，不能取最长匹配
 - level: 2
 - tags: [core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：训练时片段是按合并顺序一步步长出来的，编码要每次合并 rank 最小的相邻对才能复现同样的切分；最长匹配会先吃掉别的片段，切出训练时没见过的序列。
 
@@ -161,9 +191,13 @@
 **易错点**：
 - 以为编码是“在词表里找最长的已知片段”。
 
+</details>
+
 ## core-llm-009 RoPE 的内积为什么只依赖相对位置，为什么超过训练长度仍会退化
 - level: 3
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：把每两维看成复数并乘 e^{imθ}，内积变成 Re[q̃·conj(k̃)·e^{i(m−n)θ}]，只剩 m−n；但低频维度波长超过训练长度，训练中没转满一圈，推理时出现没见过的角度。
 
@@ -181,9 +215,13 @@
 **易错点**：
 - 说“RoPE 是相对位置编码，所以天然能外推”。
 
+</details>
+
 ## core-llm-010 已知 Llama 3 8B 的 32 层、d=4096、32 个查询头、8 个 KV 头、d_ff=14336、词表 128,256，估算参数量和每 token 前向 FLOPs
 - level: 2
 - tags: [core, training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每层注意力 2.5d²、SwiGLU 10.5d²，共 13d²，32 层约 7B，加嵌入和输出头约 8.03B；前向每 token 约 2 倍矩阵乘参数，约 15 GFLOPs，长上下文另加注意力。
 
@@ -202,9 +240,13 @@
 **易错点**：
 - 把 2N 里的 N 和“不含嵌入的 N”混用，或者忘了输出头的矩阵乘。
 
+</details>
+
 ## core-llm-011 为什么 Pre-LN 比 Post-LN 好训练，RMSNorm 和 SwiGLU 各改了什么
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：Pre-LN 只归一化子层输入，残差恒等路径直通，初始化时梯度稳定，可不用 warm-up；RMSNorm 去掉减均值和偏置；SwiGLU 用 SiLU 门控，宽度取 2/3 保持参数量。
 
@@ -222,3 +264,32 @@
 
 **易错点**：
 - 说 Pre-LN “没有缺点”，或者把除以 √d_k 当成归一化层的作用。
+
+</details>
+
+## core-llm-012 线性注意力怎样把 KV 压成固定大小的状态，Gated DeltaNet 改了什么，混合模型为什么还要保留全注意力层
+- level: 3
+- tags: [core, inference]
+
+<details><summary>答案</summary>
+
+**一句话答案**：去掉 softmax 后 o_t = S_t q_t，状态 S_t 累加 v kᵀ，与长度无关；Gated DeltaNet 加门控衰减和 delta 定点改写；状态容量有限、检索弱，要留全注意力层。
+
+**要点**：
+- 结合律：(q·k_j) v_j 求和 = (Σ v_j k_jᵀ) q，状态 d_v × d_k；训练用平行形式 (QKᵀ ⊙ M)V，推理用递推。
+- Gated DeltaNet（arXiv 2412.06464，第 3.1 节式 10）：S_t = S_{t−1}·α_t(I − β_t k_t k_tᵀ) + β_t v_t k_tᵀ。α 管整体遗忘，β 管写入强度。
+- delta 规则展开是对 ½‖S k − v‖² 走一步梯度下降；β = 1、k 归一化时旧值被替换。
+- Kimi Linear 的 KDA 把标量门换成按通道的门；MiniMax 的 lightning attention 是块内左乘、块间右乘的分块实现。
+- 布局：Qwen3-Next 48 层 = 12 × (3 Gated DeltaNet + 1 Gated Attention)；Kimi Linear 3:1（KDA:MLA）；MiniMax-01 每 7 个 lightning 层接 1 个 softmax 层。
+
+**追问链**：
+1. 状态容量为什么有限？→ d_k 维键空间最多 d_k 个正交方向，写入的键值对远多于 d_k 时互相叠加，按键读回的是混合值。
+2. 纯累加和 delta 规则对同一个键写两次有什么区别？→ 纯累加读回两次之和；delta 规则先读出旧值再朝新值改，β = 1 时只剩新值。
+3. 混合模型的 KV 显存怎么估？→ 只算全注意力层的 KV，长序列时约为全注意力层占比乘同结构全注意力模型的 KV；线性层另加每条会话固定的状态。
+4. DeepSeek-V3.2 的 DSA 也是线性注意力吗？→ 不是。它用闪电索引器给每个查询选 top-k（2,048）个位置做 softmax 注意力，省计算和读取，不省 KV 显存。
+
+**易错点**：
+- 以为线性注意力只是 softmax 的近似，精度损失可以忽略；它丢的是精确检索能力。
+- 把 DSA 的“闪电索引器”和 MiniMax 的 lightning attention 当成一回事。
+
+</details>

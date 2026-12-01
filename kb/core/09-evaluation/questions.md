@@ -6,6 +6,8 @@
 - level: 1
 - tags: [core, evaluation]
 
+<details><summary>答案</summary>
+
 **一句话答案**：Agent 输出不确定、正确做法不唯一、过程有副作用、常常要多轮交互，而且成本和延迟也是指标，所以不能只拿一个标准答案比一次输出。
 
 **要点**：
@@ -22,9 +24,13 @@
 **易错点**：
 - 用 BLEU、ROUGE 这类文本相似度评 Agent 任务。
 
+</details>
+
 ## core-eval-002 终态评测和轨迹评测有什么区别，怎么配合
 - level: 1
 - tags: [core, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：终态评测看环境最终状态对不对，轨迹评测看过程调了什么、是否合规；一般用终态决定对错，用轨迹检查规则和定位失败。
 
@@ -40,9 +46,13 @@
 **易错点**：
 - 把轨迹评测理解成“和标准轨迹逐步比对”。
 
+</details>
+
 ## core-eval-003 LLM-as-Judge 有哪些偏差，怎么缓解
 - level: 2
 - tags: [core, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：主要有位置偏差、冗长偏差和自我偏好；缓解办法是交换顺序各评一次、rubric 写明长度不加分、换不同系列或多个评委，并用人工标注校准。
 
@@ -61,9 +71,13 @@
 **易错点**：
 - 默认评委分数就是真值，不做校准。
 
+</details>
+
 ## core-eval-004 pass@k 和 pass^k 有什么区别，各自什么时候用
 - level: 2
 - tags: [core, evaluation, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：pass@k 是 k 次里至少一次成功的概率，随 k 上升；pass^k 是 k 次全部成功的概率，随 k 下降；“有一次能用就行”看 pass@k，面向用户要求每次都对看 pass^k。
 
@@ -80,9 +94,13 @@
 **易错点**：
 - 把 pass^k 写成 pass@k 的别称。
 
+</details>
+
 ## core-eval-005 SWE-bench、τ-bench、GAIA / BrowseComp 分别测什么、怎么判、有什么局限
 - level: 2
 - tags: [core, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：SWE-bench 用真实 issue 测修代码，跑测试判；τ-bench 测客服工具使用和政策遵守，看数据库终态；GAIA、BrowseComp 测检索和工具组合，比短答案；局限是测试不完善和污染。
 
@@ -101,9 +119,13 @@
 **易错点**：
 - 背分数和排名，说不出判分方式和局限。
 
+</details>
+
 ## core-eval-006 从零给一个企业客服 Agent 设计评测方案
 - level: 3
 - tags: [core, evaluation, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：先从真实对话里抽几十到几百个任务建离线集，在隔离环境里用模拟用户跑多次，终态用代码判、过程合规用规则加评委判，报 pass^k、成本和延迟；上线前走影子和灰度，线上失败样本回流进离线集。
 
@@ -124,9 +146,13 @@
 - 只用一个评委模型打总分，没有代码判分和分层统计。
 - 只看质量，忘了成本、延迟和违规率。
 
+</details>
+
 ## core-eval-007 为什么 C(c,k)/C(n,k) 是 pass^k 的无偏估计，而 p̂^k 会估高
 - level: 3
 - tags: [core, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：C(c,k)/C(n,k) 是从 n 个试次无放回抽 k 个全成功的概率，这 k 个就是独立试次，期望恰为 p^k；p̂^k 相当于有放回抽，x^k 是凸函数，按 Jensen 不等式会估高。
 
@@ -144,9 +170,13 @@
 **易错点**：
 - 以为 n 足够大时 p̂^k 就没问题，于是不同 n 的结果直接比较。
 
+</details>
+
 ## core-eval-008 让一个只读最终回复的模型评委判断“任务是否完成”，会出什么问题
 - level: 2
 - tags: [core, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：评委看不到环境终态，会放过“说了没做”和“做错但说得好”的试次，也会误杀“做对但回复简短”的试次；办没办成应交给代码评分器比对终态，评委只判它看得到的回复质量。
 
@@ -163,9 +193,13 @@
 **易错点**：
 - 只报评委和代码评分器的一致率，不看分歧落在哪类样本上。
 
+</details>
+
 ## core-eval-009 50 道题每题跑一次，同一个版本跑两次分数差 5 个点，正常吗
 - level: 2
 - tags: [core, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：正常。单次评测的方差是 Σp_i(1−p_i)/N²，50 题时标准差约 5 个点，两次相差 5 个点以上很常见；每题多跑几次能压低试次噪声，但换题带来的噪声只能靠加题和配对比较。
 
@@ -182,3 +216,5 @@
 
 **易错点**：
 - 改一次 prompt、跑一次评测，涨几个点就宣布有效。
+
+</details>

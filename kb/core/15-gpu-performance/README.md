@@ -1,6 +1,6 @@
 # GPU 与性能基础
 
-> 层级：通用层 · 预计 150 分钟 · 题目：[questions.md](questions.md)
+> 层级：通用层 · 预计 170 分钟 · 题目：[questions.md](questions.md)
 > 前置：[core/01 LLM 与 Transformer 基础](../01-llm-foundations/README.md)（每 token 前向约 2N FLOPs、注意力的形状）
 > 后续：[inference/01 KV Cache 与显存估算](../../tracks/inference/01-kv-cache-memory/README.md)、[inference/02 批处理与 PD 分离](../../tracks/inference/02-batching-pd/README.md)、[training/07 训练框架、并行与显存](../../tracks/training/07-training-systems/README.md)
 
@@ -247,6 +247,96 @@ on-chip 116 MiB; ridge 295.5 FLOP/B; I(1x4096x4096)=1.000; I(64)=62.1; m_ridge=3
 
 对应正文：片上合计约 116 MiB；拐点 295.5 FLOP/B；1 个 token 乘 4096×4096 的权重，强度约 1；64 个 token 时约 62.1；越过拐点要 346 个 token（h = 4096）或 319 个（h = 8192）；三个逐元素算子不融合 120 µs，融合后 40 µs。
 
+### 2.8 Blackwell：B200 与 GB200 的数字
+
+NVIDIA 的 Blackwell 页面只给整机（HGX B200、DGX B200，8 卡）或超级芯片（GB200 = 1 个 Grace CPU + 2 个 Blackwell GPU）的数字，没有单卡表。下表按 GPU 数除下来，并把稀疏换成稠密。三份页面的脚注（2026-12 查阅）：
+
+- HGX B200 页：FP4 一行写“稀疏 | 稠密”两个数；FP8、FP16/BF16 只写稀疏，脚注说稠密是一半。
+- GB200 NVL72 页：NVFP4 写“稀疏 | 稠密”；其余 Tensor Core 行写稀疏，稠密是一半。
+- DGX B200 页：8 卡显存合计 1,440 GB、HBM3e 带宽合计 64 TB/s。
+
+| 每 GPU，稠密 | H100 SXM | B200（HGX / DGX B200 ÷ 8） | GB200 里的 Blackwell（超级芯片 ÷ 2） |
+|---|---|---|---|
+| BF16 Tensor Core | 990 TFLOPS | 36 ÷ 2 ÷ 8 = 2.25 PFLOPS | 10 ÷ 2 ÷ 2 = 2.5 PFLOPS |
+| FP8 Tensor Core | 1,979 TFLOPS | 72 ÷ 2 ÷ 8 = 4.5 PFLOPS | 20 ÷ 2 ÷ 2 = 5 PFLOPS |
+| FP4 Tensor Core | 不支持（产品页最低到 FP8、INT8） | 72 ÷ 8 = 9 PFLOPS（稀疏 18） | 20 ÷ 2 = 10 PFLOPS（稀疏 20） |
+| 显存 | 80 GB HBM3 | 1,440 ÷ 8 = 180 GB HBM3e | 372 ÷ 2 = 186 GB HBM3E |
+| 显存带宽 | 3.35 TB/s | 64 ÷ 8 = 8 TB/s | 16 ÷ 2 = 8 TB/s |
+| NVLink（双向合计） | 900 GB/s | 1.8 TB/s | 1.8 TB/s |
+| BF16 拐点 | 295.5 FLOP/B | 281 FLOP/B | 312 FLOP/B |
+
+读这张表的几点：
+
+- **B200 和 GB200 的每 GPU 算力不一样**。两份页面给的是不同系统，GB200 的数略高。本章不推测原因（页面没写），算哪套系统就用哪份页面的数。HGX B200 页没有列显存带宽，带宽取 DGX B200 页。
+- **BF16 拐点和 H100 同量级**。算力约 2.27 倍，带宽约 2.39 倍，拐点从 295.5 变成约 281。所以第 2.4、2.5 节的结论（线性层要几百个 token 才受算力限制）在 Blackwell 上照样成立。Decode 仍受带宽限制，只是带宽大了约 2.4 倍：70B BF16 一步读权重的下界从 41.8 ms 降到 17.5 ms。
+- **FP4 的拐点是 BF16 的 4 倍**。FP4 稠密 9 PFLOPS，拐点约 1,125 FLOP/B（BF16 约 281）；但权重每元素只有半字节，线性层的强度也乘 4。和第 2.3 节 FP8 的情况一样，按 token 数算的拐点几乎不变（h = 4096 时都是 327 个 token）。
+- **稀疏和稠密别混**。FP4 那一行官方同时给了两个数，其余行只给稀疏。拿 18 PFLOPS 去算拐点和 MFU，会错一倍。
+- **NVLink 5 的 1.8 TB/s 是双向合计**。2024-03-18 的 Blackwell 发布新闻稿原话是“每 GPU 1.8TB/s bidirectional throughput”，18 条链路，所以每方向 900 GB/s、每条每方向 50 GB/s。H100 的 900 GB/s 也是双向合计（第 4.3 节），每方向 450 GB/s。Blackwell 每方向的 900 GB/s 和 Hopper 双向合计的 900 GB/s 数字相同、口径不同，比较时要对齐。
+
+FP4 的元素是 E2M1，块缩放的两种做法（NVFP4、MXFP4）见第 3.1 节表格和 [inference/04 第 4.4 节](../../tracks/inference/04-quantization/README.md#44-fp4nvfp4-与-mxfp4)。
+
+```python
+import numpy as np
+
+# Blackwell 的每 GPU 数字：官方页面只给整机或超级芯片，这里按 GPU 数除下来（2026-12 查阅）
+P, T, G = 1e15, 1e12, 1e9
+
+# HGX B200 页（8 卡整机）：FP4 144 | 72 PFLOPS（稀疏 | 稠密），FP8 72、BF16 36 PFLOPS（稀疏，稠密为一半）
+hgx = {"fp4": (144 * P, 72 * P), "fp8": 72 * P, "bf16": 36 * P}
+b200 = {"fp4_dense": hgx["fp4"][1] / 8, "fp8_dense": hgx["fp8"] / 2 / 8, "bf16_dense": hgx["bf16"] / 2 / 8}
+assert b200 == {"fp4_dense": 9 * P, "fp8_dense": 4.5 * P, "bf16_dense": 2.25 * P}
+# DGX B200 页：8 卡共 1,440 GB、64 TB/s HBM3e
+b200_mem, b200_bw = 1440 * G / 8, 64 * T / 8
+assert b200_mem == 180 * G and b200_bw == 8 * T
+
+# GB200 NVL72 页，一个超级芯片 = 1 Grace + 2 Blackwell：NVFP4 40 | 20 PFLOPS，FP8 20、BF16 10 PFLOPS（稀疏），372 GB，16 TB/s
+gb200 = {"fp4_dense": 20 * P / 2, "fp8_dense": 20 * P / 2 / 2, "bf16_dense": 10 * P / 2 / 2}
+assert gb200 == {"fp4_dense": 10 * P, "fp8_dense": 5 * P, "bf16_dense": 2.5 * P}
+gb200_mem, gb200_bw = 372 * G / 2, 16 * T / 2
+assert gb200_mem == 186 * G and gb200_bw == 8 * T
+assert 576 * T / 72 == gb200_bw                      # 整柜 576 TB/s ÷ 72 卡，和超级芯片的数对得上
+
+# 拐点：稠密算力 / 带宽
+h100 = 990e12 / 3.35e12
+ridge = {k: v / b200_bw for k, v in b200.items()}
+assert round(h100, 1) == 295.5 and round(ridge["bf16_dense"]) == 281 and round(gb200["bf16_dense"] / gb200_bw) == 312
+assert round(ridge["fp8_dense"]) == 562 and round(ridge["fp4_dense"]) == 1125
+# BF16 下拐点和 H100 同量级：算力约 2.3 倍，带宽约 2.4 倍
+assert round(b200["bf16_dense"] / 990e12, 2) == 2.27 and round(b200_bw / 3.35e12, 2) == 2.39
+
+# 线性层越过拐点要多少 token（第 2.7 节的 gemm，h = 4096）：BF16 和 FP4 各自的拐点
+def gemm_I(m, h, s):
+    return 2 * m * h * h / (s * (m * h + h * h + m * h))
+
+m_bf16 = next(m for m in range(1, 10_000) if gemm_I(m, 4096, 2) >= ridge["bf16_dense"])
+m_fp4 = next(m for m in range(1, 10_000) if gemm_I(m, 4096, 0.5) >= ridge["fp4_dense"])
+assert (m_bf16, m_fp4) == (327, 327)               # FP4 算力是 BF16 的 4 倍、字节是 1/4，按 token 数算的拐点几乎不变
+
+# NVLink 5：新闻稿“每 GPU 1.8 TB/s 双向”，18 条链路 → 每方向 900 GB/s，每条每方向 50 GB/s
+nvl5 = 1800 * G
+assert nvl5 / 2 == 900 * G and nvl5 / 2 / 18 == 50 * G
+assert round(72 * nvl5 / T) == 130                   # NVL72 的 130 TB/s 是 72 卡 × 1.8 TB/s 的合计
+# PCIe Gen5：Hopper 博客“128 GB/s 合计，每方向 64 GB/s”
+assert 128 * G / 2 == 64 * G
+
+# 70B 模型 BF16 的 Decode 下界：一步读一遍权重
+w = 70e9 * 2
+assert round(w / 3.35e12 * 1e3, 1) == 41.8 and round(w / b200_bw * 1e3, 1) == 17.5
+# E2M1（FP4 元素）：偏置 1，没有 inf、NaN；全部非负值 0, 0.5, 1, 1.5, 2, 3, 4, 6
+e2m1 = sorted({(m / 2 * 2.0 ** 0 if e == 0 else (1 + m / 2) * 2.0 ** (e - 1)) for e in range(4) for m in range(2)})
+assert e2m1 == [0, 0.5, 1, 1.5, 2, 3, 4, 6]
+assert max(e2m1) == 6 and min(v for v in e2m1 if v > 0) == 0.5
+assert int(np.ceil(np.log2(6 / 0.5))) == 4                # 跨度只有 4 个 binade，所以每 16 或 32 个元素就要一个缩放
+print(f"ridge H100 {h100:.0f}, B200 bf16 {ridge['bf16_dense']:.0f} fp8 {ridge['fp8_dense']:.0f} fp4 {ridge['fp4_dense']:.0f}, "
+      f"GB200 bf16 {gb200['bf16_dense'] / gb200_bw:.0f}; m_ridge {m_bf16}")
+```
+
+运行输出：
+
+```text
+ridge H100 296, B200 bf16 281 fp8 562 fp4 1125, GB200 bf16 312; m_ridge 327
+```
+
 ## 3 数值格式：位布局、范围与精度
 
 ### 3.1 从位布局推出范围和精度
@@ -274,8 +364,11 @@ on-chip 116 MiB; ridge 295.5 FLOP/B; I(1x4096x4096)=1.000; I(64)=62.1; m_ridge=3
 | FP16 | 1, 5, 10 | 15 | 65504 | 2⁻¹⁴ | 2⁻²⁴ | 2⁻¹⁰ | 40 |
 | FP8 E5M2 | 1, 5, 2 | 15 | 57344 = 1.75 × 2¹⁵ | 2⁻¹⁴ | 2⁻¹⁶ | 2⁻² | 32 |
 | FP8 E4M3 | 1, 4, 3 | 7 | 448 = 1.75 × 2⁸ | 2⁻⁶ | 2⁻⁹ | 2⁻³ | 18 |
+| FP4 E2M1 | 1, 2, 1 | 1 | 6 = 1.5 × 2² | 1 | 0.5 | 2⁻¹ | 4 |
 
 跨度是从最小次正规数到最大值跨几个 2 的幂，FP8 论文用这个口径说 E5M2 有 32 个 binade、E4M3 有 18 个。
+
+FP4 E2M1 一行来自 OCP MX 规范 v1.0（2023-09）第 5.3.3 节 Table 5：没有 inf，也没有 NaN，上溢饱和到 ±6；全部非负值只有 0、0.5、1、1.5、2、3、4、6 八个（第 2.8 节代码核对）。跨度只有 4 个 binade，一张量共用一个缩放根本不够，所以 FP4 总是每 16 或 32 个元素配一个缩放，见 [inference/04 第 4.4 节](../../tracks/inference/04-quantization/README.md#44-fp4nvfp4-与-mxfp4)。Hopper 没有 FP4 Tensor Core，Blackwell 才有（第 2.8 节）。
 
 两组关系值得记住：
 
@@ -485,17 +578,17 @@ t_ring = 2(N_g − 1)·α + 2(N_g − 1)/N_g · D/β
 |---|---|---|
 | HBM3（单卡显存） | 3.35 TB/s | H100 产品页 |
 | NVLink 4（Hopper，每 GPU） | 900 GB/s，18 条链路，每条每方向 25 GB/s | Hopper 架构博客、NVLink 产品页 |
-| NVLink 5（Blackwell，每 GPU） | 1,800 GB/s，18 条链路 | NVLink 产品页 |
-| PCIe Gen5（每 GPU） | 128 GB/s | H100 产品页 |
+| NVLink 5（Blackwell，每 GPU） | 1,800 GB/s 双向合计，18 条链路，每方向 900 GB/s | NVLink 产品页、Blackwell 发布新闻稿 |
+| PCIe Gen5（每 GPU） | 128 GB/s 双向合计，每方向 64 GB/s | H100 产品页、Hopper 架构博客 |
 | InfiniBand NDR（ConnectX-7 单端口） | 400 Gb/s | ConnectX-7 datasheet |
 
 读这张表的三个坑：
 
-- **NVLink 的 900 GB/s 是双向合计**。18 条 × 25 GB/s × 2 个方向 = 900 GB/s，每方向 450 GB/s。算 ring all-reduce 的时间要用单方向的 450。
+- **NVLink 的 900 GB/s 是双向合计**。18 条 × 25 GB/s × 2 个方向 = 900 GB/s，每方向 450 GB/s。算 ring all-reduce 的时间要用单方向的 450。PCIe Gen5 同理：Hopper 架构博客写的是“128 GB/s 合计，每方向 64 GB/s”，估算 KV 换入换出时用 64。
 - **IB 的单位是 bit**。400 Gb/s = 50 GB/s，每方向。DGX H100 用户手册写的是 8 张单端口 ConnectX-7 InfiniBand 卡，每张最高 400 Gb/s，也就是每张 GPU 配一个 400 Gb/s 端口。
 - **机内和机间差约 9 倍**。450 GB/s 对 50 GB/s。张量并行每层都有 all-reduce、且在关键路径上，所以一般限制在一台机器的 NVLink 域里；数据并行和流水线并行通信少、能和计算重叠，才放到机间。
 
-NVLink Switch 把一台机器里的 8 张 GPU 连成全互联：H100 这一代（NVLink 4 Switch）每对 GPU 之间 900 GB/s，8 卡一个域；Blackwell 的 NVL72 把域扩到 72 卡（NVLink 产品页）。
+NVLink Switch 把一台机器里的 8 张 GPU 连成全互联，8 卡一个域（NVLink 产品页）。900 GB/s 是每张 GPU 的 NVLink 总带宽（双向合计，每方向 450 GB/s），不是“每对 GPU 各有 900 GB/s”。经过交换机，任意两张卡之间都能用满这份带宽；一张卡同时和其余 7 张通信时，7 个对端分这同一份 900 GB/s。Blackwell 的 NVL72 把域扩到 72 卡，页面写的 130 TB/s 是 72 × 1.8 TB/s 的合计。
 
 ### 4.4 NCCL 的角色
 
@@ -975,6 +1068,7 @@ MoE all-to-all per GPU 224 MiB leaves; NVLink 1.04 ms, IB 9.4 ms
 - [ ] 写出五个通信原语每卡的发送量，说出 all-to-all 的数据量为什么随 top-k 增长
 - [ ] 用 α-β 模型写出 ring 和 tree 的时间，说出 NCCL 双二叉树解决了什么
 - [ ] 说出 NVLink、PCIe、IB NDR 的带宽量级，以及 900 GB/s 和 400 Gb/s 各自的单位口径
+- [ ] 从 HGX B200 或 GB200 的官方整机数字推出每 GPU 的稠密算力、带宽和拐点，说出 NVLink 5 的 1.8 TB/s 是什么口径
 - [ ] 写出标准注意力和 FlashAttention 的 HBM 访问复杂度，说明为什么 FLOPs 变多反而更快
 - [ ] 估算 70B 模型 32 条 8K 会话要几张 80 GB 卡，以及 7B 梯度 all-reduce 在机内和跨机各要多久
 
@@ -984,8 +1078,13 @@ MoE all-to-all per GPU 224 MiB leaves; NVLink 1.04 ms, IB 9.4 ms
 - Micikevicius 等，[FP8 Formats for Deep Learning](https://arxiv.org/abs/2209.05433)，arXiv 2209.05433，2022-09（第 2 节缩放与饱和，第 3 节 Table 1 与特殊值），2026-11 查阅
 - Dao 等，[FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135)，arXiv 2205.14135，2022-05（第 2.1 节 A100 存储层级，第 3.1 节 Algorithm 1，第 3.2 节定理 2、命题 3，图 2），2026-11 查阅
 - NVIDIA，[H100 Tensor Core GPU 产品页](https://www.nvidia.com/en-us/data-center/h100/)（Tensor Core 算力、显存、带宽、NVLink、PCIe），2026-11 查阅
-- NVIDIA 技术博客，[NVIDIA Hopper Architecture In-Depth](https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/)，2022-03（SM 数、寄存器、共享内存、L2、NVLink 4 链路数、FP8），2026-11 查阅
-- NVIDIA，[NVLink 与 NVLink Switch 产品页](https://www.nvidia.com/en-us/data-center/nvlink/)（各代每 GPU 带宽与 NVLink 域大小），2026-11 查阅
+- NVIDIA 技术博客，[NVIDIA Hopper Architecture In-Depth](https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/)，2022-03（SM 数、寄存器、共享内存、L2、NVLink 4 链路数、FP8、PCIe Gen5 每方向 64 GB/s），2026-11、2026-12 查阅
+- NVIDIA，[NVLink 与 NVLink Switch 产品页](https://www.nvidia.com/en-us/data-center/nvlink/)（各代每 GPU 带宽与 NVLink 域大小），2026-11、2026-12 查阅
+- NVIDIA，[HGX 平台页](https://www.nvidia.com/en-us/data-center/hgx/)（HGX B200 的 FP4、FP8、BF16 Tensor Core 与稀疏/稠密脚注），2026-12 查阅
+- NVIDIA，[DGX B200 产品页](https://www.nvidia.com/en-us/data-center/dgx-b200/)（8 卡 1,440 GB、64 TB/s HBM3e），2026-12 查阅
+- NVIDIA，[GB200 NVL72 产品页](https://www.nvidia.com/en-us/data-center/gb200-nvl72/)（整柜与单个 GB200 超级芯片的规格、稀疏/稠密脚注），2026-12 查阅
+- NVIDIA 新闻稿，[NVIDIA Blackwell Platform Arrives to Power a New Era of Computing](https://nvidianews.nvidia.com/news/nvidia-blackwell-platform-arrives-to-power-a-new-era-of-computing)，2024-03-18（第五代 NVLink 每 GPU 1.8TB/s 双向），2026-12 查阅
+- Open Compute Project，[OCP Microscaling Formats (MX) Specification Version 1.0](https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf)，2023-09（第 5.3.3 节 Table 5 FP4 E2M1），2026-12 查阅
 - NVIDIA，[ConnectX-7 400G Adapters Datasheet](https://www.nvidia.com/content/dam/en-zz/Solutions/networking/infiniband/connectx-7-datasheet.pdf)（InfiniBand NDR 400 Gb/s，PCIe Gen5 主机接口），2026-11 查阅
 - NVIDIA，[DGX H100 User Guide：Introduction](https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html)（8 张单端口 ConnectX-7 InfiniBand 卡），2026-11 查阅
 - NVIDIA，[NCCL User Guide：Overview](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/overview.html) 和 [Environment Variables](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/env.html)（`NCCL_ALGO`、`NCCL_PROTO`、`NCCL_DEBUG`），2026-11 查阅

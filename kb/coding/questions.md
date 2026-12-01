@@ -8,6 +8,8 @@
 - level: 1
 - tags: [core, training, inference]
 
+<details><summary>答案</summary>
+
 **一句话答案**：Q、K、V 线性投影后拆成 h 个头，每头算 softmax(QKᵀ/√d_k + mask)V，拼接后再做一次输出投影。
 
 **要点**：
@@ -23,9 +25,13 @@
 **易错点**：
 - reshape 前忘了 transpose，导致头和序列维度错位。
 
+</details>
+
 ## code-model-002 手写 GRPO 的组内优势和 token 级 loss
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：按问题分组算 `(r − mean) / (std + eps)`，广播到每个 token；loss 用 clip 目标，乘 response mask，按 token 求和后除以总 token 数。
 
@@ -43,9 +49,13 @@
 **易错点**：
 - std 为 0 时没加 eps，产生 NaN。
 
+</details>
+
 ## code-model-003 手写 LoRA 线性层
 - level: 1
 - tags: [core, training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：冻结原权重 W，旁路加两个低秩矩阵 A (r×in)、B (out×r)，输出为 Wx + (α/r)·BAx；B 初始化为 0。
 
@@ -61,9 +71,13 @@
 **易错点**：
 - 忘了冻结原权重。
 
+</details>
+
 ## code-model-004 手写 DPO loss
 - level: 1
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：loss = −log σ(β·[(logπ(y_w) − logπ_ref(y_w)) − (logπ(y_l) − logπ_ref(y_l))])。
 
@@ -79,9 +93,13 @@
 **易错点**：
 - 用 mean 代替 sum 却不说明，改变了目标的含义。
 
+</details>
+
 ## code-eng-001 实现一个最小 Agent Loop
 - level: 1
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：循环调用模型，若输出工具调用就执行并把结果追加到消息，若输出最终答案就返回；设最大步数和异常处理。
 
@@ -98,9 +116,13 @@
 **易错点**：
 - 工具结果没带上调用 ID，多个调用时模型无法对应。
 
+</details>
+
 ## code-eng-002 实现令牌桶限流器
 - level: 1
 - tags: [harness, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：桶容量 C、速率 r；每次请求先按距上次的时间补充 token（不超过 C），够就扣减放行，不够就拒绝或等待。
 
@@ -116,9 +138,13 @@
 **易错点**：
 - 用整数秒计算时间差，精度不够。
 
+</details>
+
 ## code-model-005 手写 RoPE：给 q、k 加旋转位置编码，输入 (B, h, T, d)、位置 (T,)
 - level: 2
 - tags: [core, training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：按 θ_i = base^(−2i/d) 算每对维度的频率，角度为位置×θ_i；把 q、k 的每两维看成复数乘 e^(i·mθ)，即 x1·cos − x2·sin、x1·sin + x2·cos。
 
@@ -139,9 +165,13 @@
 - 相邻配对的 cos、sin 和 rotate_half 的配对混用。实测混用后内积不再只依赖相对距离，模型输出会悄悄变差而不报错。
 - 位置从 1 开始或 prefill 和 decode 的位置不连续。
 
+</details>
+
 ## code-model-006 手写 RMSNorm，输入 (B, T, D)
 - level: 1
 - tags: [core, training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：在最后一维算均方根 sqrt(mean(x²) + eps)，用它除 x，再乘可学习的缩放 g (D,)；不减均值，也没有偏置。
 
@@ -160,9 +190,13 @@
 - 在 batch 或序列维度上求均值，变成了 BatchNorm 的口径。
 - keepdim 没留，广播时形状对不上。
 
+</details>
+
 ## code-model-007 手写带 KV Cache 的自回归解码循环：prefill 一次，再逐 token decode 到 EOS 或最大长度
 - level: 2
 - tags: [core, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：prefill 把整段 prompt 过一遍，每层存下 K、V；之后每步只喂上一步的新 token，算它的 Q、K、V，把 K、V 追加到缓存，用新 Q 和全部缓存做注意力，采样下一个 token。
 
@@ -193,9 +227,13 @@ for step in range(max_new):
 - decode 时位置编码从 0 开始。
 - 输出 EOS 后没停，或者把 EOS 之后的 pad 也算进结果。
 
+</details>
+
 ## code-model-008 手写 top-k / top-p 采样：输入 logits (B, V)、temperature、k、p，输出下一个 token
 - level: 1
 - tags: [core, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：logits 先除温度；top-k 把第 k 大以下的置 −inf；top-p 按概率降序算累计和，只保留累计到 p 的最小集合，其余置 −inf；重新 softmax 后采样。
 
@@ -223,9 +261,13 @@ logits_sorted[remove] = -inf，再按 idx 还原顺序
 - 判断条件写成 `cumsum > p` 却在排序前比较，或把跨过 p 的那个 token 也删掉，导致集合为空、softmax 出 NaN。
 - 截断后忘了按原下标还原，采到的 token id 是排序后的位置。
 
+</details>
+
 ## code-model-009 手写 PPO 的 clip 策略 loss 和价值 loss：输入新旧 logprob、优势、旧价值、回报目标、mask，形状都是 (B, T)
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：ratio 为新旧概率比，策略 loss 取 −min(ratio·A, clip(ratio)·A)；价值 loss 为 (V−R)²，可对 V 做 clip；都按 mask 平均。
 
@@ -247,9 +289,13 @@ logits_sorted[remove] = -inf，再按 idx 还原顺序
 - logp_old 没有 detach，或者每个 epoch 都重新计算，ratio 恒为 1。
 - 回报目标在更新时用当前价值重新算，目标随参数移动。
 
+</details>
+
 ## code-model-010 手写 GAE：输入 rewards、values、next_values、dones、truncated，形状 (T,)，输出优势和回报目标
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：从后往前递推 δ_t = r_t + γV(s_{t+1}) − V(s_t)，A_t = δ_t + γλA_{t+1}；终止时不自举且切断递推，截断时仍自举但切断递推；R = A + V。
 
@@ -280,9 +326,13 @@ R = A + v
 - 用 values[t+1] 当 next_value，episode 边界处拿到了下一个 episode 的第一个状态。
 - 优势归一化之后再算 R = A + V，回报目标被改变了。
 
+</details>
+
 ## code-model-011 手写 BPE 训练：输入词频表 {词: 次数} 和合并次数 n，输出合并规则列表
 - level: 2
 - tags: [core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：把每个词拆成字符序列加词尾标记；每轮按词频统计所有相邻对的出现次数，取最高频的一对合并成新符号，在所有词里替换，记下这条规则，重复 n 轮。
 
@@ -303,9 +353,13 @@ R = A + v
 - 重叠的对计数和替换口径不一致：“aaaa” 里 (a, a) 统计出 3 次，实际只能合并 2 次。
 - 替换时用字符串 replace，把 “a b” 误合并进别的符号里。
 
+</details>
+
 ## code-model-012 手写 GQA 的 KV 头复制：K、V 形状 (B, n_kv, T, d)，复制成 (B, n_q, T, d)
 - level: 1
 - tags: [core, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每个 KV 头服务连续的 rep = n_q/n_kv 个 Q 头：在头维度用 repeat_interleave 把每个 KV 头连续复制 rep 次，Q 头 j 对应 KV 头 j // rep。
 
@@ -324,9 +378,13 @@ R = A + v
 - 在 T 维度上复制。
 - 在写入缓存之前复制，KV Cache 没有省下来。
 
+</details>
+
 ## code-model-013 手写带 loss mask 的交叉熵：输入 logits (B, T, V)、input_ids (B, T)、每个 token 的角色，只在 assistant token 上算 loss
 - level: 1
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：logits 去掉最后一位、labels 去掉第一位做错位；非 assistant 位置的 label 置为 −100；交叉熵只在有效 token 上求和，再除以有效 token 数。
 
@@ -347,9 +405,13 @@ R = A + v
 - 没做错位，模型在学“复制当前 token”。
 - 结束符被 mask 掉，推理时一直往下写。
 
+</details>
+
 ## code-eng-003 实现带抖动的指数退避重试：retry(fn, max_attempts, base, cap)
 - level: 1
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：失败后等 sleep = random(0, min(cap, base·2^attempt)) 再重试（Full Jitter），只重试临时错误，到最大次数或总时限就抛出；有副作用的调用要带幂等键。
 
@@ -369,9 +431,13 @@ R = A + v
 - 对所有异常都重试，包括参数错误。
 - 用 `time.sleep` 阻塞异步事件循环，应该用 `await asyncio.sleep`。
 
+</details>
+
 ## code-eng-004 实现 LRU 缓存：get(key) 和 put(key, value) 都是 O(1)，容量满时淘汰最久未使用的项
 - level: 1
 - tags: [harness, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：哈希表存 key → 双向链表节点，链表按访问时间排序；get 命中就把节点移到表头，put 时更新或插入表头，超出容量就删表尾节点并从哈希表移除。
 
@@ -391,9 +457,13 @@ R = A + v
 - 节点里没存 key，淘汰时无法从哈希表删除。
 - capacity 为 0 时 put 后没有立即淘汰。
 
+</details>
+
 ## code-eng-005 实现流式工具调用增量的拼接与解析：输入 OpenAI 兼容格式的 chunk 流，输出完整的工具调用列表
 - level: 2
 - tags: [harness, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：按 index 累积每个工具调用：id 出现时记下，name、arguments 按片段拼接；流结束（finish_reason 为 tool_calls）后再整体解析 JSON 并校验。
 
@@ -414,9 +484,13 @@ R = A + v
 - 用 `=` 覆盖 arguments 而不是 `+=` 拼接。
 - 每个 chunk 都尝试 `json.loads` 并在失败时报错。
 
+</details>
+
 ## code-eng-006 实现按工具描述做 top-k 检索选工具：select_tools(query, tools, k)，每个工具有名字、描述和参数 schema
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：离线把每个工具的名字加描述做嵌入并归一化；请求来时嵌入 query，算余弦相似度取 top-k，先做权限过滤，再加上常驻工具和一个工具搜索工具作为漏召回的出口。
 
@@ -437,9 +511,13 @@ R = A + v
 - 先取 top-k 再做权限过滤，过滤后剩下的工具太少。
 - 向量没归一化就用点积当余弦相似度。
 
+</details>
+
 ## code-eng-007 实现简单的语义缓存：lookup(query) 和 store(query, answer)，嵌入相似度超过阈值就命中
 - level: 2
 - tags: [harness, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：存 (嵌入, 回答, 租户, 过期时间)；查询时嵌入 query，只在同租户、未过期的条目里找余弦相似度最高的一条，超过阈值才返回；含工具调用或有副作用的回答不写入。
 
@@ -460,9 +538,13 @@ R = A + v
 - 只看相似度，不看租户和过期时间。
 - 拿最相似的一条就返回，忘了和阈值比较。
 
+</details>
+
 ## code-model-014 手写 MoE 路由与负载均衡：输入 hidden (T, h)、门控权重 (h, E)、top-k、capacity factor，输出每个 token 的专家与权重 (T, k)、被丢弃的 token 和 Switch 辅助损失
 - level: 2
 - tags: [training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：softmax 后取 top-k，k ≥ 2 时在选中专家里归一化；容量 C = ⌈CF·k·T/E⌉，先排所有第 1 选择再排第 2 选择，超容量的丢弃走残差；辅助损失 α·E·Σ f_i·P_i。
 
@@ -484,9 +566,13 @@ R = A + v
 - f 按容量截断之后的分配统计，过载专家的负载被低估，辅助损失压不下它。
 - 容量用 T/E 而忘了乘 k，top-2 时缓冲区只有一半。
 
+</details>
+
 ## code-model-015 手写投机解码的接受规则：输入草稿 token (γ,)、草稿分布 q (γ, V)、目标分布 p (γ+1, V)，输出本轮产出的 token
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：逐位置以 min(1, p/q) 接受草稿；第一次拒绝时从 norm(max(0, p − q)) 采一个并丢掉后面的草稿；全部接受则从 p_{γ+1} 再采一个。输出分布严格等于 p。
 
@@ -509,9 +595,13 @@ R = A + v
 - 接受概率写反成 min(1, q/p)。
 - 记录的 q 不是草稿实际采样用的分布（草稿做了 top-k 或不同温度），贪心测试发现不了。
 
+</details>
+
 ## code-model-016 手写约束解码的 logits 掩码：输入正则描述的有限状态机和多字符 token 词表，每步输出合法 token 集合并把其余 logits 置为 −inf
 - level: 3
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：正则编译成字符级 DFA 并删掉死状态；对每个状态逐字符走完每个 token，全程有转移才合法，记下终点状态做成索引；运行时查表置 −inf，EOS 只在接受态合法。
 
@@ -534,9 +624,13 @@ R = A + v
 - EOS 在任何状态都合法，模型提前结束得到半截 JSON。
 - 没删死状态，生成走进没有出路的状态后掩码全为 −inf，softmax 得到 NaN。
 
+</details>
+
 ## code-eng-008 实现 Trace 采样器：头部采样 keep_head(trace_id, rate) 和尾部采样 on_span(span)，处理缓冲上限和超时未结束的 Trace
 - level: 2
 - tags: [harness, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：头部按 trace_id 的稳定哈希决定，同一 Trace 处处一致；尾部缓冲到根 Span 结束或超时再决定，出错或慢的必留、其余按比例；缓冲满驱逐最老的并当场决定。
 
@@ -559,9 +653,13 @@ R = A + v
 - 只看根 Span 的状态码，子 Span 里的工具错误被漏掉。
 - 缓冲满时直接丢新来的 Span，不做决定。
 
+</details>
+
 ## code-eng-009 实现 LFU 缓存：get(key) 和 put(key, value) 都是 O(1)，淘汰访问次数最少的项，同频率时淘汰最久未用的
 - level: 2
 - tags: [harness, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：key → 节点，频率 → 按最近使用排序的链表，再记 min_freq；访问时移到 freq+1 链表表尾，旧桶空了且是 min_freq 就加一；淘汰取 min_freq 链表表头；插入时置 1。
 
@@ -583,9 +681,13 @@ R = A + v
 - 访问后忘了在旧桶空时更新 min_freq，下次淘汰从空桶里取。
 - 同频率不按最近使用排序，退化成任意淘汰。
 
+</details>
+
 ## code-eng-010 实现异步批处理调度器：submit(x) 返回自己的结果，凑满 max_batch 或最老的请求等满 max_wait 毫秒就发一批，用 asyncio
 - level: 3
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：请求带 Future 入队；后台任务等到满 max_batch 或最老请求等满 max_wait 就取一批调用批处理函数，按位置回填结果；单项失败只给它异常，超时的移出队列，关闭时立即排空。
 
@@ -607,3 +709,66 @@ R = A + v
 - 用 `time.sleep` 或从调度器空闲时开始计时，等待时间不对。
 - 被取消的请求仍留在队列里，被发给批处理函数白算一次。
 - 给已取消的 Future set_result，抛 `InvalidStateError` 把后台任务打挂。
+
+</details>
+
+## code-model-017 手写分块注意力前向（FlashAttention 式在线 softmax）：输入 Q (B, h, Tq, d)、K、V (B, h, Tk, d)、块大小 Bc、是否因果，不构造完整分数矩阵，输出 O 和每行 logsumexp，并写出两段 K/V 结果的合并
+- level: 3
+- tags: [inference, core]
+
+<details><summary>答案</summary>
+
+**一句话答案**：每行记最大值 m、指数和 l、未归一化输出 acc；新块来时旧 l、acc 乘 e^(m−m_new) 再加块内贡献，最后 O = acc/l、L = m + log l；两段按 L 加权合并。
+
+**要点**：
+- 推导和 HBM 读写的计数见 [core/15 第 5.2 节](../core/15-gpu-performance/README.md#52-分块与在线-softmax) 和第 5.4 节，这里不重复；本题练的是带 batch、多头、因果和合并的写法。
+- 更新式：m_new = max(m, max_j s_j)，α = e^(m − m_new)，l ← α·l + Σ e^(s − m_new)，acc ← α·acc + Σ e^(s − m_new)·v。
+- 只在最后除一次 l。每块都归一化也对，但多做除法，还要额外保存上一块的 l 来反归一化。
+- 因果 mask 要右对齐：查询 i 的绝对位置是 i + Tk − Tq，decode（Tq = 1）时看到全部历史。整块都在未来的直接跳过，计算量减半。
+- 整行被屏蔽时 m 仍为 −inf，e^(−inf − (−inf)) 是 NaN；α 和权重要特判为 0。
+- 合并（split-KV，Flash-Decoding 的做法）：L = logaddexp(L1, L2)，O = e^(L1−L)·O1 + e^(L2−L)·O2。合并满足交换律和结合律，可以任意切段并行再归约。
+- 验证：对任意块大小（含 1 和大于 Tk）和朴素实现逐元素一致；分数整体放大几百倍时不溢出。
+
+**追问链**：
+1. 为什么要输出 logsumexp L？→ 反向重算 P 时要用它（FlashAttention 只存 O 和 L，不存 P）；split-KV 合并也只需要 O 和 L。
+2. decode 时 Tq = 1，按 Q 分块没有并行度，怎么办？→ 沿 Tk 切成多段，每段独立算出 (O, L)，再用 merge 归约，就是 Flash-Decoding。
+3. 每块都做 softmax 再求平均，为什么不对？→ 各块的归一化分母不同，直接平均权重错了；必须按各块的指数和（即 e^L）加权。
+4. 块大小影响结果吗？→ 不影响数学结果，只影响片上内存占用和 HBM 读写次数；浮点误差会有很小差异。
+
+**易错点**：
+- 只更新 l 忘了用 α 修正 acc，结果在块数大于 1 时才错，单块测试发现不了。
+- 因果 mask 左对齐，decode 时查询只看到第 0 个键。
+- 用 e^s 而不是 e^(s − m)，分数大时溢出成 inf。
+
+</details>
+
+## code-model-018 手写分页 KV Cache 的块表：物理池 (num_blocks, block_size, d)，实现 allocate、append、fork、free 和按块表做 decode 注意力，fork 后写入要写时复制
+- level: 3
+- tags: [inference]
+
+<details><summary>答案</summary>
+
+**一句话答案**：块表存物理块号和已填长度，位置 p 在 (table[p//B], p%B)；尾块满才分配；fork 只复制块号、引用计数加 1；写共享尾块前先复制；free 时计数归零才回收。
+
+**要点**：
+- 原理见 [论文精读：PagedAttention 与 vLLM](../papers/11-pagedattention-vllm.md) 第 2.3、2.4 节。
+- 数据结构：free_list（空闲物理块）、ref[block]（引用计数）、table[seq]（物理块号列表）、lens[seq]（已填 token 数）。
+- allocate：分配 ⌈T / B⌉ 块。先检查空闲块够不够再动手，失败时不能留下分了一半的块。
+- append：`p % B == 0` 时分配新块；否则尾块 ref > 1 就写时复制：分配新块、拷贝前 `p % B` 个槽位、旧块 ref − 1、块表指向新块，然后再写。
+- 只有尾块会被写，所以一次写时复制最多拷一块；前面写满的块永远只读，可以一直共享。
+- attend：逐块读，尾块只读已填的 `T − i·B` 个槽位；块间用在线 softmax 合并（同 code-model-017），结果要和连续存放的 KV 一致。
+- 验证：fork 后 A2 写入，A 的内容不变；全部 free 后空闲块数回到总数、ref 全为 0；每条序列浪费不超过 B − 1 个槽位。
+
+**追问链**：
+1. 块大小怎么选？→ 块小，尾部浪费少、共享粒度细，但块表长、kernel 读取效率低；块大反之。论文实验 16 到 128 之间较好，vLLM 默认 16。
+2. 空闲块不够时怎么办？→ 抛给调度器：抢占某些序列，整组换出到 CPU 或丢掉后重算；分配函数自己不决定牺牲谁。
+3. 束搜索比并行采样省得多，为什么？→ 并行采样只共享 prompt；束搜索的候选之间还共享各自的公共前缀，被淘汰候选的块引用计数归零就回收。
+4. 前缀缓存怎么接到这套结构上？→ 按“前缀内容哈希 → 物理块”建索引，新请求命中就 fork 那些块；写满的块才能共享，尾块不进索引。
+
+**易错点**：
+- fork 时拷贝了 KV 而不是块号，显存翻倍，写时复制也没有意义。
+- 写共享尾块前不看引用计数，一个采样的新 token 污染了另一个采样。
+- free 时直接回收块而不看引用计数，另一条序列还在读的块被分配给别人。
+- attend 读满整个尾块，把没填的槽位（全零或旧数据）也算进 softmax。
+
+</details>

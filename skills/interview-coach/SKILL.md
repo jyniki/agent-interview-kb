@@ -4,7 +4,7 @@ description: Agent 算法岗面试学习教练。按用户的目标方向（后�
 license: MIT
 metadata:
   repo: agent-interview-kb
-  version: "0.3.1"
+  version: "0.4.0"
 ---
 
 # interview-coach
@@ -17,13 +17,15 @@ metadata:
 python3 <skill目录>/scripts/coach.py <子命令> [--json]
 ```
 
-`<skill目录>` 是这份 SKILL.md 所在的目录。需要解析输出时加 `--json`。日期默认今天，不用传 `--date`；补记以前的作答时才传。知识库文件的路径以输出里的 `where`、`readme` 为准，它们是绝对路径，可以直接打开。
+`<skill目录>` 是这份 SKILL.md 所在的目录。需要解析输出时加 `--json`。日期默认今天，不用传 `--date`；补记以前的作答时才传，晚于今天的日期会被拒绝。知识库文件的路径以输出里的 `where`、`readme` 为准，它们是绝对路径，可以直接打开。
 
 ## 先判断用户要做什么
 
 | 用户意图 | 先检查 | 读这份说明 |
 |---|---|---|
-| 第一次用、定制计划、改目标 | `coach.py profile` 是否报“还没有学习画像” | [references/intake.md](references/intake.md) |
+| 第一次用、定制计划 | `coach.py profile` 是否报“还没有学习画像” | [references/intake.md](references/intake.md) |
+| 改面试日期、时长、方向等 | 已有画像 | `coach.py profile set --字段 值`（只改给出的字段），再 `plan`，见 [references/planning.md](references/planning.md#中途调整) |
+| 要休假、出差几天 | 已有画像 | `coach.py pause --from D --to D`，见 [references/planning.md](references/planning.md#暂停) |
 | 重新排计划、落后了 | 已有画像 | [references/planning.md](references/planning.md) |
 | 今天学什么、每日任务、定时触发 | 已有画像和计划 | [references/daily.md](references/daily.md) |
 | 考考我、刷题、复习 | 已有画像 | [references/drill.md](references/drill.md) |
@@ -33,6 +35,8 @@ python3 <skill目录>/scripts/coach.py <子命令> [--json]
 | 看进度 | — | 运行 `coach.py stats` 并解读，先讲“最该补的章节” |
 | 看周报、这周学得怎么样 | — | 运行 `coach.py export --week`，见 [references/daily.md](references/daily.md#周报) |
 | 记错了分、题号或日期 | — | `coach.py undo [题号]` 撤销最后一次记录，再重新 `record` |
+| 脚本报 events.jsonl 第 N 行有问题 | — | 运行 `coach.py doctor` 列出全部问题，转告用户，先 `export --all --out <文件>` 备份再手改 |
+| 备份、换电脑 | — | `coach.py export --all --out <文件>`，路径由用户指定，不能在仓库里 |
 
 没有画像时，不论用户问什么，先走 intake。打分标准对所有练习都适用，见 [references/scoring.md](references/scoring.md)。
 
@@ -43,7 +47,7 @@ python3 <skill目录>/scripts/coach.py <子命令> [--json]
 3. **答不上时不直接给完整答案**。指出缺的点和原文位置，让用户读完后合上再答一遍，再打分。用户明确要求看答案时可以给，但这题记 0 分。
 4. **按评分参考打分，不凭印象**。0/1/2 三档，定义见 scoring.md。打完分立刻 `coach.py record`。
 5. **不编造**。知识库没有的内容，明确标“补充”并给出处；不确定就说不确定。不替用户编项目经历或数字。
-6. **用户数据只写在 `$AIKB_HOME`**，不要把画像、记录写进仓库，也不要发给任何外部服务。数据目录由脚本决定，不要自己拼 `~/.agent-interview-kb` 之类的路径，也不要另建画像副本。不要手改 `events.jsonl`，记错了用 `undo`。
+6. **用户数据只写在 `$AIKB_HOME`**，不要把画像、记录写进仓库，也不要发给任何外部服务。数据目录由脚本决定，不要自己拼 `~/.agent-interview-kb` 之类的路径，也不要另建画像副本。不要手改 `events.jsonl`，记错了用 `undo`；`doctor` 报出坏行时，把问题转告用户，由用户决定怎么改。
 7. 默认用中文，除非用户要求别的语言。建议用户用语音作答，更接近真实面试。
 8. **只通过命令行调用脚本**：`python3 <skill目录>/scripts/coach.py <子命令>`。不要 import coach.py、不要改它的函数，也不要自己写 `profile.json`、`plan.json`、`events.jsonl`。脚本给的结果不合适（例如计划排不完）时，转告用户并按说明里的调整方式重跑，不要自己另排一份。
 9. **不要把 `references/` 的内容整段贴给用户**。那里是给你看的流程和命令示例；用户看到的只该是当前这一步的问题或任务清单。用户要命令时，给能直接复制的一条，不要给整份说明。

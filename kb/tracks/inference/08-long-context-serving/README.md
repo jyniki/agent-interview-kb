@@ -1,6 +1,6 @@
 # 长上下文推理
 
-> 层级：垂类 · inference · 预计 150 分钟 · 题目：[questions.md](questions.md)
+> 层级：垂类 · inference · 预计 170 分钟 · 题目：[questions.md](questions.md)
 > 前置：[01 KV Cache 与显存估算](../01-kv-cache-memory/README.md)（每 token KV、Decode 的带宽账）、[02 批处理与 PD 分离](../02-batching-pd/README.md)（Chunked Prefill、算术强度）、[05 面向 Agent 的推理](../05-agent-serving/README.md)（前缀缓存、等工具时的 KV）
 
 ## 1 这一章解决什么问题
@@ -19,6 +19,7 @@
 - 推导 Prefill 里注意力超过线性层的交叉长度，估算 TTFT 随长度怎么涨，说清 Chunked Prefill 在长输入下解决什么、不解决什么；
 - 写出长上下文 Decode 一步的读字节，说出单步时间和并发会话数的关系；
 - 推导滑动窗口、attention sink、交替全局/局部层各自的 KV 显存和计算量，说出 StreamingLLM 为什么要留开头的 token；
+- 算出混合线性注意力模型的 KV 和固定状态，说出 DSA 稀疏注意力省什么、不省什么；
 - 说出 H2O、SnapKV、KV 量化各丢的是什么信息，以及在 Agent 多轮里会坏在哪里；
 - 推导 Prefill 上下文并行把通信藏在计算后面的条件，判断什么时候值得；
 - 推导 KV 换入和重算的盈亏点；
@@ -404,6 +405,122 @@ ok 0.613 2.58
 ```
 
 滚动缓冲能成立的原因是注意力对键的排列不变：槽的顺序被 i mod W 打乱，softmax 加权和不受影响。只要 RoPE 在写入前已经按真实位置旋转，就不需要恢复顺序。StreamingLLM 按缓存内位置编号，不满足这个前提，所以要存旋转前的 K。
+
+### 4.4 混合线性注意力：只有全注意力层的 KV 随长度增长
+
+Qwen3-Next、Kimi Linear、MiniMax-01 把大部分层换成线性注意力（Gated DeltaNet、KDA、lightning attention），每隔几层留一个全注意力层。结构和递推式见 [core/01 第 3.7、3.8 节](../../../core/01-llm-foundations/README.md#37-线性注意力把-kv-压成一个固定大小的状态)。推理侧的账要分两部分记：
+
+```text
+每条会话的显存 = E_full · T + S_state
+E_full  = 2 · L_full · n_kv · d_h · 字节数           只有全注意力层，随 T 线性增长
+S_state = L_lin · n_heads · d_k · d_v · 字节数       线性层的递推状态，每条会话固定，和 T 无关
+          （另有短卷积状态，量级小一个数量级）
+```
+
+这和第 4.3 节的交替全局/局部层是同一个形状：长度足够长时，KV 比例趋向全注意力层占比 L_full / L。区别是线性层不是“只看最近 W 个”，而是把全部历史压进一个固定状态，所以线性层占的显存从第一个 token 起就是常数。
+
+**三个模型的账（config.json，2026-12 查阅；推导）：**
+
+| 模型 | 全注意力层 | 每 token KV（BF16） | 线性层 | 每条会话的固定状态（BF16） |
+|---|---|---|---|---|
+| Qwen3-Next-80B-A3B | 48 层里 12 层，2 个 KV 头、head_dim 256 | 2 × 12 × 2 × 256 × 2 = 24 KiB | 36 层 Gated DeltaNet，32 个头、128 × 128 | 36 × 32 × 128 × 128 × 2 = 36 MiB |
+| Kimi-Linear-48B-A3B | 27 层里 7 层 MLA | 按 MLA 潜向量算，见 [01 第 4.3 节](../01-kv-cache-memory/README.md#43-mla缓存潜向量用吸收避免展开) | 20 层 KDA，32 个头、128 × 128 | 20 MiB |
+| MiniMax-Text-01 | 80 层里 10 层，8 个 KV 头、head_dim 128 | 2 × 10 × 8 × 128 × 2 = 40 KiB | 70 层 lightning，64 个头、128 × 128 | 140 MiB |
+
+由此推出几条结论：
+
+- **长会话省约 3/4。** Qwen3-Next 和同形状、48 层全用 Gated Attention 的假想模型（每 token 96 KiB）比，128K 时会话显存是后者的 25.3%，趋向 12/48 = 25%。设 40 GiB 留给 KV，128K 会话从 3 条变成 13 条。Kimi Linear 是 7/27，长序列省约 74%，和论文摘要的“最多 75%”一致。
+- **短请求省得少。** Qwen3-Next 的固定状态加卷积状态约 38 MiB，相当于 1,632 个 token 的 KV。1K token 的请求只省不到 40%；8K 时 40 GiB 能放 177 条，对照组 53 条。MiniMax-01 的状态更大，相当于 3,584 个 token。高并发短请求的场景，状态才是显存大头。
+- **Decode 读取量也分两块。** 每步读 E_full · T 字节的 KV，外加读写一遍 S_state。前者随长度涨，后者固定。Kimi Linear 第 6.3 节把 1M 上下文 6.3 倍的 TPOT 加速归因于更小的缓存允许更大的 batch，并称之为理论加速；batch 为 1 时论文图 7(b) 只有约 2.2 倍。
+- **状态的精度。** transformers 的 Qwen3-Next 参考实现在 FP32 下做递推（`modeling_qwen3_next.py`，main 分支，2026-12 查阅）。引擎如果按 FP32 存状态，上面的 36 MiB 要翻倍。估算前看引擎实际用的 dtype。
+
+**引擎要专门支持什么。** 状态和 KV 的形状完全不同：KV 按 token 追加、可以按块分页；状态每条会话一个、每步原地覆盖。vLLM 的混合 KV 缓存管理器文档（2026-12 查阅）以 Mamba 类混合模型为例说明了几件事：
+
+- 只支持单一页大小。它把注意力层的 `block_size` 放大到一页能装下一层的状态，再把状态补齐到页大小。文档承认这可能让注意力层的 `block_size` 超过 400，偏大。
+- 前缀缓存要靠“全注意力 + 另一种层”的组合算法，状态在块边界上缓存。没有全注意力层的纯状态模型不支持前缀缓存。
+- 淘汰时，被后续轮次取代的旧状态优先级降低：上一轮的状态留作回退，两轮以前的状态先被淘汰。
+
+对 Agent 多轮的含义：前缀命中时，全注意力层的 KV 可以按块复用，线性层只能从“恰好缓存在某个块边界上的状态”接着算。命中位置不在边界上，就要从最近的边界重算一段。第 7 节换入和重算的盈亏点仍然适用，但只对 E_full 那部分成立。
+
+**DSA 不在这张表里。** DeepSeek-V3.2 的稀疏注意力（[core/01 第 3.8 节](../../../core/01-llm-foundations/README.md#38-混合层与稀疏注意力线性层负责压缩全注意力层负责检索)）每个 token 的 MLA 潜向量照样全部缓存。它省的是每步主注意力只读 top-k（2,048）个位置的计算和读取，索引器自己仍要读全部历史的索引键。所以 DSA 改善的是长上下文的单步时间，不改善单卡能放几条会话。
+
+```python
+# 混合线性注意力的 KV 与状态账（config.json，2026-12 查阅；推导）
+KiB, MiB, GiB = 1024, 1024 ** 2, 1024 ** 3
+BF16 = 2
+
+
+def kv_per_token(n_full, n_kv, d_h, nbytes=BF16):
+    """只有全注意力层存 K、V：2 × 层数 × KV 头数 × 头维度 × 字节数。"""
+    return 2 * n_full * n_kv * d_h * nbytes
+
+
+def state_bytes(n_lin, n_heads, d_k, d_v, nbytes=BF16):
+    """线性层每层每头一个 d_k × d_v 的状态，和长度无关。"""
+    return n_lin * n_heads * d_k * d_v * nbytes
+
+
+# 1) Qwen3-Next-80B-A3B：48 层，full_attention_interval 4 → 12 个全注意力层、36 个 Gated DeltaNet 层
+L, interval = 48, 4
+n_full = L // interval
+n_lin = L - n_full
+assert (n_full, n_lin) == (12, 36)
+E_q = kv_per_token(n_full, n_kv=2, d_h=256)              # Gated Attention：2 个 KV 头，head_dim 256
+S_q = state_bytes(n_lin, n_heads=32, d_k=128, d_v=128)   # Gated DeltaNet：32 个 V 头，k、v 头维度 128
+assert E_q == 24 * KiB and S_q == 36 * MiB
+# 短卷积状态：conv_dim = 2·key_dim + value_dim = 2·16·128 + 32·128 = 8192，核宽 4，按 4 列估（实现可能存 3 列）
+conv_q = n_lin * (2 * 16 * 128 + 32 * 128) * 4 * BF16
+assert conv_q == 2.25 * MiB                              # 比递推状态小一个数量级
+
+
+def session_q(T):
+    return E_q * T + S_q + conv_q
+
+
+E_q_full = kv_per_token(L, 2, 256)                       # 对照：48 层全是 Gated Attention 的假想模型
+assert E_q_full == 96 * KiB
+T = 131_072
+assert E_q * T == 3 * GiB and E_q_full * T == 12 * GiB
+ratio = session_q(T) / (E_q_full * T)
+assert 0.25 < ratio < 0.255                              # 128K 时约 25.3%，趋向 12/48 = 25%
+assert (S_q + conv_q) / E_q == 1_632                     # 固定状态相当于 1,632 个 token 的 KV
+assert session_q(1_000) / (E_q_full * 1_000) > 0.6       # 1K token 的请求只省不到 40%
+
+# 2) Kimi-Linear-48B-A3B：27 层，full_attn_layers = 4, 8, ..., 24, 27 共 7 层，其余 20 层 KDA（32 头、128 维）
+full_kimi = [4, 8, 12, 16, 20, 24, 27]
+n_kda = 27 - len(full_kimi)
+assert n_kda == 20 and state_bytes(n_kda, 32, 128, 128) == 20 * MiB
+assert round(1 - len(full_kimi) / 27, 3) == 0.741        # 长序列省约 74%，论文摘要说“最多 75%”（3:1 的理想值）
+
+# 3) MiniMax-Text-01：80 层，attn_type_list 是 7 个 0 接 1 个 1，重复 10 次
+attn_type = ([0] * 7 + [1]) * 10
+assert len(attn_type) == 80 and sum(attn_type) == 10
+E_m = kv_per_token(10, 8, 128)                           # softmax 层：GQA 8 个 KV 头、head_dim 128
+S_m = state_bytes(70, 64, 128, 128)                      # lightning 层：64 个头、head_dim 128
+assert E_m == 40 * KiB and S_m == 140 * MiB
+assert S_m / E_m == 3_584                                # 状态相当于 3,584 个 token 的 KV
+
+# 4) 设 40 GiB 留给 KV 和状态（假设），能放几条会话
+budget = 40 * GiB
+for T_, want_hybrid, want_full in ((8_192, 177, 53), (131_072, 13, 3)):
+    assert (budget // session_q(T_), budget // (E_q_full * T_)) == (want_hybrid, want_full)
+
+# 5) 状态按 FP32 存时（参考实现在 FP32 下做递推），每条会话多 36 MiB
+assert state_bytes(n_lin, 32, 128, 128, nbytes=4) - S_q == 36 * MiB
+
+# 6) DSA：KV 不省，主注意力每步只读 top-k 个位置。128K 时读的 KV 是稠密的 1/64（不含索引器）
+topk = 2_048
+assert T / topk == 64
+
+print(f"Qwen3-Next KV {E_q // KiB} KiB/token, state {S_q / MiB:.0f} MiB + conv {conv_q / MiB:.2f} MiB, "
+      f"128K ratio {ratio:.3f}; MiniMax KV {E_m // KiB} KiB/token, state {S_m / MiB:.0f} MiB")
+```
+
+运行输出：
+
+```text
+Qwen3-Next KV 24 KiB/token, state 36 MiB + conv 2.25 MiB, 128K ratio 0.253; MiniMax KV 40 KiB/token, state 140 MiB
+```
 
 ## 5 KV 压缩与淘汰：推理时丢信息
 
@@ -841,6 +958,8 @@ ok
 | 滑动窗口 | 模型结构 | E·min(T, W) | ∝ min(T, W) | 窗口外的原文，只剩逐层转述 | 按窗口训练 |
 | StreamingLLM | 推理时缓存策略 | E·(sink + w) | ∝ sink + w | 窗口外的全部内容 | 引擎支持缓存内位置重编号 |
 | 交替全局/局部层 | 模型结构 | E·(L_g·T + L_l·min(T, W)) / L | 同 KV 比例 | 不丢（全局层保留全长） | 按此结构训练 |
+| 混合线性注意力 | 模型结构 | E_full·T + 固定状态 | 全注意力层 ∝ T，线性层固定 | 线性层把历史压成固定状态，细节有损 | 按此结构训练；引擎支持状态缓存 |
+| 稀疏注意力（DSA） | 模型结构 | 与底座相同，不省 | 主注意力 ∝ top-k，索引器 ∝ T | 选不中的位置 | 训练索引器 |
 | H2O | 推理时淘汰 | 预算封顶 | 封顶 | 至今少被看的 token | 有分数统计的 kernel |
 | SnapKV | 推理时一次性选择 | prompt 部分封顶 | 封顶 | 和 prompt 末尾问题无关的位置 | 观察窗口；不省 Prefill |
 | KV 量化 | 元素精度 | E·T × 1/2 到 1/8 | ∝ T，读字节减少 | 精度 | 对应 kernel |
@@ -876,6 +995,7 @@ ok
 - [ ] 说出滑动窗口的理论感受野为什么是 L × W，以及为什么它不等于有效距离
 - [ ] 解释 attention sink 的成因，说出 StreamingLLM 留几个开头 token、位置怎么编号、它不能做什么
 - [ ] 推导交替全局/局部层的 KV 比例和它在 T → ∞ 时的极限
+- [ ] 算出混合线性注意力模型的每 token KV 和每条会话的固定状态，说出短请求为什么省得少，DSA 为什么不省 KV 显存
 - [ ] 说出 H2O、SnapKV、KV 量化各丢什么信息，举一个 Agent 多轮里出错的例子
 - [ ] 推导上下文并行藏住通信的门槛 c ≥ (n_kv/n_h)·F/B，判断 128K 和 8K 输入是否值得
 - [ ] 推导 KV 换入和重算的门槛带宽和盈亏点，判断 PCIe 和 SSD 分别该怎么用
@@ -895,6 +1015,12 @@ ok
 - Liu 等，[Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172)，arXiv 2307.03172，2023-07（第 2 节多文档问答、第 3 节键值检索、4.2 节 query-aware contextualization），2026-11 查阅
 - vLLM 文档，[Context Parallel Deployment](https://docs.vllm.ai/en/latest/serving/context_parallel_deployment.html)（Prefill/Decode 上下文并行、DCP 取值与 KV 复制），2026-11 查阅
 - vLLM 文档，[Engine Arguments](https://docs.vllm.ai/en/latest/configuration/engine_args.html)（`-pcp`、`-dcp`、`--cp-kv-cache-interleave-size`、`--kv-offloading-size`），2026-11 查阅
-- vLLM 文档，[Hybrid KV Cache Manager](https://docs.vllm.ai/en/latest/design/hybrid_kv_cache_manager.html)（滑动窗口层释放窗口外的块、全注意力与滑动窗口层共用内存池），2026-11 查阅
+- vLLM 文档，[Hybrid KV Cache Manager](https://docs.vllm.ai/en/latest/design/hybrid_kv_cache_manager.html)（滑动窗口层释放窗口外的块、全注意力与滑动窗口层共用内存池；Mamba 类混合模型的页大小统一、块边界状态缓存与淘汰），2026-11、2026-12 查阅
+- Qwen 团队，[Qwen3-Next-80B-A3B-Instruct 模型卡与 config.json](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct)，Hugging Face，2026-12 查阅
+- Moonshot AI，[Kimi-Linear-48B-A3B-Instruct config.json](https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct)，Hugging Face，2026-12 查阅
+- Kimi Team，[Kimi Linear: An Expressive, Efficient Attention Architecture](https://arxiv.org/abs/2510.26692)，arXiv 2510.26692，2025-10（摘要的 75% 与 6 倍，第 6.3 节加速归因，图 7(b)），2026-12 查阅
+- MiniMax，[MiniMax-Text-01 config.json](https://huggingface.co/MiniMaxAI/MiniMax-Text-01) 与 [MiniMax-01 技术报告](https://arxiv.org/abs/2501.08313)，arXiv 2501.08313，2025-01（第 2 节架构），2026-12 查阅
+- DeepSeek-AI，[DeepSeek-V3.2 技术报告](https://arxiv.org/abs/2512.02556)，arXiv 2512.02556，2025-12（第 2.1 节 DSA）与 [config.json](https://huggingface.co/deepseek-ai/DeepSeek-V3.2)，2026-12 查阅
+- Hugging Face transformers 源码，[`modeling_qwen3_next.py`](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen3_next/modeling_qwen3_next.py)（`conv_dim`、`recurrent_state_shape`、FP32 递推），main 分支，2026-12 查阅
 - Qwen 团队，[Qwen3-8B 模型卡与 config.json](https://huggingface.co/Qwen/Qwen3-8B)，Hugging Face，2026-11 查阅
 - NVIDIA，[H100 Tensor Core GPU 产品页](https://www.nvidia.com/en-us/data-center/h100/)，2026-11 查阅

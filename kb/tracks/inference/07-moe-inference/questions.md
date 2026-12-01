@@ -6,6 +6,8 @@
 - level: 1
 - tags: [inference, core]
 
+<details><summary>答案</summary>
+
 **一句话答案**：路由结果事先不知道，所有专家都要放在显存里，显存按总参数算；batch 为 1 时每步只读 k 个专家，带宽和计算按激活参数算。batch 变大后读到的专家变多，带宽优势消失，只剩计算量少。
 
 **要点**：
@@ -23,9 +25,13 @@
 - 把“激活参数少”直接等同于“推理快、省显存”，不区分显存、带宽和计算。
 - 忘了非专家部分（注意力、嵌入）每个 token 都要读。
 
+</details>
+
 ## infer-moe-002 推导：b 个 token 各自从 E 个专家里均匀独立地选 k 个，一层期望读到多少个不同专家
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：单个专家不被任何 token 选中的概率是 (1 − k/E)^b，由期望的线性性 D(b) = E·(1 − (1 − k/E)^b)。b = 1 时等于 k，b 增大时趋向 E。
 
@@ -44,9 +50,13 @@
 - 写成 b·k（忘了重复选中同一个专家只读一次），或者以为必须假设各专家之间独立才能求和。
 - 把“有放回”和“不放回”混淆：每个 token 选的 k 个专家互不相同，单个专家被选中的概率是 k/E。
 
+</details>
+
 ## infer-moe-003 估算：Mixtral 8x7B（32 层、8 选 2、单专家约 1.76 亿参数、总参数约 46.7B）FP8 放在 3.35 TB/s 的 H100 上，batch 从 1 到 8，单步 Decode 时间和吞吐上限怎么变
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：b = 1 读约 12.9 GB，单步约 3.8 ms；b = 8 每层读到约 7.2 个专家，一步读约 42 GB，单步约 12.6 ms。时间变成 3.3 倍，吞吐只涨约 2.4 倍。
 
@@ -66,9 +76,13 @@
 - 按 batch = 1 的速度乘以 batch 估吞吐。
 - 只算专家，漏掉非专家参数，或者把读取按总参数一次算死。
 
+</details>
+
 ## infer-moe-004 为什么 MoE 要比稠密模型大得多的 batch 才能吃满算力，这和大规模专家并行有什么关系
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：单个专家的强度约等于它分到的 token 数 b·k/E，只有稠密 FFN 的 k/E，batch 要大 E/k 倍；大规模 EP 靠很多注意力副本把 token 汇到同一组专家上来凑 batch。
 
@@ -87,9 +101,13 @@
 - 以为 MoE 计算量少，所以更容易受带宽限制是“好事”：实际是算力闲置。
 - 把强度写成 b，忘了除以 E/k。
 
+</details>
+
 ## infer-moe-005 专家并行一层 MoE 要做哪两次 all-to-all，怎样估算它的字节数和时间
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：路由后 dispatch 把隐藏向量发到所选 k 个专家的卡，专家算完 combine 发回原卡加权求和。每 token 每层发收各 k 份 d 维向量；时间 ≈ 字节/带宽 + 随卡数增长的延迟项。
 
@@ -108,9 +126,13 @@
 - 只记一次 all-to-all，漏掉 combine。
 - 只算带宽项；Decode 消息小，延迟项常常更重要。
 
+</details>
+
 ## infer-moe-006 热点专家为什么会拉长 MoE 推理的尾延迟，冗余专家怎么缓解
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：EP 下一层等最忙的卡，热点专家决定这一层耗时，各层累加且随内容变化，表现为 TPOT 抖动、P99 变差。冗余专家复制高负载专家分摊 token，按统计负载重排并定期更新。
 
@@ -129,9 +151,13 @@
 - 只看平均吞吐，不看各卡 max/mean 和 P99。
 - 以为训练时负载均衡了推理就一定均衡：推理负载分布和训练数据不同。
 
+</details>
+
 ## infer-moe-007 DeepSeek-V3 的 Prefill 和 Decode 为什么采用不同的并行配置
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：Prefill 受算力限制，EP32 已让每个专家分到足够 token，卡少通信延迟小；Decode 受访存和通信延迟限制，EP320 每卡只读一个专家，DP80 把 token 汇到专家上。
 
@@ -150,9 +176,13 @@
 - 把两阶段的配置记混，或以为卡越多越好：Prefill 卡多了只增加通信。
 - 只记数字，说不出每个选择对应的瓶颈。
 
+</details>
+
 ## infer-moe-008 为什么 MoE 推理常用“注意力 DP、专家 EP”，而不是全部 TP
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：非专家参数小且每个 token 都用，按 DP 复制；专家参数大且只用 k 个，按 EP 分卡，每卡只读本卡专家。全 TP 每卡读所有被选专家的一片、每层 all-reduce，MLA 还复制 KV。
 
@@ -171,9 +201,13 @@
 - 把 EP 说成“另一种 TP”：EP 不切单个专家的矩阵，通信是 all-to-all 而不是 all-reduce。
 - 忘了 MLA 在纯 TP 下的 KV 复制问题。
 
+</details>
+
 ## infer-moe-009 估算：Mixtral 8x7B 专家按 2.6 bit 卸载到 CPU 内存，经 16 GB/s 的 PCIe 按需拷到 GPU，batch=1 时速度上限是多少
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：单专家 2.6 bit 约 57 MB，每 token 用 32×2=64 个，全未命中约 3.7 GB，16 GB/s 下上限约 4.4 token/s；命中率 h 时上限乘 1/(1−h)。
 
@@ -191,3 +225,5 @@
 **易错点**：
 - 用 GPU 显存带宽而不是 PCIe 带宽估卸载速度。
 - 忘了每层都要用 k 个专家，只按 k 个算总量。
+
+</details>

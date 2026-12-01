@@ -1,123 +1,137 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="670" viewBox="0 0 960 670" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>两种上下文并行</title>
 <defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb923c"/></marker></defs>
-<rect width="960" height="470" rx="14" fill="#020617"/>
-<rect width="960" height="470" rx="14" fill="url(#grid)"/>
-<rect x="20" y="78" width="450" height="372" rx="12" fill="rgba(8,51,68,0.06)" stroke="#22d3ee" stroke-width="1" stroke-dasharray="8,4"/>
-<text x="32" y="95" fill="#22d3ee" font-size="10" font-weight="600" text-anchor="start">Ring Attention：每卡留 Q，KV 沿环传</text>
-<path d="M 245 134 Q 311 166 343 232" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
-<path d="M 343 232 Q 311 298 245 330" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
-<path d="M 245 330 Q 179 298 147 232" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
-<path d="M 147 232 Q 179 166 245 134" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
-<rect x="490" y="78" width="450" height="372" rx="12" fill="rgba(251,146,60,0.06)" stroke="#fb923c" stroke-width="1" stroke-dasharray="8,4"/>
-<text x="502" y="95" fill="#fb923c" font-size="10" font-weight="600" text-anchor="start">Ulysses：all-to-all 把序列切换成头切</text>
-<path d="M 558 158 L 558 175" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 558 199 L 558 212" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 558 268 L 558 285" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 558 309 L 558 324" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 662 158 L 662 175" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 662 199 L 662 212" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 662 268 L 662 285" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 662 309 L 662 324" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 766 158 L 766 175" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 766 199 L 766 212" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 766 268 L 766 285" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 766 309 L 766 324" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 870 158 L 870 175" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 870 199 L 870 212" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 870 268 L 870 285" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<path d="M 870 309 L 870 324" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah1)"/>
-<text x="24" y="34" fill="white" font-size="15" font-weight="700" text-anchor="start">两种上下文并行</text>
-<text x="24" y="54" fill="#94a3b8" font-size="10" font-weight="400" text-anchor="start">Ring Attention 让 KV 块沿环传、和计算重叠；Ulysses 用两次 all-to-all 把按序列切换成按头切</text>
-<rect x="183.0" y="108.0" width="124" height="52" rx="6" fill="#0f172a"/>
-<rect x="183.0" y="108.0" width="124" height="52" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="245.0" y="125.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">卡 0</text>
-<text x="245.0" y="139.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">Q0 常驻</text>
-<text x="245.0" y="152.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">当前 KV 块 → 下一张</text>
-<rect x="281.0" y="206.0" width="124" height="52" rx="6" fill="#0f172a"/>
-<rect x="281.0" y="206.0" width="124" height="52" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="343.0" y="223.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">卡 1</text>
-<text x="343.0" y="237.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">Q1 常驻</text>
-<text x="343.0" y="250.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">当前 KV 块 → 下一张</text>
-<rect x="183.0" y="304.0" width="124" height="52" rx="6" fill="#0f172a"/>
-<rect x="183.0" y="304.0" width="124" height="52" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="245.0" y="321.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">卡 2</text>
-<text x="245.0" y="335.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">Q2 常驻</text>
-<text x="245.0" y="348.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">当前 KV 块 → 下一张</text>
-<rect x="85.0" y="206.0" width="124" height="52" rx="6" fill="#0f172a"/>
-<rect x="85.0" y="206.0" width="124" height="52" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="147.0" y="223.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">卡 3</text>
-<text x="147.0" y="237.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">Q3 常驻</text>
-<text x="147.0" y="250.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">当前 KV 块 → 下一张</text>
-<text x="245" y="236" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">P − 1 步</text>
-<text x="245" y="384" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">P − 1 步后，每个 Q 块都见过全部 KV 块</text>
-<text x="245" y="408" fill="#22d3ee" font-size="9" font-weight="400" text-anchor="middle">能盖住通信：c ≥ F / B（H100 机内约 2,200 token）</text>
-<text x="245" y="426" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">通信量随序列长度线性增长，不随卡数下降</text>
-<rect x="510" y="110" width="96" height="48" rx="6" fill="#0f172a"/>
-<rect x="510" y="110" width="96" height="48" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="558.0" y="125.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">卡 0</text>
-<text x="558.0" y="139.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">N/P 个 token</text>
-<text x="558.0" y="152.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">全部 H 个头</text>
-<rect x="614" y="110" width="96" height="48" rx="6" fill="#0f172a"/>
-<rect x="614" y="110" width="96" height="48" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="662.0" y="125.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">卡 1</text>
-<text x="662.0" y="139.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">N/P 个 token</text>
-<text x="662.0" y="152.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">全部 H 个头</text>
-<rect x="718" y="110" width="96" height="48" rx="6" fill="#0f172a"/>
-<rect x="718" y="110" width="96" height="48" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="766.0" y="125.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">卡 2</text>
-<text x="766.0" y="139.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">N/P 个 token</text>
-<text x="766.0" y="152.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">全部 H 个头</text>
-<rect x="822" y="110" width="96" height="48" rx="6" fill="#0f172a"/>
-<rect x="822" y="110" width="96" height="48" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="870.0" y="125.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">卡 3</text>
-<text x="870.0" y="139.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">N/P 个 token</text>
-<text x="870.0" y="152.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">全部 H 个头</text>
-<rect x="510" y="176" width="408" height="22" rx="11.0" fill="#0f172a"/>
-<rect x="510" y="176" width="408" height="22" rx="11.0" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1"/>
-<text x="714.0" y="190.5" fill="#fb923c" font-size="9" font-weight="600" text-anchor="middle">all-to-all：QKV 消息量 3Nh</text>
-<rect x="510" y="214" width="96" height="54" rx="6" fill="#0f172a"/>
-<rect x="510" y="214" width="96" height="54" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
-<text x="558.0" y="227.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">卡 0</text>
-<text x="558.0" y="240.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">全部 N 个 token</text>
-<text x="558.0" y="252.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">H/P 个头</text>
-<text x="558.0" y="264.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">单卡完整注意力</text>
-<rect x="614" y="214" width="96" height="54" rx="6" fill="#0f172a"/>
-<rect x="614" y="214" width="96" height="54" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
-<text x="662.0" y="227.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">卡 1</text>
-<text x="662.0" y="240.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">全部 N 个 token</text>
-<text x="662.0" y="252.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">H/P 个头</text>
-<text x="662.0" y="264.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">单卡完整注意力</text>
-<rect x="718" y="214" width="96" height="54" rx="6" fill="#0f172a"/>
-<rect x="718" y="214" width="96" height="54" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
-<text x="766.0" y="227.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">卡 2</text>
-<text x="766.0" y="240.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">全部 N 个 token</text>
-<text x="766.0" y="252.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">H/P 个头</text>
-<text x="766.0" y="264.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">单卡完整注意力</text>
-<rect x="822" y="214" width="96" height="54" rx="6" fill="#0f172a"/>
-<rect x="822" y="214" width="96" height="54" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
-<text x="870.0" y="227.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">卡 3</text>
-<text x="870.0" y="240.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">全部 N 个 token</text>
-<text x="870.0" y="252.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">H/P 个头</text>
-<text x="870.0" y="264.0" fill="#94a3b8" font-size="7" font-weight="400" text-anchor="middle">单卡完整注意力</text>
-<rect x="510" y="286" width="408" height="22" rx="11.0" fill="#0f172a"/>
-<rect x="510" y="286" width="408" height="22" rx="11.0" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1"/>
-<text x="714.0" y="300.5" fill="#fb923c" font-size="9" font-weight="600" text-anchor="middle">all-to-all：输出消息量 Nh</text>
-<rect x="510" y="326" width="96" height="40" rx="6" fill="#0f172a"/>
-<rect x="510" y="326" width="96" height="40" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="558.0" y="343.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">卡 0</text>
-<text x="558.0" y="357.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">换回按序列切</text>
-<rect x="614" y="326" width="96" height="40" rx="6" fill="#0f172a"/>
-<rect x="614" y="326" width="96" height="40" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="662.0" y="343.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">卡 1</text>
-<text x="662.0" y="357.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">换回按序列切</text>
-<rect x="718" y="326" width="96" height="40" rx="6" fill="#0f172a"/>
-<rect x="718" y="326" width="96" height="40" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="766.0" y="343.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">卡 2</text>
-<text x="766.0" y="357.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">换回按序列切</text>
-<rect x="822" y="326" width="96" height="40" rx="6" fill="#0f172a"/>
-<rect x="822" y="326" width="96" height="40" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="870.0" y="343.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">卡 3</text>
-<text x="870.0" y="357.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">换回按序列切</text>
-<text x="715" y="392" fill="#fb923c" font-size="9" font-weight="400" text-anchor="middle">每条链路每层 4Nh / P：N 和 P 同比例增长时不变</text>
-<text x="715" y="408" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">约束：P 不超过注意力头数且能整除；GQA 下 K、V 头更少</text>
+<rect x="1" y="1" width="958" height="668" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="668" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<rect x="24" y="116" width="440" height="530" rx="12" fill="rgba(8,51,68,0.06)" stroke="#22d3ee" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="138" fill="#22d3ee" font-size="13" font-weight="600" text-anchor="start">Ring Attention：每卡留 Q，KV 沿环传</text>
+<path d="M 319.0 196 L 366 196 L 366 278.0" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 366 356.0 L 366 440 L 321.0 440" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 169.0 440 L 122 440 L 122 358.0" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 122 280.0 L 122 196 L 167.0 196" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<rect x="484" y="116" width="452" height="530" rx="12" fill="rgba(251,146,60,0.06)" stroke="#fb923c" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="498" y="138" fill="#fb923c" font-size="13" font-weight="600" text-anchor="start">Ulysses：all-to-all 把序列切换成头切</text>
+<path d="M 550 226 L 550 244" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 550 270 L 550 294" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 550 408 L 550 418" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 550 444 L 550 472" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 658 226 L 658 244" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 658 270 L 658 294" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 658 408 L 658 418" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 658 444 L 658 472" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 766 226 L 766 244" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 766 270 L 766 294" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 766 408 L 766 418" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 766 444 L 766 472" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 874 226 L 874 244" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 874 270 L 874 294" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 874 408 L 874 418" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 874 444 L 874 472" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">两种上下文并行</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">Ring Attention 让 KV 块沿环传、和计算重叠；</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">Ulysses 用两次 all-to-all 把按序列切换成按头切</text>
+<rect x="169.0" y="158.0" width="150" height="76" rx="8" fill="#0f172a"/>
+<rect x="169.0" y="158.0" width="150" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="244.0" y="181.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 0</text>
+<text x="244.0" y="201.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">Q0 常驻</text>
+<text x="244.0" y="220.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">当前 KV 块 → 下一张</text>
+<rect x="291.0" y="280.0" width="150" height="76" rx="8" fill="#0f172a"/>
+<rect x="291.0" y="280.0" width="150" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="366.0" y="303.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 1</text>
+<text x="366.0" y="323.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">Q1 常驻</text>
+<text x="366.0" y="342.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">当前 KV 块 → 下一张</text>
+<rect x="169.0" y="402.0" width="150" height="76" rx="8" fill="#0f172a"/>
+<rect x="169.0" y="402.0" width="150" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="244.0" y="425.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 2</text>
+<text x="244.0" y="445.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">Q2 常驻</text>
+<text x="244.0" y="464.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">当前 KV 块 → 下一张</text>
+<rect x="47.0" y="280.0" width="150" height="76" rx="8" fill="#0f172a"/>
+<rect x="47.0" y="280.0" width="150" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="122.0" y="303.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 3</text>
+<text x="122.0" y="323.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">Q3 常驻</text>
+<text x="122.0" y="342.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">当前 KV 块 → 下一张</text>
+<text x="244" y="323" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">P − 1 步</text>
+<text x="44" y="500" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">P − 1 步后，每个 Q 块都见过全部 KV 块</text>
+<text x="44" y="520" fill="#22d3ee" font-size="12" font-weight="400" text-anchor="start">能盖住通信：c ≥ F / B</text>
+<text x="44" y="540" fill="#22d3ee" font-size="12" font-weight="400" text-anchor="start">（H100 机内约 2,200 token）</text>
+<text x="44" y="560" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">通信量随序列长度线性增长，</text>
+<text x="44" y="580" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">不随卡数下降</text>
+<rect x="500" y="150" width="100" height="76" rx="8" fill="#0f172a"/>
+<rect x="500" y="150" width="100" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="550.0" y="173.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 0</text>
+<text x="550.0" y="193.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">N/P 个 token</text>
+<text x="550.0" y="212.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">全部 H 个头</text>
+<rect x="500" y="296" width="100" height="112" rx="8" fill="#0f172a"/>
+<rect x="500" y="296" width="100" height="112" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="550.0" y="318.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 0</text>
+<text x="550.0" y="338.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">全部 N</text>
+<text x="550.0" y="357.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">token</text>
+<text x="550.0" y="376.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">H/P 个头</text>
+<text x="550.0" y="395.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">完整注意力</text>
+<rect x="500" y="474" width="100" height="76" rx="8" fill="#0f172a"/>
+<rect x="500" y="474" width="100" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="550.0" y="497.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 0</text>
+<text x="550.0" y="517.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">换回</text>
+<text x="550.0" y="536.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">按序列切</text>
+<rect x="608" y="150" width="100" height="76" rx="8" fill="#0f172a"/>
+<rect x="608" y="150" width="100" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="658.0" y="173.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 1</text>
+<text x="658.0" y="193.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">N/P 个 token</text>
+<text x="658.0" y="212.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">全部 H 个头</text>
+<rect x="608" y="296" width="100" height="112" rx="8" fill="#0f172a"/>
+<rect x="608" y="296" width="100" height="112" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="658.0" y="318.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 1</text>
+<text x="658.0" y="338.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">全部 N</text>
+<text x="658.0" y="357.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">token</text>
+<text x="658.0" y="376.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">H/P 个头</text>
+<text x="658.0" y="395.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">完整注意力</text>
+<rect x="608" y="474" width="100" height="76" rx="8" fill="#0f172a"/>
+<rect x="608" y="474" width="100" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="658.0" y="497.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 1</text>
+<text x="658.0" y="517.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">换回</text>
+<text x="658.0" y="536.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">按序列切</text>
+<rect x="716" y="150" width="100" height="76" rx="8" fill="#0f172a"/>
+<rect x="716" y="150" width="100" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="766.0" y="173.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 2</text>
+<text x="766.0" y="193.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">N/P 个 token</text>
+<text x="766.0" y="212.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">全部 H 个头</text>
+<rect x="716" y="296" width="100" height="112" rx="8" fill="#0f172a"/>
+<rect x="716" y="296" width="100" height="112" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="766.0" y="318.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 2</text>
+<text x="766.0" y="338.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">全部 N</text>
+<text x="766.0" y="357.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">token</text>
+<text x="766.0" y="376.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">H/P 个头</text>
+<text x="766.0" y="395.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">完整注意力</text>
+<rect x="716" y="474" width="100" height="76" rx="8" fill="#0f172a"/>
+<rect x="716" y="474" width="100" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="766.0" y="497.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 2</text>
+<text x="766.0" y="517.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">换回</text>
+<text x="766.0" y="536.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">按序列切</text>
+<rect x="824" y="150" width="100" height="76" rx="8" fill="#0f172a"/>
+<rect x="824" y="150" width="100" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="874.0" y="173.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 3</text>
+<text x="874.0" y="193.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">N/P 个 token</text>
+<text x="874.0" y="212.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">全部 H 个头</text>
+<rect x="824" y="296" width="100" height="112" rx="8" fill="#0f172a"/>
+<rect x="824" y="296" width="100" height="112" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="874.0" y="318.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 3</text>
+<text x="874.0" y="338.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">全部 N</text>
+<text x="874.0" y="357.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">token</text>
+<text x="874.0" y="376.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">H/P 个头</text>
+<text x="874.0" y="395.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">完整注意力</text>
+<rect x="824" y="474" width="100" height="76" rx="8" fill="#0f172a"/>
+<rect x="824" y="474" width="100" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="874.0" y="497.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">卡 3</text>
+<text x="874.0" y="517.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">换回</text>
+<text x="874.0" y="536.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">按序列切</text>
+<rect x="500" y="244" width="424" height="26" rx="13.0" fill="#0f172a"/>
+<rect x="500" y="244" width="424" height="26" rx="13.0" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1"/>
+<text x="712.0" y="261.3" fill="#fb923c" font-size="12" font-weight="600" text-anchor="middle">all-to-all：QKV 消息量 3Nh</text>
+<rect x="500" y="418" width="424" height="26" rx="13.0" fill="#0f172a"/>
+<rect x="500" y="418" width="424" height="26" rx="13.0" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1"/>
+<text x="712.0" y="435.3" fill="#fb923c" font-size="12" font-weight="600" text-anchor="middle">all-to-all：输出消息量 Nh</text>
+<text x="504" y="574" fill="#fb923c" font-size="12" font-weight="400" text-anchor="start">每条链路每层 4Nh / P：</text>
+<text x="504" y="594" fill="#fb923c" font-size="12" font-weight="400" text-anchor="start">N 和 P 同比例增长时不变</text>
+<text x="504" y="614" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">约束：P 不超过注意力头数且能整除；</text>
+<text x="504" y="634" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">GQA 下 K、V 头更少</text>
 </svg>

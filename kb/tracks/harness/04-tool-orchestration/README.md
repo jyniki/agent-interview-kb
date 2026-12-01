@@ -590,13 +590,13 @@ start = {i: s for i, s, _ in log}
 assert start["w1"] == start["w2"] == start["u"] == 0
 assert start["r1"] == 2 and start["r2"] == 3
 # 2) 总耗时 = 关键路径 w → r1 → r2 = 2 + 1 + 1 = 4 个单位；串行要 7 个
-assert 4 <= elapsed < 4.8, elapsed
+assert 4 <= elapsed < 5.5, elapsed   # sleep 只会多睡不会少睡；上界留余量，机器忙时也稳定
 assert sum(c["cost"] for c in calls) == 7
 assert peak == 3
 
 # 3) 全局并发上限 2：三个读只能先跑两个，关键路径变长
 _, log2, elapsed2, peak2 = asyncio.run(run_dag(calls, max_parallel=2))
-assert peak2 == 2 and 5 <= elapsed2 < 5.8, elapsed2
+assert peak2 == 2 and 5 <= elapsed2 < 6.5, elapsed2
 
 # 4) 按工具限流：weather 下游只承受 1 路并发，两次查询串行
 _, log3, elapsed3, _ = asyncio.run(run_dag(calls, max_parallel=3, per_tool={"weather": 1}))

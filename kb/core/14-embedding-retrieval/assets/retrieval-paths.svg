@@ -1,53 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>稠密检索的两条路径</title>
 <defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker></defs>
-<rect width="960" height="400" rx="14" fill="#020617"/>
-<rect width="960" height="400" rx="14" fill="url(#grid)"/>
-<rect x="20" y="78" width="920" height="128" rx="12" fill="rgba(76,29,149,0.06)" stroke="#a78bfa" stroke-width="1" stroke-dasharray="8,4"/>
-<text x="32" y="95" fill="#a78bfa" font-size="10" font-weight="600" text-anchor="start">离线：建索引</text>
-<path d="M 242 143 L 263 143" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
-<path d="M 467 143 L 488 143" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
-<path d="M 692 143 L 713 143" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
-<rect x="20" y="222" width="920" height="158" rx="12" fill="rgba(8,51,68,0.06)" stroke="#22d3ee" stroke-width="1" stroke-dasharray="8,4"/>
-<text x="32" y="239" fill="#22d3ee" font-size="10" font-weight="600" text-anchor="start">在线：一次查询</text>
-<path d="M 242 287 L 263 287" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
-<path d="M 467 287 L 488 287" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
-<path d="M 692 287 L 713 287" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
-<path d="M 815 178 L 815 216 L 590 216 L 590 250" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
-<text x="24" y="34" fill="white" font-size="15" font-weight="700" text-anchor="start">稠密检索的两条路径</text>
-<text x="24" y="54" fill="#94a3b8" font-size="10" font-weight="400" text-anchor="start">双塔可分解：文档向量离线算好入库，查询时只跑一次查询塔，再在索引里找近邻</text>
-<rect x="40" y="108" width="200" height="70" rx="6" fill="#0f172a"/>
-<rect x="40" y="108" width="200" height="70" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
-<text x="140.0" y="141.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">文档</text>
-<text x="140.0" y="156.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">切块 + 清洗</text>
-<rect x="265" y="108" width="200" height="70" rx="6" fill="#0f172a"/>
-<rect x="265" y="108" width="200" height="70" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="365.0" y="141.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">文档塔 E_d</text>
-<text x="365.0" y="156.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">池化 · L2 归一化</text>
-<rect x="490" y="108" width="200" height="70" rx="6" fill="#0f172a"/>
-<rect x="490" y="108" width="200" height="70" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
-<text x="590.0" y="141.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">向量</text>
-<text x="590.0" y="156.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">fp16 / int8 / PQ 压缩</text>
-<rect x="715" y="108" width="200" height="70" rx="6" fill="#0f172a"/>
-<rect x="715" y="108" width="200" height="70" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
-<text x="815.0" y="141.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">索引</text>
-<text x="815.0" y="156.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">flat · IVF · HNSW</text>
-<rect x="40" y="252" width="200" height="70" rx="6" fill="#0f172a"/>
-<rect x="40" y="252" width="200" height="70" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
-<text x="140.0" y="285.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">查询</text>
-<text x="140.0" y="300.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">带非对称前缀</text>
-<rect x="265" y="252" width="200" height="70" rx="6" fill="#0f172a"/>
-<rect x="265" y="252" width="200" height="70" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
-<text x="365.0" y="285.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">查询塔 E_q</text>
-<text x="365.0" y="300.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">同样的池化与归一化</text>
-<rect x="490" y="252" width="200" height="70" rx="6" fill="#0f172a"/>
-<rect x="490" y="252" width="200" height="70" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="590.0" y="285.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">近邻搜索</text>
-<text x="590.0" y="300.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">efSearch / nprobe</text>
-<rect x="715" y="252" width="200" height="70" rx="6" fill="#0f172a"/>
-<rect x="715" y="252" width="200" height="70" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
-<text x="815.0" y="285.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">过滤 + 重排</text>
-<text x="815.0" y="300.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">权限下推 · 交叉编码器</text>
-<rect x="682.8" y="211" width="34.4" height="14" rx="3" fill="#020617"/>
-<text x="700" y="220" fill="#a78bfa" font-size="8" font-weight="400" text-anchor="middle">查索引</text>
-<text x="480" y="352" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">训练和推理必须一致：前缀、分词、池化、归一化、距离度量，任何一项不同都等于换了模型</text>
+<rect x="1" y="1" width="958" height="468" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="468" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<rect x="24" y="106" width="912" height="128" rx="12" fill="rgba(76,29,149,0.06)" stroke="#a78bfa" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="128" fill="#a78bfa" font-size="13" font-weight="600" text-anchor="start">离线：建索引</text>
+<rect x="24" y="270" width="912" height="128" rx="12" fill="rgba(8,51,68,0.06)" stroke="#22d3ee" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="292" fill="#22d3ee" font-size="13" font-weight="600" text-anchor="start">在线：一次查询</text>
+<path d="M 240 178 L 266 178" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 240 342 L 266 342" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 464 178 L 490 178" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 464 342 L 490 342" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 688 178 L 714 178" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 688 342 L 714 342" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 814 214 L 814 252 L 590 252 L 590 304" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">稠密检索的两条路径</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">双塔可分解：文档向量离线算好入库，查询时只跑一次查询塔，再在索引里找近邻</text>
+<rect x="44" y="142" width="196" height="72" rx="8" fill="#0f172a"/>
+<rect x="44" y="142" width="196" height="72" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="142.0" y="173.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">文档</text>
+<text x="142.0" y="193.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">切块 + 清洗</text>
+<rect x="268" y="142" width="196" height="72" rx="8" fill="#0f172a"/>
+<rect x="268" y="142" width="196" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="366.0" y="173.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">文档塔 E_d</text>
+<text x="366.0" y="193.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">池化 · L2 归一化</text>
+<rect x="492" y="142" width="196" height="72" rx="8" fill="#0f172a"/>
+<rect x="492" y="142" width="196" height="72" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="590.0" y="173.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">向量</text>
+<text x="590.0" y="193.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">fp16 / int8 / PQ 压缩</text>
+<rect x="716" y="142" width="196" height="72" rx="8" fill="#0f172a"/>
+<rect x="716" y="142" width="196" height="72" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="814.0" y="173.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">索引</text>
+<text x="814.0" y="193.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">flat · IVF · HNSW</text>
+<rect x="44" y="306" width="196" height="72" rx="8" fill="#0f172a"/>
+<rect x="44" y="306" width="196" height="72" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="142.0" y="337.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">查询</text>
+<text x="142.0" y="357.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">带非对称前缀</text>
+<rect x="268" y="306" width="196" height="72" rx="8" fill="#0f172a"/>
+<rect x="268" y="306" width="196" height="72" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="366.0" y="337.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">查询塔 E_q</text>
+<text x="366.0" y="357.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">同样的池化与归一化</text>
+<rect x="492" y="306" width="196" height="72" rx="8" fill="#0f172a"/>
+<rect x="492" y="306" width="196" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="590.0" y="337.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">近邻搜索</text>
+<text x="590.0" y="357.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">efSearch / nprobe</text>
+<rect x="716" y="306" width="196" height="72" rx="8" fill="#0f172a"/>
+<rect x="716" y="306" width="196" height="72" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="814.0" y="337.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">过滤 + 重排</text>
+<text x="814.0" y="357.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">权限下推 · 交叉编码器</text>
+<rect x="679.0" y="243.0" width="46.0" height="20" rx="4" fill="#020617"/>
+<text x="702" y="257" fill="#a78bfa" font-size="12" font-weight="400" text-anchor="middle">查索引</text>
+<text x="480" y="440" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">训练和推理必须一致：前缀、分词、池化、归一化、距离度量，任何一项不同都等于换了模型</text>
 </svg>

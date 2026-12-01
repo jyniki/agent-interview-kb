@@ -6,6 +6,8 @@
 - level: 1
 - tags: [core, training]
 
+<details><summary>答案</summary>
+
 **一句话答案**：只算模型要生成的部分：每一轮 assistant 的回答和结束符；system、user 和工具返回都屏蔽掉。
 
 **要点**：
@@ -23,9 +25,13 @@
 - 只记得屏蔽 prompt，忘了屏蔽工具返回。
 - 漏掉结束符，导致推理时停不下来。
 
+</details>
+
 ## core-post-002 chat template 是什么，训练和推理不一致会怎样
 - level: 1
 - tags: [core, training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：chat template 把消息列表拼成带角色标记和结束符的 token 序列；训练和推理用的模板不一致，模型就会看到训练时没见过的格式，效果明显变差。
 
@@ -41,9 +47,13 @@
 **易错点**：
 - 以为模板只是“显示格式”，不影响模型行为。
 
+</details>
+
 ## core-post-003 LoRA 的原理是什么，它省的是什么
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：冻结原权重，只训练一个低秩增量 ΔW = BA；省的是梯度和优化器状态的显存以及每个任务的存储，前向反向的计算和激活基本不省。
 
@@ -61,9 +71,13 @@
 **易错点**：
 - 说 LoRA“训练更快”。每步计算量没少多少，主要省的是显存和存储。
 
+</details>
+
 ## core-post-004 讲一下 InstructGPT 的 RLHF 流程
 - level: 1
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：三步：用人工示范做 SFT；对同一 prompt 的多个回答人工排序，训练奖励模型；用 PPO 在奖励上优化策略，并用对 SFT 的 KL 惩罚拉住它。
 
@@ -81,9 +95,13 @@
 **易错点**：
 - 把 KL 项说成“对参考模型的正则化”就停住，说不出它防的是 reward hacking。
 
+</details>
+
 ## core-post-005 从 RLHF 的目标推导 DPO 的 loss
 - level: 3
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：KL 约束的奖励最大化有闭式最优解，反解出奖励等于 β 倍对数比加 β·log Z(x)；代入只看奖励差的 Bradley-Terry 模型后 Z(x) 抵消，得到只含策略和参考模型的分类 loss。
 
@@ -104,9 +122,13 @@
 - 推到最后忘了说明 Z(x) 为什么能消掉。
 - 说 DPO“没有奖励”。它有隐式奖励 `β·log(π_θ/π_ref)`，只是不单独训练奖励模型。
 
+</details>
+
 ## core-post-006 DPO 和 PPO 式 RLHF 怎么选
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：DPO 离线、简单、只需策略和参考两个模型，适合已有高质量偏好对的场景；PPO 在线采样、更复杂，但能在当前策略的分布上持续学，奖励可以来自规则或模型。
 
@@ -123,9 +145,13 @@
 **易错点**：
 - 认为 DPO 在所有情况下都等价于 RLHF。等价只在最优解层面成立，实际受数据分布和优化过程影响。
 
+</details>
+
 ## core-post-007 偏好数据怎么构造，有哪些坑
 - level: 2
 - tags: [core, training, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：来源有人工排序、强模型当评委、可验证结果和自采样打分；主要的坑是 chosen 和 rejected 分布差太大、长度差系统性存在、标签噪声和评测集污染。
 
@@ -143,9 +169,13 @@
 **易错点**：
 - 只谈数据量，不谈 chosen 和 rejected 的可比性。
 
+</details>
+
 ## core-post-008 SFT 里 packing 多条样本到一条序列，要改哪些地方
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：注意力 mask 改成按样本隔开的块对角，位置编号在每条样本开头重置，每条样本首个 label 置为忽略值；还要意识到 loss 从按样本平均变成了按 token 平均。
 
@@ -164,9 +194,13 @@
 - 只改了 attention mask，忘了重置位置。
 - 以为打开 packing 只影响吞吐，不影响 loss 的含义。
 
+</details>
+
 ## core-post-009 LoRA 为什么用 A 随机、B 为 0 初始化，α/r 缩放起什么作用
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：B 为 0 让起点等于原模型，A 随机保证 B 的梯度不为 0；两个都为 0 则梯度恒为 0 训不动。α/r 让改变秩 r 时第一步的更新幅度基本不变，少重调学习率。
 
@@ -185,9 +219,13 @@
 - 说成“A 为 0、B 随机”，方向记反（虽然对称也能训，但不是论文写法）。
 - 把 α/r 说成正则项。它只是缩放，不改变可表达的增量空间。
 
+</details>
+
 ## core-post-010 InstructGPT 为什么把一个 prompt 的 C(K,2) 个比较放在同一个 batch 元素里
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：同一排序拆出的对高度相关，打散后每个回答被用于 K−1 次独立更新，奖励模型一个 epoch 就过拟合；成组时 K 个回答各前向一次，比每对两次前向省算力。
 
@@ -205,9 +243,13 @@
 **易错点**：
 - 只说“为了效率”，漏掉过拟合这个主要原因。
 
+</details>
+
 ## core-post-011 DPO 训练中 chosen 和 rejected 的 log 概率都在下降、loss 却在降，原因和对策是什么
 - level: 3
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：loss 只约束两者对数比之差，rejected 降得更多就行；编辑距离小的对还会压低差异 token 之后的正确 token。对策：单独监控 chosen，用 DPOP 或加 NLL 项。
 
@@ -224,3 +266,5 @@
 
 **易错点**：
 - 以为 loss 下降就说明 chosen 概率在上升。
+
+</details>

@@ -6,6 +6,8 @@
 - level: 1
 - tags: [core, harness]
 
+<details><summary>答案</summary>
+
 **一句话答案**：子任务依赖弱、可以并行、信息量超过一个上下文窗口、任务价值能付得起数倍 token 时才用；子任务强依赖、输出必须保持一致时用单 Agent。
 
 **要点**：
@@ -23,9 +25,13 @@
 - 把多 Agent 当成默认的“高级架构”，说不出单 Agent 的优势。
 - 只讲收益，不讲 token 成本和交接损失。
 
+</details>
+
 ## core-multi-002 常见的多 Agent 拓扑有哪些，各自的代价是什么
 - level: 1
 - tags: [core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：中心调度、流水线、交接、辩论与投票、黑板共享状态；代价分别是主 Agent 单点与汇总丢信息、错误向下游传递、接手方上下文不足、成本高且收益不稳定、并发写冲突。
 
@@ -43,9 +49,13 @@
 **易错点**：
 - 只会列框架名（AutoGen、MetaGPT、LangGraph），说不出拓扑本身的取舍。
 
+</details>
+
 ## core-multi-003 多 Agent 之间怎么交接任务和共享状态
 - level: 2
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：交接内容要结构化，至少写清目标、输出格式、工具和资料范围、任务边界；关键决策要共享，共享状态要有归属或版本控制，并持久化以便续跑。
 
@@ -63,9 +73,13 @@
 **易错点**：
 - 只传一句“帮我查一下 X”，没有输出格式和边界，子 Agent 重复劳动或做偏。
 
+</details>
+
 ## core-multi-004 多 Agent 系统常见的失败模式有哪些，怎么防
 - level: 2
 - tags: [core, harness, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：MAST 分类把失败分成三类：系统设计问题、Agent 间未对齐、任务验证不足；对应的手段是写清角色和终止条件、结构化交接、用可执行检查做验证。
 
@@ -84,9 +98,13 @@
 **易错点**：
 - 把失败都归因于“模型不够强”，说不出结构上的原因。
 
+</details>
+
 ## core-multi-005 辩论或投票类多 Agent 一定比单模型好吗
 - level: 2
 - tags: [core, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：不一定。辩论原论文报告推理和事实性有提升，但后续对比发现默认设置下它并不稳定地优于 self-consistency 这类单模型多次采样方法，而且对超参数敏感。
 
@@ -102,9 +120,13 @@
 **易错点**：
 - 引用“辩论提升准确率”时不提对照基线和成本。
 
+</details>
+
 ## core-multi-006 怎么证明你的多 Agent 系统比单 Agent 好
 - level: 3
 - tags: [core, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：在同一题集上对比三组：多 Agent、单 Agent、同等 token 预算的单 Agent；同时报质量、成本和延迟，再用过程指标定位收益或损失来自拆分、交接还是汇总。
 
@@ -124,9 +146,13 @@
 - 只和一个弱的单 Agent 比，不控制 token 预算。
 - 只报质量，不报成本和延迟。
 
+</details>
+
 ## core-multi-007 主从结构的子 Agent 并行只读调研，为什么同样工具调用次数下输入 token 反而比单 Agent 少
 - level: 2
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每步都要重读整个上下文，单 Agent 的工具结果全堆在一起，输入随总步数平方增长；子 Agent 只背自己那几步，二次项少了约 N 倍。实际总 token 更高，是因为子 Agent 被允许多搜。
 
@@ -146,9 +172,13 @@
 - 把“多 Agent 多用 15 倍 token”理解成拆分结构本身贵。
 - 算成本时忘了每步重读整个上下文。
 
+</details>
+
 ## core-multi-008 主 Agent 同步等 10 个并行子 Agent，单个平均 60 秒且耗时服从指数分布，期望要等多久
 - level: 2
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：等的是最大值：E[max] = μ·H_N，H_10 ≈ 2.93，约 176 秒；长尾分布下更糟，所以要设截止时间，到点用已完成的结果继续并注明缺失。
 
@@ -166,9 +196,13 @@
 **易错点**：
 - 用单个子 Agent 的平均耗时估计并行后的延迟。
 
+</details>
+
 ## core-multi-009 5 个 Agent 各自正确率 80%，错误独立和完全相关时，串联全对与多数投票的成功率各是多少
 - level: 3
 - tags: [core, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：独立时串联 0.8⁵ ≈ 0.33，投票约 0.94；完全相关时两者都是 0.8。投票收益和 1-ρ 成正比，靠多样性；串联靠一致性。
 
@@ -185,9 +219,13 @@
 **易错点**：
 - 默认多个实例的错误互相独立，高估投票和审核的效果。
 
+</details>
+
 ## core-multi-010 多 Agent 辩论的一致率越来越高，能说明答案越来越可信吗
 - level: 2
 - tags: [core, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：不能。Du 等自己指出辩论通常收敛，但答案不一定对，错时模型仍自信地说与他人一致；实例越相关，辩论越接近把第一轮多数传播给所有人。
 
@@ -203,3 +241,5 @@
 
 **易错点**：
 - 把共识当成正确性的证据。
+
+</details>

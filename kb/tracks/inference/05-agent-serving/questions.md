@@ -6,6 +6,8 @@
 - level: 1
 - tags: [inference, harness]
 
+<details><summary>答案</summary>
+
 **一句话答案**：Agent 一次任务调用模型很多轮，每轮输入是之前全部内容加新工具结果：输入长、输出短、前缀高度重复，中间还要等工具；成本集中在 Prefill，前缀复用是第一优化点，输出还要能被程序解析。
 
 **要点**：
@@ -22,9 +24,13 @@
 **易错点**：
 - 用聊天场景的“输入短、输出长”假设去估 Agent 的成本。
 
+</details>
+
 ## infer-serve-002 现场估算：系统提示加工具定义 6,000 token，每轮新增 1,500 token，共 10 轮，前缀缓存能省多少 Prefill
 - level: 2
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：系统提示加工具 6,000 token、每轮新增 1,500 token、共 10 轮时，不复用要 Prefill 127,500 token，完美复用只要 19,500 token，约省 85%。
 
@@ -43,9 +49,13 @@
 **易错点**：
 - 以为复用后总量是“每轮 1,500 × 10”。第一轮的 6,000 也要算一次。
 
+</details>
+
 ## infer-serve-003 vLLM 的前缀缓存和 SGLang 的 RadixAttention 有什么区别
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：两者都复用最长公共前缀的 KV；vLLM 按块链式哈希，只缓存满块；RadixAttention 用基数树按 token 管理缓存前缀，LRU 淘汰叶子，配合按前缀长度排序的缓存感知调度。
 
@@ -63,9 +73,13 @@
 **易错点**：
 - 说“RadixAttention 比前缀缓存省显存”。它们省的是重复计算，KV 大小本身一样。
 
+</details>
+
 ## infer-serve-004 多副本部署时怎么让多轮会话命中缓存
 - level: 2
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：前缀缓存只在单实例有效，所以网关要做亲和路由：按会话 ID 粘滞，或维护各实例的前缀索引、把请求发给缓存了最长前缀的实例；同时和负载均衡做权衡，过载或故障时退回普通负载均衡，接受一次重算。
 
@@ -82,9 +96,13 @@
 **易错点**：
 - 只做会话粘滞，不设退回策略，长会话把单个实例拖垮。
 
+</details>
+
 ## infer-serve-005 流式输出里工具调用怎么解析
 - level: 2
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：服务端用模型对应的解析器把工具调用标记抽成结构化增量；客户端按 index 聚合 id、name 和分片的 arguments，结束原因为 tool_calls 后再解析 JSON 并校验。
 
@@ -103,9 +121,13 @@
 **易错点**：
 - 收到第一个带 name 的分片就执行工具。
 
+</details>
+
 ## infer-serve-006 约束解码怎么保证输出合法，代价是什么
 - level: 3
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每步解码前按语法算出合法 token 集合，其余 logits 置为负无穷；正则和简单 JSON 编译成有限状态机，嵌套结构用上下文无关文法；代价是合法不等于正确、首次编译有延迟、会扭曲模型分布。
 
@@ -124,9 +146,13 @@
 **易错点**：
 - 以为开了约束解码就不用做参数校验。它只保证语法合法，不保证值对、不保证调用了正确的工具。
 
+</details>
+
 ## infer-serve-007 推导：系统提示 S 个 token、每轮新增 D 个 token、共 n 轮，不复用和完美前缀复用的 Prefill 总量各按什么阶增长
 - level: 2
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：不复用是 nS + D·n(n−1)/2，按轮数平方增长；完美复用是 S + (n−1)D，即最后一轮的长度，按线性增长；比值趋近 2/n。注意力部分各高一阶：三次降到平方。
 
@@ -145,9 +171,13 @@
 - 把复用后的总量算成 n·D，漏了第一轮的 S。
 - 以为前缀复用后 Prefill 成本与上下文长度无关。
 
+</details>
+
 ## infer-serve-008 vLLM 前缀缓存为什么整段 prompt 都命中也要重算一部分，块大小怎么影响命中
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：要输出最后位置的 logits，至少现算一个 token，命中又按块对齐，所以可能重算最后一整块。共享 m 个 token 只命中 ⌊m/B⌋·B，改动所在的块及之后全部失效。
 
@@ -164,9 +194,13 @@
 **易错点**：
 - 以为两请求共享 10 个 token、块大小 4 时能命中 10 个，实际只命中 8 个。
 
+</details>
+
 ## infer-serve-009 Agent 等工具的几十秒里，会话的 KV 是留在显存、换出到 CPU 还是丢掉重算
 - level: 3
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：看上下文长度和工具耗时。长上下文、工具慢时换出最划算，换入比重算快一个数量级；短上下文直接让它被淘汰、重算即可；只有工具很快时才值得留在显存，否则显存被不干活的会话占满。
 
@@ -184,9 +218,13 @@
 **易错点**：
 - 以为请求结束后 KV 一定还在。前缀缓存只是“暂时不删”，负载高时很快被淘汰。
 
+</details>
+
 ## infer-serve-010 XGrammar 为什么要把词表分成上下文无关和上下文相关 token
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：压栈和规则内前进只看栈顶，这类 token 可按栈顶节点预计算并缓存；只有出栈返回父规则的 token 要看整个栈，运行时再查。后者很少，所以每步掩码生成很快。
 
@@ -202,3 +240,5 @@
 
 **易错点**：
 - 以为约束解码保证调用的工具和参数值正确，它只保证语法合法。
+
+</details>

@@ -40,9 +40,10 @@ python3 <skill目录>/scripts/coach.py init \
   --background "3 年推荐算法，做过 RAG"
 ```
 
-- `--weak`、`--strong` 可以写章节 ID，也可以写整个方向名（如 `training`）。
-- `--rest-weekdays` 用 0=周一 … 6=周日；不要复习日就传空串 `""`。
-- 已有画像要改时加 `--force`，作答记录不受影响。
+- `--weak`、`--strong`、`--skip` 可以写章节 ID，也可以写整组名：`core`、`design` 或方向名（如 `training`）。`--skip` 的组名会展开成章节 ID 保存。写错的值直接报错。
+- `--rest-weekdays` 用 0=周一 … 6=周日，默认 6；不要复习日就传空串 `""`。7 天都设成复习日会报错。
+- `--interview` 不能早于 `--start`。
+- 已有画像只改个别字段，用 `profile set`（见 [planning.md](planning.md#中途调整)）；`init --force` 会整份重写，没传的字段回到默认值。作答记录都不受影响。
 
 ## 4 生成计划
 

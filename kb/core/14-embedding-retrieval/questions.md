@@ -6,6 +6,8 @@
 - level: 1
 - tags: [core]
 
+<details><summary>答案</summary>
+
 **一句话答案**：InfoNCE 就是把 batch 里 B 个文档当 B 个类别的 softmax 交叉熵，正例是自己那一个；B×B 相似度矩阵本来就要算，对角线是正例，其余 B²−B 个位置直接当负例。
 
 **要点**：
@@ -22,9 +24,13 @@
 - 把 InfoNCE 说成和交叉熵不同的新损失；它就是 softmax 交叉熵，类别是 batch 里的文档。
 - 说“负例要额外采样才有”，忘了批内负例是矩阵乘法顺带的。
 
+</details>
+
 ## core-emb-002 InfoNCE 的温度 τ 调小和调大分别会怎样
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：梯度是 (p − e)/τ，负例的权重正比于它的软概率；τ 小时概率集中，梯度几乎只推最难的那个负例，学得狠但易被假负例带偏；τ 大时负例被平均对待，信号弱、排序不尖。
 
@@ -41,9 +47,13 @@
 **易错点**：
 - 只说“温度控制分布平滑度”，讲不出它怎样改变每个负例的梯度权重。
 
+</details>
+
 ## core-emb-003 难负例挖掘在优化什么，代价是什么
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：用当前模型检索出“很像但不相关”的文档当负例，让训练始终有模型会搞错的样本可学；代价是要维护随模型刷新的索引，以及把漏标的正例当负例推开的假负例偏差。
 
@@ -60,9 +70,13 @@
 **易错点**：
 - 只说“难负例效果好”，说不出它解决的是梯度消失，也说不出假负例这个副作用。
 
+</details>
+
 ## core-emb-004 余弦和内积什么时候可以互换，不归一化会出什么问题
 - level: 1
 - tags: [core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：两边都 L2 归一化后内积就等于余弦，L2 距离也和它单调对应（‖â−b̂‖² = 2 − 2cos）；不归一化时模长会乘进内积，模长和文本长度相关的模型会系统性偏爱长文档。
 
@@ -79,9 +93,13 @@
 **易错点**：
 - 说“余弦和内积总是一样的”，忘了前提是两边都归一化。
 
+</details>
+
 ## core-emb-005 HNSW 为什么快，M、efConstruction、efSearch 各控制什么
 - level: 2
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：分层近邻图像跳表，高层稀疏先大步跳到查询附近，第 0 层用宽度 efSearch 的最佳优先搜索精搜；M 是每层连接数，efConstruction 决定图的质量，efSearch 决定召回和延迟。
 
@@ -100,9 +118,13 @@
 - 说“efSearch 越大越好”，不提延迟大致线性增长、召回很快饱和。
 - 把 efConstruction 和 efSearch 混成一个参数。
 
+</details>
+
 ## core-emb-006 IVF 的召回损失从哪来，nlist 和 nprobe 怎么定
 - level: 2
 - tags: [core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：IVF 先 k-means 分成 nlist 个簇，查询只扫最近的 nprobe 个；查询落在簇边界附近时，真近邻在没被选中的簇里就漏了，所以 nprobe 要大于 1，按召回曲线定。
 
@@ -119,9 +141,13 @@
 **易错点**：
 - 以为 IVF 簇内是近似计算；簇内是精确扫描，损失只来自选簇。
 
+</details>
+
 ## core-emb-007 post-filter 取回 K 条再过滤，选择率 s = 1%、要 5 条结果时 K 至少取多少才能让 99% 的查询凑够
 - level: 3
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：K 条里满足条件的条数近似 Binomial(K, s)，要 P(X ≥ 5) ≥ 0.99，算出 K 约 1150，是 k/s = 500 的 2 倍多；K = 100 时几乎都凑不够。
 
@@ -139,9 +165,13 @@
 - 以为 K 取 k/s 就够；那只是期望，一半左右的查询会不够。
 - 在应用层过滤，不监控“返回条数少于请求条数”的比例。
 
+</details>
+
 ## core-emb-008 1 亿条 1024 维向量放不进单机内存，有哪些压缩手段，各掉多少召回
 - level: 2
 - tags: [core, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：fp32 要 409.6 GB；fp16 减半几乎无损，int8 到 1/4、召回通常掉不到 1 个点；PQ 每条只存 m 字节，压缩几十倍但要配重排；二值化 32 倍，只能粗筛加重排。
 
@@ -159,3 +189,5 @@
 **易错点**：
 - 直接用 PQ 距离做最终排序，不加重排。
 - 只报压缩比，不报在自己数据上的 Recall@k。
+
+</details>

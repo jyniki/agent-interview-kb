@@ -6,6 +6,8 @@
 - level: 2
 - tags: [harness, core]
 
+<details><summary>答案</summary>
+
 **一句话答案**：代码查询多是已知标识符、报错、调用关系，grep 和符号索引更准、不过期；向量检索只在知道功能不知道名字时补位，切块还破坏结构。常用组合：repo map、grep 和跳转定义、语义检索找入口。
 
 **要点**：
@@ -24,9 +26,13 @@
 - 把整个文件全文塞进上下文。Agentless 的对比里，只给骨架比给完整文件效果更好。
 - 忘了索引会过期：Agent 自己刚改了代码，向量索引里还是旧的。
 
+</details>
+
 ## harness-code-002 仓库规则文件怎么进上下文，为什么写了规则 Agent 还会违反
 - level: 2
 - tags: [harness, core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：工具在启动时沿目录树发现 AGENTS.md 或 CLAUDE.md，从根往下拼接，越靠近工作目录的越后出现；它作为上下文送给模型，不是强制配置，所以必须遵守的规则要用 hook 或权限规则来拦。
 
@@ -45,9 +51,13 @@
 - 把规则文件当作权限系统。它只影响模型的倾向，挡不住动作。
 - 以为子目录的规则文件启动时就生效了。
 
+</details>
+
 ## harness-code-003 Coding Agent 的编辑工具怎么设计
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：常用查找替换：原文片段必须唯一匹配，否则拒绝；路径要求绝对路径；编辑后跑 linter，语法错的修改退回。整文件重写浪费 token 且容易改坏；diff 要模型算对行数，容易出错。
 
@@ -65,9 +75,13 @@
 **易错点**：
 - 只花时间调 prompt，不调工具。Anthropic 的 SWE-bench Agent 在工具上花的时间比 prompt 多。
 
+</details>
+
 ## harness-code-004 AI 生成的代码怎么验证、审查和回滚
 - level: 2
 - tags: [harness, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：先写或找到能复现问题的失败测试，改完跑静态检查、相关测试和回归测试；在看不到原对话的独立上下文里对照需求审查 diff；回滚靠小步提交和独立分支，会话检查点只管文件编辑，外部副作用只能事前审批。
 
@@ -85,9 +99,13 @@
 **易错点**：
 - 测试输出全量塞回上下文。测试脚本应只打几行摘要，详情写日志文件，错误行带 `ERROR` 方便 grep。
 
+</details>
+
 ## harness-code-005 设计题：让多个 Coding Agent 并行改同一个仓库
 - level: 3
 - tags: [harness, core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每个 Agent 一个隔离工作区（worktree 或容器）和独立分支，测试数据库和端口也各自独立；任务按模块切分，用锁文件或调度器领任务；完成后同步、跑测试再推送；合并主干由 CI 和人把关。
 
@@ -107,9 +125,13 @@
 - 多个 Agent 共用一个工作目录，只靠提示词约定“别动别人的文件”。
 - 只隔离代码，不隔离数据库和端口，测试互相污染。
 
+</details>
+
 ## harness-code-006 Computer-Use Agent 用截图、DOM 还是无障碍树
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：网页优先读无障碍树，用元素引用操作，它短、语义清楚、不怕布局变化；树里没有的内容（Canvas、视频、远程桌面）和视觉状态用截图加坐标；不给原始 DOM，免得隐藏文本带进注入。
 
@@ -128,9 +150,13 @@
 **易错点**：
 - 把原始 DOM 整个给模型：太长，而且隐藏元素里的文字可能是注入。
 
+</details>
+
 ## harness-code-007 设计题：GUI Agent 怎么确认动作生效、处理不可逆操作和续跑
 - level: 3
 - tags: [harness, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每个动作后由执行器比对前后状态，结束时独立查真实结果；批量动作遇错即停；不可逆操作在执行器里逐个动作前让人确认，页面文字不能授权；续跑从 Checkpoint 恢复、重新看界面，结果未知的先查再决定。
 
@@ -151,9 +177,13 @@
 - 只信模型最后一句“已完成”。
 - 把确认做在模型层（让模型自己问用户），而不是在执行器里强制拦截。
 
+</details>
+
 ## harness-code-008 SWE-agent 提出的 Agent-Computer Interface 有哪些设计原则
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：动作简单好懂；动作紧凑，一步完成一个高层操作；反馈有信息量但简洁；用护栏防止错误扩散、加快恢复。核心是接口为模型设计，不照搬给人用的 shell。
 
@@ -171,9 +201,13 @@
 **易错点**：
 - 把 ACI 理解成换一个 prompt。它改的是工具和反馈的形状，模型不变。
 
+</details>
+
 ## harness-code-009 用测试判断 Coding Agent 改对了，测试不全时会出什么问题
 - level: 2
 - tags: [harness, evaluation, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：两个方向都会错：测试太宽，凑答案的补丁也能过；测试太窄，换种写法的正确补丁被拒。测试和代码在同一可写工作区时，Agent 还能改测试拿分。评分用的测试要放在它改不到的地方。
 
@@ -190,9 +224,13 @@
 **易错点**：
 - 把“测试全绿”直接当成“问题已修好”。
 
+</details>
+
 ## harness-code-010 只允许 Coding Agent 运行测试命令，为什么还不安全
 - level: 3
 - tags: [harness, core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：测试命令会执行仓库里的代码（如 pytest 加载 conftest.py），而 Agent 能写这些文件，所以能跑测试加能写文件约等于能执行任意代码。边界要放在沙箱的文件、网络、凭据上。
 
@@ -209,9 +247,13 @@
 **易错点**：
 - 以为白名单里只有 `pytest` 就不会外泄。
 
+</details>
+
 ## harness-code-011 屏幕 1512×982、截图限制长边 1568 像素和总像素约 115 万时，截图缩放比例和点击坐标怎么算
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：缩放比例取 1、长边上限除以长边、总像素上限除以屏幕像素再开方三者的最小值。模型按截图坐标返回，执行时乘以屏幕宽除以截图宽。Retina 屏还要处理 2 倍设备像素比。
 
@@ -228,3 +270,27 @@
 
 **易错点**：
 - 以为 API 会自动缩放截图并替你换算坐标。
+
+</details>
+
+## harness-code-012 Coding Agent 的主循环“读、改、跑、看”各对应什么工具，写回什么
+- level: 1
+- tags: [harness]
+
+<details><summary>答案</summary>
+
+**一句话答案**：读用列目录、搜索、打开文件，写回路径、匹配行和带行号的片段；改用创建和编辑文件，写回 diff 或语法报错；跑执行测试、脚本、构建，写回退出码和截断后的输出；看是模型读这些结果决定下一步。
+
+**要点**：
+- 出处：[第 2.1 节](README.md#21-循环读改跑看)。主循环和 [01](../01-loop-and-harness/README.md) 的 Agent Loop 相同，只是工具固定成这几类。
+- “跑”是 Coding Agent 比其他 Agent 多出来的反馈：编译器和测试能告诉它改得对不对。
+- 输出要截断：完整的测试日志会撑爆上下文。
+
+**追问链**：
+1. 为什么编辑后要写回 diff 而不是只回“成功”？→ 模型要确认改到了想改的地方；改错位置时 diff 能立刻暴露。
+2. 只给模型一个 shell 够不够？→ SWE-agent 论文发现不够：shell 改文件里一小段很难，改错了也没有反馈。
+
+**易错点**：
+- 跑测试时把几万行输出原样写回上下文。
+
+</details>

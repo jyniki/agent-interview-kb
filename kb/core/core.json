@@ -4,12 +4,12 @@
     {
       "id": "core/01-llm-foundations",
       "title": "LLM 与 Transformer 基础",
-      "minutes": 240
+      "minutes": 270
     },
     {
       "id": "core/15-gpu-performance",
       "title": "GPU 与性能基础",
-      "minutes": 150
+      "minutes": 170
     },
     {
       "id": "core/02-agent-architecture",
@@ -29,7 +29,7 @@
     {
       "id": "core/05-planning-reasoning",
       "title": "规划与推理",
-      "minutes": 150
+      "minutes": 170
     },
     {
       "id": "core/06-memory",

@@ -1,22 +1,59 @@
 # 配图工具
 
-知识库里结构复杂、要标数字的图做成 SVG，放在各章的 `assets/` 目录，正文用 Markdown 图片语法引用。约定见 [CONTRIBUTING 的“知识章写法 · 图”](../../CONTRIBUTING.md#知识章写法)。
+知识库里结构复杂、要标数字的图做成 SVG，放在各章的 `assets/` 目录（首页的图在仓库根目录 `assets/`），正文用 Markdown 图片语法引用。约定见 [CONTRIBUTING 的“知识章写法 · 图”](../../CONTRIBUTING.md#知识章写法)。
 
 | 文件 | 用途 |
 |---|---|
-| `svgkit.py` | 画图用的小工具：组件框、分组框、胶囊条、折线箭头、标签，配色和 architecture-diagram skill 一致 |
-| `build.py` | 生成图的脚本，每张图一个函数。`--check` 比对仓库里的 SVG 和生成结果，CI 会跑 |
-| `render.sh` | 用本机的 Chrome 把 SVG 渲染成 2 倍 PNG，写到 `/tmp/kb-diagrams/`，用来检查文字有没有压线、超框 |
+| `svgkit.py` | 画图用的小工具：组件框、分组框、胶囊条、折线箭头、标签。画图时顺带检查字号和文字是否超框 |
+| `build.py` | 全部配图的源文件，每张图一个函数。`--check` 比对仓库里的 SVG 和生成结果，并报出版面问题，CI 会跑 |
+| `render.sh` | 用本机的 Chrome 把 SVG 渲染成 2 倍 PNG，写到 `/tmp/kb-diagrams/`，用来肉眼检查版面 |
+
+仓库里所有 SVG 都由 `build.py` 生成。改图改函数再生成，不要手改 SVG，否则 `--check` 会报不一致。
+
+## 设计规则
+
+**画布。** 宽 960，高度按内容定。正文区从 y ≈ 110 开始（副标题两行时 ≈ 116），左右各留 24 左右的边距。卡片是圆角 16 的深色底加一圈 `#334155` 细边框，在 GitHub 浅色模式下是一张边界清楚的卡片。
+
+**字号下限。** GitHub 把 960 宽的图缩到约 830–880 px 显示，所以：
+
+| 用途 | 字号 |
+|---|---|
+| 图标题 | 18 |
+| 副标题、分组标签 | 13 |
+| 组件框标题 | 14（小框可以 13） |
+| 框内小字、标注、坐标轴 | 12 |
+| 任何文字 | 不小于 11 |
+
+`svgkit` 发现字号低于 11、文字超出组件框或画布、框高放不下所有行时会记一条问题，`build.py` 报错退出。宽度是按字符估的（中日韩字符 1 个字号，ASCII 0.6 个字号），偏差几个像素，最后以渲染结果为准。
+
+**放不下怎么办。** 先加画布高度、换行（`sub` 传列表，每行一个短句），再减每个框里的字；次要细节移到图底部的说明行。不删图里已有的事实。
+
+**颜色含义**（沿用 architecture-diagram skill）：
+
+| kind | 颜色 | 用于 |
+|---|---|---|
+| `front` | 青 | 入口、用户侧、主 Agent |
+| `back` | 绿 | 计算、服务、执行、成功 |
+| `data` | 紫 | 存储、状态、日志 |
+| `cloud` | 黄 | 硬件、外部资源、调度 |
+| `bus` | 橙 | 通信、消息、all-to-all |
+| `sec` | 红 | 失败、约束、安全、损失大的路径 |
+| `gen` | 灰 | 通用 |
+
+箭头颜色跟随出发的那一类组件。压在连线上的文字用 `tag()`，它带不透明底色。
+
+**间距。** 框与框之间留 ≥ 12（有箭头时 ≥ 20，箭头要看得见）；框内文字上下至少各留 7；分组框标签占顶部 30 左右，里面的第一个框从标签下方开始。
+
+**数字。** 图里的每个数字都要在引用这张图的文档里出现过；改了正文的数字，图要一起改。
+
+**替代文字。** 引用处的替代文字写一句完整说明，讲清图里画了什么（不是“示意图”这种词），`validate.py` 会拒绝过短的替代文字。SVG 自身的 `<title>` 是图标题。
+
+**元素。** 只用基本图形：`svg g defs title desc rect circle ellipse line polygon path text tspan marker pattern`。不用 `<style>`、脚本、`foreignObject`、外部链接；`url()` 只引用本文件里的 `#id`（网格、箭头）。
 
 ## 加一张图
 
-1. 在 `build.py` 里加一个函数，用 `@fig("图名", "章节目录")` 注册，例如 `@fig("kv-ranges", "tracks/inference/08-long-context-serving")`。
-2. 运行 `python3 tools/diagrams/build.py 图名`，SVG 写到该章的 `assets/图名.svg`。
-3. 运行 `tools/diagrams/render.sh 那个 SVG`，打开 PNG 看版面。
-4. 在正文里引用，替代文字写一句完整说明。图里的每个数字都要在正文里出现过。
-5. `python3 tools/validate.py` 会检查 SVG 是合法 XML、不含脚本和外部资源、被文档引用、替代文字不为空。
-
-## 两批图
-
-- `build.py` 里的图（论文精读和面试方法篇）改图时改函数再生成，不要手改 SVG，否则 `--check` 会报不一致。
-- 其余 17 张（首页、知识章、设计题）是第一次画的，没有生成脚本，SVG 本身就是源文件。要改可以直接编辑 SVG，也可以把它移进 `build.py` 重写。
+1. 在 `build.py` 里加一个函数，用 `@fig("图名", "章节目录")` 注册，例如 `@fig("kv-ranges", "tracks/inference/08-long-context-serving")`；首页的图写 `@fig("图名", "/")`，输出到仓库根目录 `assets/`。
+2. 运行 `python3 tools/diagrams/build.py 图名`，SVG 写到该目录的 `assets/图名.svg`。有版面问题会直接打出来。
+3. 运行 `tools/diagrams/render.sh 那个 SVG`，打开 PNG 看：文字压线、超框、箭头穿过文字、字太小。改到干净为止。
+4. 在正文里引用，替代文字写一句完整说明。核对图里的每个数字都在正文里出现过。
+5. 运行 `python3 tools/diagrams/build.py --check` 和 `python3 tools/validate.py`。后者检查 SVG 是合法 XML、不含脚本和外部资源、被文档引用、替代文字不为空。

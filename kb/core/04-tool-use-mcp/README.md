@@ -103,7 +103,7 @@ OpenAI 的字段名是 `parameters`，含义相同。
 }
 ```
 
-工具定义不是免费的。名称、描述和 schema 都按输入 token 计费。另外，只要请求里带了工具，API 还会自动加一段工具调用用的系统提示。Anthropic 的价格表列了每个模型这段提示的 token 数，例如 Claude Opus 4.5 在 `tool_choice` 为 `auto` 或 `none` 时是 496 token，为 `any` 或 `tool` 时是 588 token（2026-11 查阅）。
+工具定义不是免费的。名称、描述和 schema 都按输入 token 计费。另外，只要请求里带了工具，API 还会自动加一段工具调用用的系统提示。Anthropic 的[价格表](https://platform.claude.com/docs/en/about-claude/pricing)列了每个模型这段提示的 token 数，各代模型差别不小。2026-12 查阅时：Claude Opus 4.5 在 `tool_choice` 为 `auto` 或 `none` 时是 496 token，为 `any` 或 `tool` 时是 588 token；Claude Opus 4.7 是 675 和 804 token；Claude Opus 5 是 286 和 406 token。这类数字随模型换代变化，估算时以所用模型那一行为准。另外，价格表说 Claude 4.7 及以后的模型换了新的分词器，同样的文本大约多出 30% 的 token，所以工具描述的 token 数不能从旧模型直接搬过来，要用新模型的 token 计数接口重算。
 
 ### 3.3 模型输出的结构
 
@@ -675,9 +675,12 @@ MCP 的版本号是日期。面试中常被问到的变化发生在 [2026-07-28 
 | 去掉的方法 | `ping`、`logging/setLevel`、`notifications/roots/list_changed`。日志级别改成每个请求在 `_meta` 里设 |
 | 多轮请求 | 服务端需要额外信息时，不再反过来向客户端发请求（`roots/list`、`sampling/createMessage`、`elicitation/create`），而是返回 `resultType: "input_required"` 的结果，客户端补上 `inputResponses` 重发原请求 |
 | `resultType` | 所有结果都带这个字段，普通结果是 `"complete"`。旧版服务端的结果没有这个字段，客户端按 `"complete"` 处理 |
-| 缓存提示 | `server/discover`、`tools/list` 等结果必须带 `ttlMs` 和 `cacheScope`；服务端应当按确定的顺序返回工具，方便客户端缓存，也能提高 prompt 缓存命中率 |
+| 去掉断流续传 | Streamable HTTP 删除 SSE 的事件 ID 和 `Last-Event-ID` 续传，也不再重发消息。响应流断了，在途请求就丢了，客户端必须（MUST）用新的请求 ID 重发。这和普通 SSE 网关的做法不同，见 [harness/05 第 6.5 节](../../tracks/harness/05-gateway-reliability/README.md#65-网关到客户端sse-还是-websocket) |
+| 缓存提示 | `server/discover`、`tools/list`、`prompts/list`、`resources/list`、`resources/read`、`resources/templates/list` 的结果必须带 `ttlMs` 和 `cacheScope`（新的 `CacheableResult` 接口）。`ttlMs` 是以毫秒计的新鲜度提示，客户端可以据此缓存、少轮询；`cacheScope` 取 `"public"` 或 `"private"`，决定共享的中间层能不能缓存。服务端还应当按确定的顺序返回工具，方便客户端缓存，也能提高 prompt 缓存命中率 |
 | 弃用 | Roots、Sampling、Logging 三个功能标为弃用（仍可用，新实现不应再支持）。迁移建议：目录或文件用工具参数、资源 URI 或服务端配置传，代替 Roots；直接调模型 API，代替 Sampling；日志写 stderr 或用 OpenTelemetry，代替 Logging |
-| 错误码 | 资源不存在的错误码从 -32002 改为 -32602 |
+| 错误码 | 资源不存在的错误码从 -32002 改为 -32602（Invalid Params），和 JSON-RPC 规范对齐（SEP-2164） |
+
+以上按 [2026-07-28 changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog) 整理，2026-12 查阅。
 
 **为什么要改成无状态**。推导：有了握手，服务端要记住“这条连接协商的是哪个版本、客户端有哪些能力”。远程部署时，同一个客户端的请求可能落到不同实例上，状态要么共享，要么靠会话粘滞。每个请求自带版本和能力后，任何一个实例都能独立处理任何一个请求，横向扩展和负载均衡就简单了。代价是每个请求多带几十个字节的 `_meta`，以及原来靠会话保存的状态要由服务端显式地做成句柄。
 

@@ -6,6 +6,8 @@
 - level: 3
 - tags: [training, inference]
 
+<details><summary>答案</summary>
+
 **一句话答案**：不切分放不下（224 GB）；ZeRO-3 每卡约 14 GB，ZeRO-2 约 40 GB；FlashAttention 下激活约 57 GB。ZeRO-3 勉强够，加重计算才稳。
 
 **要点**：
@@ -41,9 +43,13 @@ logits（FP32）：8192 × 100000 × 4 ≈ 3.3 GB
 - 只算 2Ψ 的参数就说“28 GB 一张卡够了”。
 - 忘了激活和 logits，或把激活当成和参数量成正比。
 
+</details>
+
 ## train-sys-002 ZeRO-1、ZeRO-2、ZeRO-3 各切了什么，通信量怎么变
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：ZeRO-1 切优化器状态，ZeRO-2 再切梯度，ZeRO-3 再切参数；前两级通信量和普通数据并行一样是 2Ψ，ZeRO-3 多了收集参数的 all-gather，变成 3Ψ，是 1.5 倍。
 
@@ -61,9 +67,13 @@ logits（FP32）：8192 × 100000 × 4 ≈ 3.3 GB
 **易错点**：
 - 说 ZeRO-1 切的是参数。
 
+</details>
+
 ## train-sys-003 张量并行和流水线并行各自的代价是什么，怎么组合
 - level: 2
 - tags: [training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：TP 切层内矩阵，每层前向反向都有 all-reduce，适合放在节点内；PP 按层切段，段间只传激活，但有 (p − 1)/m 的气泡；一般 TP 用到单机卡数，跨机用 PP，剩下的卡做 DP。
 
@@ -81,9 +91,13 @@ logits（FP32）：8192 × 100000 × 4 ≈ 3.3 GB
 **易错点**：
 - 说 TP 跨机效果好。跨机带宽低，TP 的每层通信会成为瓶颈。
 
+</details>
+
 ## train-sys-004 FSDP 和 ZeRO-3 是什么关系，FSDP 是怎么工作的
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：FSDP 是 PyTorch 原生的分片数据并行，全分片即 ZeRO-3；参数按 unit 展平均分，计算前 all-gather 拼回，反向后 reduce-scatter 梯度。
 
@@ -102,9 +116,13 @@ logits（FP32）：8192 × 100000 × 4 ≈ 3.3 GB
 **易错点**：
 - 以为 FSDP 是一种张量并行。它是数据并行的分片版本。
 
+</details>
+
 ## train-sys-005 RL 框架为什么要在训练引擎和推理引擎之间切换，共卡和分离部署怎么选
 - level: 3
 - tags: [training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：生成受显存带宽限制，适合小 TP 多副本的推理引擎；训练受算力限制，适合大规模并行的训练引擎；两边切分不同，每轮要重分片、同步权重。共卡省卡但阶段串行；分离部署能并行，但同步训练会互相等，要靠异步。
 
@@ -123,9 +141,13 @@ logits（FP32）：8192 × 100000 × 4 ≈ 3.3 GB
 **易错点**：
 - 说 verl 只能共卡。README 写明支持把模型放到不同的 GPU 组。
 
+</details>
+
 ## train-sys-006 混合精度为什么要 FP32 主权重，FP16 和 BF16 有什么区别
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：更新量太小，FP16 里会变 0，要用 FP32 主权重累加；FP16 指数位少，小梯度下溢，要 loss scaling；BF16 范围同 FP32，通常免 scaling，但尾数少，仍要主权重。
 
@@ -144,9 +166,13 @@ logits（FP32）：8192 × 100000 × 4 ≈ 3.3 GB
 **易错点**：
 - 说 BF16 精度比 FP16 高。BF16 范围大、精度低。
 
+</details>
+
 ## train-sys-007 Transformer 一层的激活为什么是 sbh(34 + 5as/h) 字节，序列并行和重计算各去掉了哪一项
 - level: 3
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：逐个算子数反向要存的张量：线性层、LayerNorm、dropout 共 34sbh，注意力矩阵 5as²b。FlashAttention 去掉 5as/h；序列并行切开 TP 剩下的 10sbh。
 
@@ -166,9 +192,13 @@ logits（FP32）：8192 × 100000 × 4 ≈ 3.3 GB
 - 以为激活和参数量成正比。它和 s·b 成正比，注意力项和 s² 成正比。
 - 以为 ZeRO 能切激活。ZeRO-1/2/3 只切模型状态。
 
+</details>
+
 ## train-sys-008 ring all-reduce 每张卡要发多少数据，为什么 ZeRO-2 通信是 2Ψ 而 ZeRO-3 是 3Ψ
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每卡发 2(N−1)/N·D，与卡数几乎无关。ZeRO-2 拆成梯度归约散发加参数收集，共 2Ψ；ZeRO-3 前向、反向各收集一次参数，再归约散发梯度，共 3Ψ。
 
@@ -186,9 +216,13 @@ logits（FP32）：8192 × 100000 × 4 ≈ 3.3 GB
 **易错点**：
 - 说 all-reduce 每卡要发 N·D。ring 实现下约 2D。
 
+</details>
+
 ## train-sys-009 流水线并行的气泡比例 (p − 1)/m 是怎么推出来的，1F1B 和交错调度各改变了什么
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：首尾各空 p−1 个前向和反向，气泡 (p−1)(t_f+t_b) 除以理想时间 m(t_f+t_b)。1F1B 气泡不变，在途数从 m 降到 p；交错调度气泡变 1/v，通信多约 v 倍。
 
@@ -206,9 +240,13 @@ logits（FP32）：8192 × 100000 × 4 ≈ 3.3 GB
 **易错点**：
 - 说 1F1B 减小了气泡。它省的是激活显存。
 
+</details>
+
 ## train-sys-010 HybridFlow 的 3D-HybridEngine 怎样在共卡时做到训练到生成的重分片零冗余
 - level: 3
 - tags: [training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：生成 TP 组隔着取 rank、micro DP 组取相邻 rank，每卡训练分片落在自己的生成分片里；只在 micro DP 组内 all-gather，峰值等于生成分片，不另存训练权重。
 
@@ -225,3 +263,58 @@ logits（FP32）：8192 × 100000 × 4 ≈ 3.3 GB
 
 **易错点**：
 - 以为零冗余是不通信。它仍要组内 all-gather，只是不多存一份权重。
+
+</details>
+
+## train-sys-011 RL 里推理引擎采样、训练引擎求梯度，已经用训练引擎重算了 π_θold，为什么还不是 on-policy，怎么修正
+- level: 3
+- tags: [training, inference]
+
+<details><summary>答案</summary>
+
+**一句话答案**：重算只修好 PPO 比率的分母，样本仍来自 π_infer、梯度求的是 π_train；要乘 π_train/π_infer 权重，截断（TIS）或超界整条丢弃（MIS），或用 FP16 缩小差距。
+
+**要点**：
+- 无偏写法：E_{y~π_infer}[ρ(y)·A·∇log π_train(y)]，ρ 是整条序列的似然比，方差随长度指数增长。
+- token 级 TIS（Yao 等）：每个 token 乘 min(ρ_t, C)，ρ_t = π_train/π_infer 在 θ_old 下算，不带梯度，套在 PPO clip 目标外面。
+- token 级仍有偏（Liu、Li 等）：奖励是序列级的，前缀的概率比是前面 ρ_t 的乘积，token 级默认它为 1；C 取多大都消不掉。
+- 序列级 TIS 权重 min(ρ, C)；序列级 MIS 权重 ρ·𝕀{ρ ≤ C}，超界整条丢掉；几何平均版本按 ρ^{1/|y|} 双边判定，和长度无关。
+- 精度（Qi 等）：BF16 只有 7 位尾数，FP16 有 10 位，舍入差异小 8 倍；论文报告 FP16 下序列级不一致约小 24 倍。代价是 loss scaling 和范围窄。
+
+**追问链**：
+1. MIS 为什么丢弃而不是截断？→ ρ 极大的序列多是推理引擎对某个 token 给了远低于训练引擎的概率，属于数值错误，截成 C 仍带进错误梯度；丢弃牺牲一点偏差换鲁棒，要监控丢弃比例。
+2. 不一致集中在哪？→ Liu、Li 等观察到集中在低概率 token，多轮工具调用的非首轮更严重，换 GPU 型号差距可以差一个数量级以上。
+3. 训练里怎么发现这个问题？→ 记录 log(π_train/π_infer) 的均值、尾部分位数；它往往先于奖励崩溃上涨，常和熵、梯度范数的尖峰同时出现。
+4. 为什么 RL 微调能换 FP16，预训练常用 BF16？→ 预训练要 BF16 的大范围和免 loss scaling；RL 微调时权重和激活范围已定，精度比范围更重要。
+
+**易错点**：
+- 说“π_θold 用训练引擎重算就解决了训推不一致”。那只保证了比率分母一致，没有修正采样分布。
+
+</details>
+
+## train-sys-012 Muon 优化器怎么更新权重，和 AdamW 比显存、计算、分布式实现各有什么不同
+- level: 3
+- tags: [training]
+
+<details><summary>答案</summary>
+
+**一句话答案**：Muon 把隐藏层矩阵的动量用 Newton-Schulz 近似正交化再更新，只存一份动量，每参数约 12 字节对 AdamW 16；计算开销不到 1%，ZeRO-1 下要多 gather 整矩阵。
+
+**要点**：
+- 更新：M_t = μM_{t−1} + G_t，O_t ≈ UVᵀ（M_t 的 SVD），W ← W − η(0.2·√max(n,m)·O_t + λW)。
+- Newton-Schulz：先除 Frobenius 范数，5 步 X ← aX + (bA + cA²)X，系数 (3.4445, −4.7750, 2.0315)，把奇异值推到约 [0.7, 1.3]。
+- 0.2·√max(n,m)：满秩正交矩阵元素 RMS 是 1/√max(n,m)，乘回去消掉形状影响，再对齐 AdamW 约 0.2 的更新 RMS，可沿用 AdamW 的学习率和 weight decay。
+- 嵌入层、输出层、一维参数仍用 AdamW。
+- 计算：每步 NS ≤ 6nm² FLOPs，相对训练步的开销上界 T·m/B，博客算出 Llama 405B 约 0.5%。
+- 分布式：Moonlight 的 Distributed Muon 在 reduce-scatter 和本地动量之后 gather 完整矩阵，算 NS 只留自己那段；通信约为 AdamW 的 1 到 1.25 倍。
+- MuonClip（Kimi K2）：每个头最大注意力 logit 超过 τ 时，W_q、W_k 各乘 √(τ/S_max)，防止 logits 爆炸。
+
+**追问链**：
+1. 为什么 ZeRO-1 不能直接用？→ AdamW 逐元素更新，按元素切分即可；正交化需要完整矩阵，切开的片段单独做 NS 结果不对。
+2. QK-Clip 为什么两边各乘 √γ？→ logit 对 W_q、W_k 双线性，各乘 √γ 恰好让最大 logit 变成 τ；它在优化器步之后做，不改当前步的前向和反向。
+3. 换成 Muon，7B 的模型状态大约是多少？→ 隐藏层按 12 字节、嵌入和输出层按 16 字节，约 85 GB，对 AdamW 的 112 GB。
+
+**易错点**：
+- 说 Muon 对所有参数都用。嵌入、输出层和一维参数仍用 AdamW。
+
+</details>

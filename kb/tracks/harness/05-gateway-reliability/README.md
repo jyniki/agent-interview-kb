@@ -273,6 +273,13 @@ assert Limiter(rpm=60, itpm=60_000, otpm=10**9).admit(0.0, 80_000, 0, 100)[1] ==
 | 数据敏感度 | 敏感数据只发到满足合规要求的部署 | 可选模型变少 |
 | 可用性 | 主模型故障时切备用 | 备用模型的输出风格和能力不同 |
 | 缓存亲和 | 同一会话尽量发到同一部署，保住前缀缓存 | 和负载均衡冲突，见 [inference/05](../../inference/05-agent-serving/README.md) |
+| 推理档位（effort） | 同一个模型，按请求类型设思考档位：子 Agent、分类、短工具任务用低档，规划和难题用高档 | 档位低时模型会少想、少调工具；同名档位在不同模型上的思考量不同 |
+
+**按 effort 路由**。推理模型多了一个比换模型更便宜的旋钮：同一个模型，按请求设思考档位（Anthropic 的 `output_config.effort`，OpenAI 的 `reasoning.effort`，截至 2026-12）。原理和取舍见 [core/05 第 2.4 节](../../../core/05-planning-reasoning/README.md#24-控制思考长度预算自适应思考与-effort)。放在网关做有三件事要注意：
+
+1. **档位写进路由表，不散在业务代码里**。按“步骤类型 → 模型 + 档位 + max_tokens”配置，高档位要配大的 `max_tokens`，因为思考算在总输出里。预扣 OTPM 配额（第 3.4 节）也按这个 `max_tokens` 算。
+2. **会话内不要每轮换档**。Anthropic 文档说改顶层 effort 会让前缀缓存部分或全部失效；支持按消息设 effort 的模型可以中途改档而保留缓存。档位按步骤类型固定，和缓存亲和一起考虑。
+3. **升档当成一种降级的反向操作**。低档答完过一道便宜的校验，没过就用高档重跑。这次重跑算在网关的重试预算里，要记录原因，避免把每个请求都升到最高档。
 
 Agent 里按难度路由的单位通常是“一类步骤”而不是“一条用户消息”：分类、改写、抽取参数这类步骤走小模型，规划和长文档推理走大模型。同一会话里换模型会让前缀缓存失效（前缀缓存按模型分开），所以路由粒度越细，缓存损失越大。
 
@@ -765,6 +772,8 @@ assert acc.error == "overloaded_error" and not acc.done
 
 Agent 的文本输出多用 SSE：输出本来就是单向事件流，现有的鉴权、网关、日志都能复用。用户发新消息、取消，用普通 HTTP 请求单独发。
 
+**普通 SSE 和 MCP 不一样**。`Last-Event-ID` 续传是 [WHATWG SSE 规范](https://html.spec.whatwg.org/multipage/server-sent-events.html) 的能力，自己的网关可以用。MCP 的 Streamable HTTP 在 2026-07-28 版删掉了这一项：响应流断了，在途请求就丢了，客户端要用新的请求 ID 重发（[changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog)，2026-12 查阅；细节见 [core/04 第 6.5 节](../../../core/04-tool-use-mcp/README.md#65-两版协议有状态握手和无状态请求)）。所以网关代理 MCP 流量时，不要假设能续传；有副作用的工具要靠幂等键防止重发后执行两次。
+
 **网关侧的三件事**：
 
 1. **生产和推送解耦**。Runtime 把事件写进一个可回放、有长度上限的流，接入层按客户端速度读。客户端慢只是读得慢，不会阻塞模型调用。缓冲超限时，可覆盖的事件（进度、状态）可以合并，正文不能丢，只能断开让客户端重连续读。
@@ -1039,7 +1048,7 @@ assert abs((1 - 0.5) / (1 - 0.8) - 2.5) < 1e-12
 # 如果完全不算缓存（把总输入当 ITPM），会高估 5 倍
 assert round(call_rate * in_tok * 60 / itpm_need) == 5
 
-# 3) 成本按四项算。倍率：缓存写 1.25（5 分钟），缓存读 0.1（查阅于 2026-11）；输出单价假设为输入的 5 倍
+# 3) 成本按四项算。倍率：缓存写 1.25（5 分钟），缓存读 0.1（多数模型；2026-12 查阅时部分新模型为 0.05 或 0.025）；输出单价假设为输入的 5 倍
 W, R, O = 1.25, 0.1, 5.0
 
 
@@ -1162,6 +1171,8 @@ assert [first_token_timeout * k for k in (1, 2, 3)] == [3.0, 6.0, 9.0]
 - Marc Brooker（AWS），[Exponential Backoff and Jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)，AWS Architecture Blog，2015-03
 - Marc Brooker（AWS），[Timeouts, retries, and backoff with jitter](https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter)，Amazon Builders' Library，2019-12
 - Google，[Handling Overload](https://sre.google/sre-book/handling-overload/)（第 21 章）、[Addressing Cascading Failures](https://sre.google/sre-book/addressing-cascading-failures/)（第 22 章），Site Reliability Engineering，查阅于 2026-11
+- Anthropic，[Effort](https://platform.claude.com/docs/en/build-with-claude/effort)，2026-12 查阅（档位、默认值、改档对缓存的影响）
+- Model Context Protocol，[2026-07-28 changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog)，2026-12 查阅（Streamable HTTP 去掉 `Last-Event-ID` 续传）
 - WHATWG，[Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)，HTML Living Standard，查阅于 2026-11
 - MDN，[WebSocket: bufferedAmount](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/bufferedAmount)，查阅于 2026-11
 - Zilliz，[GPTCache](https://github.com/zilliztech/GPTCache)，GitHub README，查阅于 2026-11

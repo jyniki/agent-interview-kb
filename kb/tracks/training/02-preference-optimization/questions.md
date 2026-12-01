@@ -6,6 +6,8 @@
 - level: 2
 - tags: [training, evaluation]
 
+<details><summary>答案</summary>
+
 **一句话答案**：一是偏好数据本身偏爱长回答，二是隐式奖励按 token 求和，在策略自己的分布外把这点偏好外推放大；治法有 R-DPO 的长度项、SimPO 的长度平均奖励、数据侧控长度差和评测侧长度控制胜率。
 
 **要点**：
@@ -23,9 +25,13 @@
 **易错点**：
 - 只说“数据偏长”。离线数据上相关性很弱，问题主要出在策略分布外的外推。
 
+</details>
+
 ## train-pref-002 IPO 解决了 DPO 的什么问题，loss 长什么样
 - level: 3
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：偏好接近确定时，Bradley-Terry 要求奖励差趋于无穷，DPO 把被拒回答的概率推到 0、KL 约束失效；IPO 改成把两个对数比之差回归到有限目标 1/(2τ)。
 
@@ -43,9 +49,13 @@
 **易错点**：
 - 说 IPO 是“加了 L2 正则的 DPO”。它是把 sigmoid 交叉熵整个换成平方回归。
 
+</details>
+
 ## train-pref-003 KTO 和 DPO 有什么区别，什么时候用
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：KTO 不需要成对数据，只要每条回答“好或坏”的单点标签；它用前景理论的价值函数，让好回答的对数比高于参考点 z_0、坏回答低于 z_0，适合只有点赞点踩的数据。
 
@@ -63,9 +73,13 @@
 **易错点**：
 - 以为 KTO 不需要参考模型。它仍然需要 π_ref。
 
+</details>
+
 ## train-pref-004 SimPO 和 ORPO 都去掉了参考模型，各自怎么做，代价是什么
 - level: 3
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：SimPO 用长度平均的对数概率当奖励，再减一个目标 margin γ；ORPO 在 chosen 的 SFT loss 上加几率比偏好项，一个阶段完成 SFT 和对齐；两者都失去了参考模型的锚定。
 
@@ -84,9 +98,13 @@
 - 把 DPO 的 β = 0.1 照搬到 SimPO。
 - 说 ORPO 不需要 SFT。它把 SFT loss 包进了目标里。
 
+</details>
+
 ## train-pref-005 离线 DPO、迭代 DPO、在线 DPO 有什么区别
 - level: 2
 - tags: [training, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：离线 DPO 用一份固定数据训到底；迭代 DPO 每轮用当前模型重新采样打分再训一轮；在线 DPO 每个训练步都从当前模型采样并由评委实时标偏好。越往后越 on-policy，评委偏差也越直接进梯度。
 
@@ -104,9 +122,13 @@
 **易错点**：
 - 把“在线”和“on-policy”当成同一个概念。
 
+</details>
+
 ## train-pref-006 为什么说 DPO 的最优解集合比 PPO 大，这对什么时候换到 RL 有什么启示
 - level: 3
 - tags: [training, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：PPO 可达的策略是 DPO 最优解集合的真子集，DPO 可能把概率放到数据没覆盖的回答上；奖励可验证、要多轮交互、或离线 DPO 到平台且输出偏离数据分布时，换在线 RL。
 
@@ -123,9 +145,13 @@
 **易错点**：
 - 只说“RL 效果更好”。要说出机制：分布外回答、on-policy 数据、可验证奖励。
 
+</details>
+
 ## train-pref-007 偏好数据里 chosen 只比 rejected 略长，DPO 为什么能把生成长度推到数据范围之外
 - level: 3
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：隐式奖励是 token 对数比之和，是长度的线性函数；DPO 只约束数据里两条回答的差，最省力的办法是改 EOS 这类对所有回答生效的全局参数，奖励在没见过的长度上无约束地外推。
 
@@ -143,9 +169,13 @@
 **易错点**：
 - 以为长度偏差只来自“数据偏长”。数据偏好很弱，问题在求和形式加分布外外推。
 
+</details>
+
 ## train-pref-008 偏好确定时（p̂ = 1），DPO 和 IPO 的最优 margin 各是多少
 - level: 3
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：DPO 最优 h = logit(p̂)/β，p̂ = 1 时为无穷，输家概率趋于 0，β 只影响快慢；IPO 最优 h = (2p̂ − 1)/(2τ)，p̂ = 1 时停在 1/(2τ)。
 
@@ -163,9 +193,13 @@
 **易错点**：
 - 以为调大 β 就能防止 DPO 把输家压到 0。β 只改变趋近 0 的速度，不改变极限。
 
+</details>
+
 ## train-pref-009 KTO 的参考点 z_0 是什么，实践中怎么估
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：z_0 是策略相对参考模型的 KL，即所有可能回答的平均对数比；实践中在 microbatch 内错位配对 (x_i, y_{i+1}) 求平均对数比，截到不小于 0，不回传梯度。
 
@@ -183,3 +217,5 @@
 
 **易错点**：
 - 说 z_0 是一个固定超参，或者让梯度流过 z_0。
+
+</details>

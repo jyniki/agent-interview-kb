@@ -25,7 +25,7 @@
     {
       "id": "training/03-grpo-family",
       "title": "GRPO 及其变体：Dr. GRPO、DAPO、GSPO",
-      "minutes": 210,
+      "minutes": 235,
       "weight": 3
     },
     {
@@ -49,7 +49,7 @@
     {
       "id": "training/07-training-systems",
       "title": "RL 训练框架、并行与显存估算",
-      "minutes": 150,
+      "minutes": 185,
       "weight": 2
     },
     {

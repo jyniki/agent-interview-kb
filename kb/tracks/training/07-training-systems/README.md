@@ -1,6 +1,6 @@
 # RL 训练框架、并行与显存估算
 
-> 层级：垂类 · training · 预计 150 分钟 · 题目：[questions.md](questions.md)
+> 层级：垂类 · training · 预计 185 分钟 · 题目：[questions.md](questions.md)
 > 前置：[03 GRPO 及其变体](../03-grpo-family/README.md)、[04 Agentic RL](../04-agentic-rl/README.md)（异步 rollout）、[inference/01 KV Cache 与显存](../../inference/01-kv-cache-memory/README.md)
 
 ## 1 这一章解决什么问题
@@ -19,7 +19,7 @@
 - 解释 FP16 的下溢阈值、loss scaling 的规则，以及 BF16 为什么通常不用它；
 - 用一组可运行的模拟核对上面每个公式。
 
-异步 rollout 和长尾问题在 [04 章第 5 节](../04-agentic-rl/README.md#5-异步-rollout-与长尾)，训推 log 概率不一致在 [03 章第 8 节](../03-grpo-family/README.md#8-工程细节与常见坑)，这里不重复。
+异步 rollout 和长尾问题在 [04 章第 5 节](../04-agentic-rl/README.md#5-异步-rollout-与长尾)，训推 log 概率不一致的现象和排查在 [03 章第 8 节](../03-grpo-family/README.md#8-工程细节与常见坑)，它的修正方法（TIS、MIS、FP16）在本章第 5.7 节。
 
 **本章符号**（后文沿用）：
 
@@ -269,6 +269,115 @@ logits（V = 32000，FP32）：4096 × 32000 × 4 ≈ 0.52 GB
 | 只加 TP = 8、不加序列并行 | 约 7.0 GB | `sbh(10 + 24/8)`，是加序列并行的 3.06 倍 |
 
 更大的 14B 配置（16 卡、s = 8192、词表 10 万）的完整估算在题目 train-sys-001 里，第 2.4 节的代码核对了它的数字。
+
+### 2.6 换优化器：Muon 和 MuonClip
+
+前面的 K = 12 是混合精度 Adam 的口径：FP32 主权重、一阶矩、二阶矩各 4 字节。2025 年 Moonlight 和 Kimi K2 用 Muon 做了大规模预训练，它改变了 K，也改变了 ZeRO 的切法。
+
+出处：[Jordan 等，Muon: An optimizer for hidden layers in neural networks](https://kellerjordan.github.io/posts/muon/)，博客，2024-12-08；[Liu 等，Muon is Scalable for LLM Training，arXiv 2502.16982](https://arxiv.org/abs/2502.16982)，2025-02，第 2.1 到 2.3 节；[Kimi Team，Kimi K2: Open Agentic Intelligence，arXiv 2507.20534](https://arxiv.org/abs/2507.20534)，2025-07，第 2.1 节和算法 1。
+
+**更新规则**。Muon 只用于隐藏层的二维权重矩阵 W ∈ ℝ^{n×m}。先做动量，再把动量矩阵近似正交化：
+
+```text
+M_t = μ · M_{t−1} + G_t                                       动量，G_t 是梯度
+O_t = NewtonSchulz(M_t)                                       ≈ U Vᵀ，其中 M_t = U S Vᵀ 是 SVD
+W_t = W_{t−1} − η · ( 0.2 · √max(n, m) · O_t + λ · W_{t−1} )   Moonlight 式 4，Kimi K2 算法 1
+```
+
+正交化把动量矩阵的奇异值都推到 1 附近，方向保留，各方向的步长拉平。Jordan 的博客用 5 步 Newton-Schulz 迭代代替 SVD：先除以 Frobenius 范数让奇异值落进 [0, 1]，每步 X ← aX + (bA + cA²)X，A = XXᵀ，系数 (a, b, c) = (3.4445, −4.7750, 2.0315)。这组系数故意不收敛到恰好 1，而是把奇异值快速推进约 [0.7, 1.3]，用精度换步数；迭代用 BF16 做。
+
+嵌入层、输出层和所有一维参数（偏置、LayerNorm 的增益）仍用 AdamW。博客的建议是 Q、K、V 作为三个矩阵分别正交化，不要合成一个。
+
+**两个让它能放大的改动**（Moonlight 2.2 节）。一是加 weight decay：不加时权重和层输出的 RMS 持续变大。二是对齐更新的 RMS：一个满秩 n×m 的正交矩阵，奇异值都是 1，Frobenius 范数平方是 min(n, m)，所以每个元素的 RMS 是 √(min(n,m)/(nm)) = 1/√max(n, m)（论文引理 1）。不同形状的矩阵更新幅度不同。乘 √max(n, m) 抵消形状，再乘 0.2 对到 AdamW 典型的更新 RMS（论文说通常在 0.2 到 0.4），这样可以直接沿用 AdamW 的学习率和 weight decay。论文的缩放律实验报告：计算最优训练下，Muon 的计算效率约为 AdamW 的 2 倍。
+
+**显存**。Muon 每个参数只有一份动量，AdamW 有一阶矩和二阶矩两份。论文的说法是 Muon 额外的优化器显存是 AdamW 的一半。按第 2.1 节的口径，假设动量也用 FP32：
+
+```text
+AdamW：2（BF16 参数）+ 2（梯度）+ 4（FP32 主权重）+ 4 + 4（两个矩）= 16 字节/参数，K = 12
+Muon： 2 + 2 + 4 + 4（一份动量）                                  = 12 字节/参数，K = 8
+```
+
+嵌入层和输出层还是 AdamW，所以全模型平均在 12 到 16 字节之间，词表越大越接近 16。
+
+**计算**。一步 Newton-Schulz 对 n×m（m ≤ n）矩阵是 2(2nm² + m³) ≤ 6nm² FLOPs。一个训练步对这个矩阵的计算是 6nmB（B 是一个 batch 的 token 数），所以 T 步迭代的额外开销最多是 T·m/B。Jordan 的博客算了两个例子：NanoGPT 是 5 × 768 / 524288 ≈ 0.7%，Llama 405B 是 5 × 16384 / 16M ≈ 0.5%，典型的语言模型训练都在 1% 以下。
+
+**和 ZeRO 的冲突**。AdamW 是逐元素更新，ZeRO-1 把优化器状态按元素切开，每张卡更新自己那一段。Newton-Schulz 要整个矩阵，按元素切开就算不了。Moonlight 的 Distributed Muon（2.3 节算法 1）在 ZeRO-1 的流程里加了两步：reduce-scatter 梯度、各自更新本地动量之后，在数据并行组里把动量 gather 成完整矩阵，算完 Newton-Schulz 只留自己那一段，再照常 all-gather 参数。论文估计总通信量是 AdamW 的 1 到 1.25 倍（gather 用 BF16），优化器耗时约占前向反向的 1% 到 3%。用了 TP 时，矩阵还被 TP 切开，要再加一次 TP 组内的 gather。
+
+**MuonClip：注意力 logits 爆炸**。Kimi K2 报告：放大 Muon 时，注意力 logits 比用 AdamW 更容易爆炸；一个 9B 激活、53B 总参数的 MoE 用原始 Muon 训练，最大 logit 超过 1000，常伴随 loss 尖峰。QK-Norm 不能用于 MLA（推理时 key 矩阵不完整物化），logit soft-cap 是在点积已经变大之后才截。他们的 QK-Clip 直接缩放权重：
+
+```text
+S_max^h = (1/√d) · max_{batch} max_{i,j} Q_i^h · K_j^hᵀ          每个头在这个 batch 里的最大 logit
+γ_h = min(1, τ / S_max^h)
+W_q^h ← √γ_h · W_q^h ,  W_k^h ← √γ_h · W_k^h                       只在 S_max^h > τ 时做
+```
+
+logit 对 W_q、W_k 是双线性的，两边各乘 √γ_h，这个头的最大 logit 恰好变成 τ。它在优化器步之后做，复用前向时记下的 S_max^h，不改变当前步的前向和反向；只缩放超标的头。MLA 里共享的旋转部分 k^R 不缩放，头自己的旋转部分 q^R 乘 γ_h。K2 取 τ = 100，报告 15.5T token 的预训练没有出现 loss 尖峰。
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+
+def newton_schulz(G, steps=5):
+    """Jordan 博客的五次多项式迭代，近似 U Vᵀ。G: (n, m)。"""
+    a, b, c = 3.4445, -4.7750, 2.0315
+    X = G / np.linalg.norm(G)                     # 奇异值缩进 [0, 1]
+    tall = X.shape[0] > X.shape[1]
+    if tall:
+        X = X.T                                   # 让 A = X Xᵀ 是小的那一边
+    for _ in range(steps):
+        A = X @ X.T
+        X = a * X + (b * A + c * A @ A) @ X
+    return X.T if tall else X
+
+# 构造一个奇异值从 1 到 0.03 的 256×128 “动量矩阵”
+n, m = 256, 128
+U, _ = np.linalg.qr(rng.normal(size=(n, m)))
+Vt, _ = np.linalg.qr(rng.normal(size=(m, m)))
+M = U @ np.diag(np.logspace(0, -1.5, m)) @ Vt.T
+
+O = newton_schulz(M)
+s = np.linalg.svd(O, compute_uv=False)
+# 1) 奇异值从相差 30 倍被拉到大致 [0.68, 1.13]：不精确收敛到 1，但各方向步长接近
+assert 0.6 < s.min() and s.max() < 1.3
+# 方向保留：左右奇异向量和精确的 U Vᵀ 一致
+assert np.sum(O * (U @ Vt.T)) / (np.linalg.norm(O) * np.linalg.norm(U @ Vt.T)) > 0.98
+
+# 2) 引理 1：满秩正交矩阵的元素 RMS = 1/√max(n, m)；乘 0.2·√max(n, m) 后 RMS = 0.2
+UVt = U @ Vt.T
+rms = lambda x: np.sqrt(np.mean(x ** 2))
+assert np.isclose(rms(UVt), 1 / np.sqrt(max(n, m)))
+for shape in [(256, 128), (1024, 256), (64, 512)]:
+    Q, _ = np.linalg.qr(rng.normal(size=(max(shape), min(shape))))
+    Q = Q if shape[0] >= shape[1] else Q.T
+    assert np.isclose(rms(0.2 * np.sqrt(max(shape)) * Q), 0.2)
+
+# 3) 每参数字节数：AdamW 16，Muon 12（假设动量 FP32）
+adamw = 2 + 2 + 4 + 4 + 4
+muon = 2 + 2 + 4 + 4
+assert (adamw, muon) == (16, 12) and (adamw - 4) / (muon - 4) == 1.5
+# 额外优化器状态（不含主权重）：Muon 4 字节，AdamW 8 字节，正好一半
+assert 4 / 8 == 0.5
+
+# 4) Newton-Schulz 的 FLOPs 开销上界 T·m/B：Jordan 博客的两个例子
+assert round(5 * 768 / 524288 * 100, 1) == 0.7
+assert round(5 * 16384 / 16e6 * 100, 1) == 0.5
+# 每步 2(2nm² + m³) ≤ 6nm²（m ≤ n）
+assert 2 * (2 * n * m ** 2 + m ** 3) <= 6 * n * m ** 2
+
+# 5) QK-Clip：W_q、W_k 各乘 √γ，最大 logit 恰好降到 τ
+d, tau = 64, 100.0
+X = rng.normal(size=(32, 512))
+Wq, Wk = rng.normal(size=(512, d)) * 1.5, rng.normal(size=(512, d)) * 1.5
+s_max = lambda Wq, Wk: ((X @ Wq) @ (X @ Wk).T / np.sqrt(d)).max()
+S = s_max(Wq, Wk)
+assert S > tau                                     # 这个头超标了
+gamma = min(1.0, tau / S)
+assert np.isclose(s_max(np.sqrt(gamma) * Wq, np.sqrt(gamma) * Wk), tau)
+print("NS 奇异值 [%.2f, %.2f]，QK-Clip 前最大 logit %.0f" % (s.min(), s.max(), S))
+```
+
+对第 2.5 节的 7B 例子：只把隐藏层矩阵换成 Muon（嵌入和输出层约 0.26B 参数，词表 32000、h = 4096 时 2 × 32000 × 4096），模型状态从 112 GB 降到约 12 × 6.74 + 16 × 0.26 ≈ 85 GB。ZeRO-1 下每卡的 12Ψ/N 那一项变成约 8Ψ/N，代价是多一次 gather 和每张卡多算 Newton-Schulz。
 
 ## 3 数据并行、张量并行、流水线并行
 
@@ -886,6 +995,171 @@ assert recv / GB == 12.25
 print("ok", round(train_peak / GB, 2), offload_all, keep_states)
 ```
 
+### 5.7 训推概率不一致：π_train 和 π_infer
+
+两套引擎带来一个算法问题。同一份权重，推理引擎算出的 token 分布记为 π_infer，训练引擎算出的记为 π_train。两者的 kernel、累加顺序、精度不同，数值上不相等。[03 章第 8 节坑 6](../03-grpo-family/README.md#8-工程细节与常见坑) 说过要用训练引擎重算 π_θold，这一步只修好了 PPO 比率的分母。样本仍是从 π_infer 采的，梯度求的却是 π_train 的 log 概率。名义上 on-policy 的训练，实际是 off-policy 的。
+
+出处：Yao 等，Your Efficient RL Framework Secretly Brings You Off-Policy RL Training，Notion 博客，2025-08（博客本身是 JavaScript 页面，抓取不到正文；作者、标题和日期按下面两篇的引用核对，公式按 Qi 等式 9 的转述）；[Liu、Li 等，When Speed Kills Stability: Demystifying RL Collapse from the Training-Inference Mismatch](https://richardli.xyz/post/rl-collapse-training-inference/)，博客，2025-09-17；[Qi 等，Defeating the Training-Inference Mismatch via FP16，arXiv 2510.26788](https://arxiv.org/abs/2510.26788)，2025-10，第 2、3 节。
+
+**偏差从哪来**。设结果奖励 R(x, y)，优势 A。目标是 π_train 下的期望，样本来自 π_infer。按重要性采样，无偏的写法是乘整条序列的似然比（Qi 等式 5）：
+
+```text
+∇J = E_{y~π_infer}[ ρ(y) · A(x, y) · ∇_θ log π_train(y|x) ]
+ρ(y) = π_train(y|x) / π_infer(y|x) = Π_t π_train(y_t|x, y_<t) / π_infer(y_t|x, y_<t)
+```
+
+不乘 ρ（直接当 on-policy 算），期望梯度就是 π_infer 下的梯度，不是 π_train 的，偏差随两者差距增大。乘 ρ 无偏，但 ρ 是 |y| 个比率的乘积，方差随长度指数增长，一两个差距大的 token 就能让它变成几十或几百。
+
+**截断重要性采样（TIS）**。Yao 等的修法是逐 token 乘一个截断的比率（Qi 等式 9 的写法，套在 PPO clip 目标外面）：
+
+```text
+∇J_tis = E[ Σ_t min(ρ_t, C) · ∇_θ min( r_t A_t , clip(r_t, 1−ε, 1+ε) A_t ) ]
+ρ_t = π_train(y_t|x, y_<t ; θ_old) / π_infer(y_t|x, y_<t ; θ_old)
+```
+
+r_t 是前文的 PPO 比率 π_θ/π_θold，两者都在训练引擎里算；ρ_t 只在 rollout 后算一次，不带梯度。截断上界 C 防止单个比率过大，代价是引入偏差。
+
+**token 级为什么仍有偏**。Liu、Li 等指出：奖励是序列级的，正确的修正要对整条轨迹重新加权。逐 token 的 ρ_t 只修正了“这个位置选哪个 token”，没有修正“走到这个前缀的概率”。前缀的概率比是前面所有 ρ_t 的乘积，token 级写法默认它为 1。所以 token 级修正即使 C 取无穷大也有偏，而且偏差随不一致程度和长度增长。
+
+**序列级的两种做法**（Qi 等式 6、7，式 10 是套在 GRPO 上的序列级 MIS）：
+
+```text
+序列级 TIS：权重 min(ρ, C)                 超过 C 的序列权重截断成 C
+序列级 MIS：权重 ρ · 𝕀{ρ ≤ C}              超过 C 的序列整条丢掉（mask）
+```
+
+MIS（masked importance sampling）的出发点是：比率极大的序列，往往是推理引擎对某个 token 给了远低于训练引擎的概率，这样的样本不可信，截成 C 仍会带进错误的梯度，不如整条丢弃。Liu、Li 等还给了几何平均版本：ρ^{1/|y|} 落在 [C_low, C_high] 之外就丢弃，和长度无关，−log ρ^{1/|y|} 是每 token 平均 KL 的单样本估计。这和 GSPO 开 1/|y| 次方是同一个想法（[03 章第 5.2 节](../03-grpo-family/README.md#52-序列级比率定义和为什么开-1y-次方)）。
+
+Qi 等在 MoE 实验里用 C = 3（表 3）。verl 的 Rollout Correction 文档把这些做成了配置：`rollout_is` 选 token 或 sequence，`rollout_is_threshold` 默认 2.0；`rollout_rs` 选按 token 或按序列丢弃的判据（[verl 文档](https://verl.readthedocs.io/en/latest/algo/rollout_corr.html)，2026-12 查阅）。
+
+**精度：BF16 换 FP16**。Qi 等认为不一致的根源是浮点精度。BF16 有 8 位指数、7 位尾数，1 之后的下一个数是 1 + 2⁻⁷；FP16 有 5 位指数、10 位尾数，是 1 + 2⁻¹⁰，精度高 8 倍（第 6.1 节有两种格式的位数）。训练和推理的 kernel 舍入方式不同，误差在自回归生成中累积，BF16 的粗尾数把差距放大。论文报告 FP16 下序列级的不一致约小 24 倍，训练更稳。理由是 RL 微调时权重和激活的范围已经由预训练定下，BF16 的大范围用处不大。代价是 FP16 的范围窄，要 loss scaling（第 6.3 节），超大模型可能溢出；论文也说 FP16 不是普适最优。另一条路是 BF16 训练配 FP32 推理，论文测得完全稳定，但慢约 3 倍。
+
+**经验观察**（Liu、Li 等博客）：不一致主要集中在低概率 token 上；多轮工具调用里，非首轮输出的不一致更大；log 比率的统计量往往先于奖励崩溃上涨；同样的代码在不同 GPU 上不一致程度可以差一个数量级以上。所以这个量要作为常规指标监控。
+
+下面两段代码。第一段在一个可以穷举的玩具问题上精确算出五种估计的期望梯度和二阶矩。第二段模拟“同样的 logits，换一种累加顺序”，比较 BF16 和 FP16 下 log 概率的差距。
+
+```python
+import itertools
+import numpy as np
+
+# 词表 3 个 token，回答长 6 个 token；奖励：至少 4 个 token 是 0 号时为 1
+V, T = 3, 6
+z = np.array([1.0, 0.2, -0.6])                   # 训练引擎的 logits（每个位置相同，简化）
+pi = np.exp(z) / np.exp(z).sum()                 # π_train
+z_inf = z + np.array([0.0, 0.0, 1.0])            # 推理引擎高估了低概率的 2 号 token
+mu = np.exp(z_inf) / np.exp(z_inf).sum()         # π_infer，样本从这里采
+R = lambda y: float(sum(a == 0 for a in y) >= 4)
+score = lambda a: np.eye(V)[a] - pi              # ∇_z log π_train(a)，(V,)
+
+def estimators(C):
+    """穷举所有 3^6 条回答，返回各估计量的精确期望梯度和二阶矩 E[|g|²]。"""
+    keys = ("true", "naive", "seq_is", "tok_tis", "seq_tis", "seq_mis")
+    mean = {k: np.zeros(V) for k in keys}
+    m2 = {k: 0.0 for k in keys}
+    for y in itertools.product(range(V), repeat=T):
+        y = list(y)
+        p, m = np.prod(pi[y]), np.prod(mu[y])    # 两个引擎下整条回答的概率
+        rho_t = pi[y] / mu[y]                    # 逐 token 比率，(T,)
+        rho = p / m                              # 序列比率 = Π ρ_t
+        g = sum(score(a) for a in y) * R(y)      # R · ∇log π_train(y)
+        mean["true"] += p * g                    # 目标：π_train 下的期望梯度
+        per_sample = {
+            "naive": g,                                                  # 不修正
+            "seq_is": rho * g,                                           # 序列级 IS，无偏
+            "tok_tis": sum(min(r, C) * score(a) for a, r in zip(y, rho_t)) * R(y),
+            "seq_tis": min(rho, C) * g,
+            "seq_mis": rho * (rho <= C) * g,                             # 超过 C 整条丢掉
+        }
+        for k, v in per_sample.items():
+            mean[k] += m * v                     # 样本来自 π_infer
+            m2[k] += m * v @ v
+    bias = {k: np.linalg.norm(mean[k] - mean["true"]) / np.linalg.norm(mean["true"]) for k in keys}
+    return bias, m2
+
+b2, m2_2 = estimators(C=2.0)
+b5, m2_5 = estimators(C=5.0)
+
+# 1) 不修正：相对偏差超过 50%
+assert b2["naive"] > 0.5
+# 2) 序列级 IS 精确无偏，但二阶矩是不修正时的 3 倍多：方差的代价
+assert b2["seq_is"] < 1e-12 and m2_2["seq_is"] > 3 * m2_2["naive"]
+# 3) token 级 TIS 偏差小得多，但 C 放大也消不掉：它没有修正前缀的分布
+assert b2["tok_tis"] < 0.2 * b2["naive"]
+assert abs(b5["tok_tis"] - b2["tok_tis"]) < 1e-9 and b5["tok_tis"] > 0.05
+# 4) 序列级 TIS / MIS：C 足够大时退化成无偏的序列级 IS；C 小时用偏差换方差
+rho_max = max(np.prod(pi[list(y)] / mu[list(y)]) for y in itertools.product(range(V), repeat=T))
+assert rho_max < 5.0
+assert b5["seq_tis"] < 1e-12 and b5["seq_mis"] < 1e-12
+assert m2_2["seq_tis"] < m2_2["seq_is"] and m2_2["seq_mis"] < m2_2["seq_tis"]
+print({k: round(v, 3) for k, v in b2.items()})
+```
+
+这个例子里不修正的相对偏差约 0.52；token 级 TIS 约 0.095，C 从 2 改到 5 不变；序列级 IS 无偏，二阶矩约 3.38，是不修正的 3.7 倍；C = 2 时序列级 TIS 和 MIS 分别把二阶矩降到 1.65 和 0.47，代价是偏差 0.26 和 0.71。MIS 在这里偏差最大，因为 C = 2 丢掉了不少有用的序列；它的价值在于真实系统里那些比率极大的序列往往是数值错误，丢掉比截断更安全，这一点玩具问题体现不出来。C 怎么取要看 ρ 的分布，监控被截断或被丢弃的样本比例。
+
+```python
+import numpy as np
+
+def bf16(x):
+    """FP32 → BF16（就近舍入到偶数）→ FP32"""
+    b = np.asarray(x, dtype=np.float32).view(np.uint32).astype(np.uint64)
+    b = (b + 0x7FFF + ((b >> 16) & 1)) >> 16 << 16
+    return b.astype(np.uint32).view(np.float32)
+
+def fp16(x):
+    return np.asarray(x, dtype=np.float32).astype(np.float16).astype(np.float32)
+
+def logits(h, W, q, chunks):
+    """h: (N, D)，W: (D, V)。把 D 维的点积分成 chunks 段，每段结果和累加都舍入到格式 q，
+    模拟两个引擎 kernel 的累加顺序不同。"""
+    hq, Wq = q(h), q(W)
+    out = None
+    for idx in np.array_split(np.arange(h.shape[1]), chunks):
+        part = q(hq[:, idx] @ Wq[idx, :])
+        out = part if out is None else q(out + part)
+    return out.astype(np.float64)
+
+def log_softmax(x):
+    m = x.max(axis=1, keepdims=True)
+    return x - m - np.log(np.exp(x - m).sum(axis=1, keepdims=True))
+
+rng = np.random.default_rng(0)
+N, D, V = 512, 256, 500                          # N 个位置，隐藏维 D，词表 V
+h = rng.normal(size=(N, D)).astype(np.float32)
+W = (rng.normal(size=(D, V)) * 0.15).astype(np.float32)
+exact = log_softmax(h.astype(np.float64) @ W.astype(np.float64))
+tok = np.array([rng.choice(V, p=np.exp(r)) for r in exact])   # 每个位置采一个 token
+
+gap = {}
+for name, q in (("bf16", bf16), ("fp16", fp16)):
+    lp_train = log_softmax(logits(h, W, q, chunks=1))   # “训练引擎”：一次算完
+    lp_infer = log_softmax(logits(h, W, q, chunks=8))   # “推理引擎”：分 8 段累加
+    gap[name] = np.abs(lp_train - lp_infer)[np.arange(N), tok]
+
+# 1) 两种格式 1 之后的下一个数：BF16 是 1 + 2^-7，FP16 是 1 + 2^-10，差 8 倍
+assert bf16(np.float32(1 + 2 ** -7)) == np.float32(1 + 2 ** -7)
+assert bf16(np.float32(1 + 2 ** -9)) == 1.0      # 比 2^-7 的一半还小，舍掉
+assert np.spacing(np.float16(1)) == 2 ** -10
+# 2) 同样的权重、只换累加顺序，BF16 下采样 token 的 log 概率差距是 FP16 的数倍
+assert gap["bf16"].mean() > 5 * gap["fp16"].mean()
+# 3) logits 的最大值在 13 左右，远小于 FP16 的 65504：这一步没有溢出的风险
+assert np.abs(logits(h, W, fp16, 1)).max() < 100
+print("平均 |Δlog π|：BF16 %.4f，FP16 %.4f" % (gap["bf16"].mean(), gap["fp16"].mean()))
+```
+
+这个模拟里 BF16 的平均差距约 0.013，FP16 约 0.0016，差约 8 倍，和尾数位数之差一致。真实引擎里差距还来自 attention kernel、采样前的处理等，量级要实测。
+
+**怎么选**：
+
+| 做法 | 改什么 | 偏差 | 代价 |
+|---|---|---|---|
+| 只重算 π_θold | PPO 比率的分母 | 有，随不一致增大 | 一次额外前向 |
+| token 级 TIS | 每个 token 乘 min(ρ_t, C) | 有，C 取多大都去不掉 | 很小 |
+| 序列级 TIS | 每条回答乘 min(ρ, C) | C 越小越大 | ρ 随长度指数波动，C 难调 |
+| 序列级 MIS / 几何平均 MIS | ρ 超界的回答整条丢掉 | 有，换来对数值错误样本的鲁棒 | 丢样本，要监控丢弃比例 |
+| FP16 | 从源头缩小不一致 | 不改估计量 | loss scaling，范围窄 |
+
+这几条可以叠加：精度从源头缩小差距，重要性权重处理剩下的部分。
+
 ## 6 混合精度
 
 出处：Micikevicius 等，arXiv 1710.03740；Kalamkar 等，arXiv 1905.12322。
@@ -1022,7 +1296,7 @@ print("ok", round(float(lost), 3), float(f16(w32)))
 
 ### 6.6 RL 里的精度问题
 
-推理引擎和训练引擎的算子实现、精度、并行切分不同，同一个 token 的对数概率会有差异。常见做法是用训练引擎重算旧策略的对数概率，再算重要性比率。现象、排查和处理见 [03 章第 8 节坑 6](../03-grpo-family/README.md#8-工程细节与常见坑)，这里不重复。
+推理引擎和训练引擎的算子实现、精度、并行切分不同，同一个 token 的对数概率会有差异。常见做法是用训练引擎重算旧策略的对数概率，再算重要性比率；这只修好了 PPO 比率的分母，样本仍来自推理引擎的分布，修正方法和 BF16 换 FP16 的讨论见第 5.7 节。现象和排查见 [03 章第 8 节坑 6](../03-grpo-family/README.md#8-工程细节与常见坑)。
 
 ## 7 工程细节与常见坑
 
@@ -1132,6 +1406,8 @@ print("ok", round(float(lost), 3), float(f16(w32)))
 - [ ] 说出 FSDP 的 FlatParameter、三次通信、分片因子，以及 FSDP2 的变化
 - [ ] 讲清 3D-HybridEngine 的分组为什么能零冗余，比较共卡和分离部署
 - [ ] 写出 FP16 的最大值、最小正规数、下溢阈值，说出 loss scaling 的顺序和动态规则
+- [ ] 说出 Muon 的更新规则、为什么乘 0.2·√max(n, m)、每参数字节数和 ZeRO-1 下要多做什么，以及 QK-Clip 怎么缩放权重
+- [ ] 说清只重算 π_θold 为什么不够，写出序列级 IS、token 级 TIS、序列级 MIS 的权重，说出 token 级修正为什么有偏、BF16 换 FP16 的理由和代价
 - [ ] 说出至少五个训练显存或吞吐的坑，以及每个的现象和排查方法
 
 ## 资料
@@ -1149,6 +1425,13 @@ print("ok", round(float(lost), 3), float(f16(w32)))
 - PyTorch 文档，[Automatic Mixed Precision](https://docs.pytorch.org/docs/stable/amp.html)（GradScaler 默认参数、BF16 模型换 FP16 的提醒）和 [CUDA semantics](https://docs.pytorch.org/docs/stable/notes/cuda.html)（缓存分配器、`expandable_segments`），2026-11 查阅
 - PyTorch 源码，[`torch/amp/grad_scaler.py`](https://github.com/pytorch/pytorch/blob/main/torch/amp/grad_scaler.py) 和 [`torch/distributed/fsdp/_fully_shard/_fully_shard.py`](https://github.com/pytorch/pytorch/blob/main/torch/distributed/fsdp/_fully_shard/_fully_shard.py)（FSDP2 的 DTensor 分片与 `reshard_after_forward`），main 分支，2026-11 查阅
 - Megatron-LM 源码，[`megatron/training/arguments.py`](https://github.com/NVIDIA/Megatron-LM/blob/main/megatron/training/arguments.py)（BF16 下梯度 FP32 累加），main 分支，2026-11 查阅
+- Jordan 等，[Muon: An optimizer for hidden layers in neural networks](https://kellerjordan.github.io/posts/muon/)，博客，2024-12-08（Newton-Schulz 系数、哪些参数用 Muon、FLOPs 开销）
+- Liu 等，[Muon is Scalable for LLM Training](https://arxiv.org/abs/2502.16982)，arXiv 2502.16982，2025-02（2.2 节 weight decay 与更新 RMS 对齐、引理 1、式 4，2.3 节 Distributed Muon 与显存、通信）
+- Kimi Team，[Kimi K2: Open Agentic Intelligence](https://arxiv.org/abs/2507.20534)，arXiv 2507.20534，2025-07（2.1 节 MuonClip 与 QK-Clip、算法 1）
+- Yao 等，Your Efficient RL Framework Secretly Brings You Off-Policy RL Training，Notion 博客，2025-08（token 级 TIS；正文未能直接打开，按 Qi 等和 Liu、Li 等的引用核对）
+- Liu、Li 等，[When Speed Kills Stability: Demystifying RL Collapse from the Training-Inference Mismatch](https://richardli.xyz/post/rl-collapse-training-inference/)，博客，2025-09-17（token 级修正的偏差、序列级 MIS 与几何平均 MIS、经验观察），2026-12 查阅
+- Qi 等，[Defeating the Training-Inference Mismatch via FP16](https://arxiv.org/abs/2510.26788)，arXiv 2510.26788，2025-10（式 5 到式 10，BF16 与 FP16 的位数对比，表 3 的 C）
+- verl，[Rollout Correction 文档](https://verl.readthedocs.io/en/latest/algo/rollout_corr.html)，2026-12 查阅
 - verl，[GitHub README](https://github.com/verl-project/verl)，2026-11 查阅
 - OpenRLHF，[GitHub README](https://github.com/OpenRLHF/OpenRLHF)，2026-11 查阅
 - slime，[GitHub README](https://github.com/THUDM/slime) 和 [Delta Weight Sync 文档](https://github.com/THUDM/slime/blob/main/docs/en/advanced/delta-weight-sync.md)，2026-11 查阅

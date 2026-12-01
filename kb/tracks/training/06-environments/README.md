@@ -16,7 +16,7 @@
 
 面试常问：环境要满足什么条件，怎么做到可复现，SWE-smith 一类工作怎么降低构建和存储成本，用户模拟器怎么建、它的错误率对奖励有什么影响，环境 bug 怎么发现，环境规模上去以后要多少并发。
 
-本章只讲训练视角。沙箱的隔离、权限和审批实现见 [harness/03](../../harness/03-sandbox-permissions/README.md)；τ-bench 的判分和双控设定见 [evaluation/04 第 4.1 节](../../evaluation/04-benchmarks/README.md#41-τ-bench-到-τ²-bench)，pass^k 的估计见 [evaluation/01 的 eval-design-004](../../evaluation/01-eval-design/questions.md#eval-design-004-每题跑-n-次成功-c-次怎么估计-passk为什么不能用-pk)。
+本章只讲训练视角。沙箱的隔离、权限和审批实现见 [harness/03](../../harness/03-sandbox-permissions/README.md)；τ-bench 的判分和双控设定见 [evaluation/04 第 4.1 节](../../evaluation/04-benchmarks/README.md#41-τ-bench-到-τ²-bench)，pass^k 的估计见 [core/09 的 core-eval-007](../../../core/09-evaluation/questions.md#core-eval-007-为什么-cckcnk-是-passk-的无偏估计而-pk-会估高)。
 
 学完你应该能：
 

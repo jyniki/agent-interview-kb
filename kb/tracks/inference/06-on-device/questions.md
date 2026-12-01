@@ -6,6 +6,8 @@
 - level: 1
 - tags: [inference]
 
+<details><summary>答案</summary>
+
 **一句话答案**：内存（权重加 KV 要放进和系统共用的 DRAM）、延迟（batch=1 的 Decode 受内存带宽限制）、功耗（每 token 能耗随参数量增长）和发热（持续负载会降频）。
 
 **要点**：
@@ -21,9 +23,13 @@
 **易错点**：
 - 只算权重不算 KV。端侧小模型在几千 token 上下文时 KV 就能和 INT4 权重相当。
 
+</details>
+
 ## infer-device-002 现场估算：Qwen3-1.7B（28 层、8 个 KV 头、head_dim 128）按 Q4_K 约 4.5 bit/权重量化，4K 上下文、BF16 KV，在 12 GB 手机上要多少内存，能否控制在 DRAM 的 10% 以内
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：Q4_K 按 4.5 bit/权重算，权重约 0.96 GB；每 token KV 112 KiB，4K 上下文约 0.47 GB；合计约 1.43 GB，超过 12 GB 设备 10% 的预算。
 
@@ -45,9 +51,13 @@
 **易错点**：
 - 以为“模型小一半，KV 也小一半”。KV 只和层数、KV 头数、head_dim、上下文长度有关。
 
+</details>
+
 ## infer-device-003 llama.cpp、MLC LLM、ExecuTorch 怎么选
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：llama.cpp 用 GGUF 单文件、后端覆盖广，适合桌面和跨平台；MLC LLM 基于 TVM 编译，有移动和浏览器 SDK；ExecuTorch 从 PyTorch 导出，便于接 NPU。
 
@@ -66,9 +76,13 @@
 **易错点**：
 - 背一套“哪个最快”的排名。性能和设备、模型、量化格式强相关，要实测。
 
+</details>
+
 ## infer-device-004 NPU、GPU、CPU 怎么取舍
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：NPU 能效最高但算子覆盖有限、工具链绑定厂商；GPU 通用、Prefill 快但更耗电发热；CPU 兼容性最好但 Prefill 慢。Decode 受带宽限制时三者差距变小，NPU 主要优势是省电。
 
@@ -84,9 +98,13 @@
 **易错点**：
 - 默认“NPU 一定最快”。没核对算子支持和真机数据前不能下结论。
 
+</details>
+
 ## infer-device-005 端侧小模型怎么得到：蒸馏和剪枝
 - level: 2
 - tags: [inference, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：蒸馏让小模型匹配大模型在高温 softmax 下的软目标；剪枝从大模型裁掉层、宽度、头或 MLP 维度再蒸馏恢复，所需训练数据远少于从头训练。
 
@@ -103,9 +121,13 @@
 **易错点**：
 - 只用 MMLU 评估端侧小模型。小模型的短板常在指令遵循和工具调用格式。
 
+</details>
+
 ## infer-device-006 设计一个端侧 Agent 的端云路由
 - level: 3
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：先在本地做敏感信息检测和难度判断：涉及本地隐私或离线时强制本地，简单单步任务留本地，复杂规划、长上下文、需要联网工具的送云端；端侧结果置信度低或校验失败再升级，上传前做最小化和脱敏。
 
@@ -124,9 +146,13 @@
 **易错点**：
 - 只按难度路由，忘了隐私是硬约束，必须在路由前判断。
 
+</details>
+
 ## infer-device-007 估算题：有效内存带宽 50 GB/s 的手机上，1.7B 模型按 4.5 bit/权重量化、每 token KV 112 KiB，batch=1 时 Decode 每秒最多几个 token，4K 上下文时呢
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每步读一遍权重和全部 KV，tokens/s ≈ 带宽 / 每步字节。只读 0.96 GB 权重约 52 token/s；4K 上下文加 0.47 GB KV，约 35 token/s。都是上限。
 
@@ -144,9 +170,13 @@
 **易错点**：
 - 用算力（TOPS）估 Decode 速度。batch=1 的 Decode 由读取字节决定。
 
+</details>
+
 ## infer-device-008 剪枝加蒸馏为什么比从头训练小模型省数据，Minitron 怎么做
 - level: 2
 - tags: [inference, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：剪后的模型继承了大模型的大部分权重，重训只需让剩下的结构重新配合。Minitron 用前向激活给头、神经元、通道和层打分后剪枝，再只用 logits 的 KL 蒸馏重训。
 
@@ -163,9 +193,13 @@
 **易错点**：
 - 把“每个模型少 40 倍 token”说成“整个模型族省 40 倍算力”。
 
+</details>
+
 ## infer-device-009 估算题：端侧延迟 0.6 s、云端延迟 1.2 s、端侧不计费，先本地试再上云的级联要求端侧成功率多高才比全部上云快
 - level: 3
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：级联期望延迟 t_l + (1−p)·t_c，小于 t_c 要求 p > t_l / t_c = 0.5。成本上端侧不计费时省下的比例就是 p。前提是端侧错误能被校验出来。
 
@@ -182,3 +216,5 @@
 
 **易错点**：
 - 只算成本不算延迟：端侧失败的请求多付了一次端侧时间。
+
+</details>

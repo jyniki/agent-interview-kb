@@ -134,7 +134,9 @@ L_模型 = λ · c · W_调用 = λ · W_轮次里花在模型上的时间    �
 每轮成本 = Σ_调用类型 f · c · 单次成本                      （f 是这类调用覆盖的轮次比例）
 ```
 
-Anthropic 的文档给出的倍数是：5 分钟 TTL 的缓存写入是基础输入价的 1.25 倍，1 小时 TTL 是 2 倍，缓存读取一般是 0.1 倍（个别模型更低，以文档为准）。本章用 m_w = 1.25、m_r = 0.1。
+Anthropic 的文档给出的倍数是（[Pricing](https://platform.claude.com/docs/en/about-claude/pricing)，2026-12 查阅）：5 分钟 TTL 的缓存写入是基础输入价的 1.25 倍，1 小时 TTL 是 2 倍。缓存读取在多数模型上是 0.1 倍，但新一些的模型更低：Claude Opus 5.5 和 Sonnet 5.5 是 0.05 倍，Claude Fable 5.1、5.2 和 Mythos 5.1、5.2 是 0.025 倍。本章用 m_w = 1.25、m_r = 0.1 做例子，公式对任何倍数都成立，换模型时把 m_r 换成那个模型的值。
+
+**分词器也会改变估算**。同一个文档还说，Claude 4.7 及以后的模型用新的分词器，同样的文本大约多出 30% 的 token，具体多少取决于内容。所以换模型时，按旧模型测得的 I、S、O 不能直接沿用，要用新模型的 token 计数重测；单价降了，token 数可能涨了，两者要一起算。
 
 **盈亏点（推导）**。只看 S 这一段：不用缓存时成本是 S，用缓存时是 S · [h·m_r + (1−h)·m_w]。缓存省钱的条件是方括号小于 1：
 
@@ -692,6 +694,7 @@ flowchart LR
 - Little，[A Proof for the Queuing Formula: L = λW](https://doi.org/10.1287/opre.9.3.383)，*Operations Research* 9(3):383–387，1961（第 3.1 节的 L = λW）
 - Dean 和 Barroso，[The Tail at Scale](https://cacm.acm.org/research/the-tail-at-scale/)，*Communications of the ACM* 56(2):74–80，2013（1% 慢请求与 100 路扇出、对冲请求；第 3.4 节）
 - Anthropic，[Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)，2026-11 查阅（缓存写入 1.25×（5 分钟）/ 2×（1 小时）、读取 0.1× 的倍数，5 分钟默认 TTL，可缓存最小长度按模型不同）
+- Anthropic，[Pricing](https://platform.claude.com/docs/en/about-claude/pricing)，2026-12 查阅（多数模型缓存读取 0.1×，Opus 5.5 和 Sonnet 5.5 为 0.05×，Fable 5.1/5.2 和 Mythos 5.1/5.2 为 0.025×；Claude 4.7 及以后的分词器同样文本约多 30% token）
 - Anthropic，[Rate limits](https://platform.claude.com/docs/en/api/rate-limits)，2026-11 查阅（RPM、ITPM、OTPM；默认 ITPM 只计未缓存输入和缓存写入）
 - Anthropic，[Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)，2024-12-19（先找最简单的方案）
 - Yao 等，[τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains](https://arxiv.org/abs/2406.12045)，arXiv 2406.12045，2024-06（pass^k 的定义与无偏估计；v1 日期 2024-06-17）

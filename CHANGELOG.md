@@ -2,6 +2,66 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。题号和章节 ID 的变动会单独列出，因为它们影响用户的学习记录。
 
+## [Unreleased]
+
+## [0.4.0] - 2026-12-01
+
+整体审查后的一次治理：学习教练修 bug、补功能，校验工具不再漏报，补 2025–26 年面试常问的内容，题目答案改为折叠，配图全部由脚本生成。用户数据格式兼容 0.3.x，旧数据直接可用。
+
+### 学习教练（skill 0.4.0）
+
+边界情况审查后的修正和新功能：
+
+
+- **修复**：`--skip` 写方向名或 `core`、`design` 时不生效；`undo` 后新建的自记题会重用题号、串改历史；一周 7 天都设为复习日时 `plan` 死循环；`events.jsonl` 有坏行时直接抛出 Python 报错；同一天排两章时 `today` 分钟数算错；`mock` 会抽到没学过的章节；`show` 查不了自记题；刚组完的卷在 `mock-report --list` 里看不到；改方向后已学章节从 `stats` 里消失；可以记未来日期；面试日期能早于开始日期；`stats` 的连续天数在当天练之前显示 0。
+- **排期**：面试前 7 天，已“退休”的题重新进入复习（受每日复习上限约束）。学完一章当天的作答不计入连续达标。`plan.json` 按天记录每章分到的分钟数，落后时从今天重新分配。
+- **新命令**：`profile set`（只改指定字段，中途改面试日期不用全部重填）、`pause --from D --to D`（暂停期间不提示落后）、`doctor`（列出数据文件的所有问题，带行号）、`export --all --out FILE`（画像、计划、日志备份成一个 JSON）。
+- **其他**：`debrief --score` 改为必填；`mock -n` 至少为 1；写日志和撤销时加文件锁；环境变量 `AIKB_TODAY` 可固定“今天”，只供测试用。
+- **新字段**：`profile.json` 的 `pauses`；`plan.json` 的 `chapters[].days`；`today` 的 `paused`、`reviews[].resurfaced`；`stats` 的 `practiced_today`；`show` 的 `custom`、`note`。
+
+### 内容
+
+- **新增**：
+  - 线性、混合、稀疏注意力（core/01 §3.7–3.9，inference/08 §4.4 的 KV 账）。
+  - Blackwell（core/15 §2.8）。
+  - FP4：NVFP4 与 MXFP4（inference/04 §4.4）。
+  - 训推概率不一致及 TIS、MIS 修正（training/07 §5.7）。
+  - RLVR 的熵动态（training/03 §4.5）。
+  - Muon 与 MuonClip（training/07 §2.6）。
+  - 推理长度控制和按 effort 路由（core/05 §2.4，harness/05）。
+- **更新**：
+  - MCP 2026-07-28：Streamable HTTP 去掉 `Last-Event-ID` 续传，新增 `ttlMs`、`cacheScope`，资源不存在的错误码改为 -32602，Tasks 移入扩展。
+  - Claude 价格和缓存读取倍率按 2026-12 官方价格页更新，并注明新 tokenizer 同样文本约多 30% token。
+  - 核实 SWE-bench Verified 审计和 Terminal-Bench 2.0 的数字。
+- **修正**：
+  - GRPO 题目和正文的矛盾：β > 0 时组内奖励全相同只剩 KL 梯度。
+  - 训推不一致原来只写了“重算 π_old”，补全。
+  - PCIe 和 NVLink 带宽标明双向合计。
+- **题库**：
+  - 从 542 道增加到 573 道。
+  - GRPO 章从 5 道补到 12 道。
+  - harness 和评测方向每章补 1 道 L1 热身题。
+  - 手撕题新增 2 道 L3（分块注意力加 online softmax、paged KV 块表），参考实现 28 份。
+- **题号变动**：没有删除或重编题号。`eval-design-004` 和 `core-design-008` 改了题目角度，避免和别章重复，题号保留，旧的作答记录仍对应这两题。
+
+### 阅读
+
+- 题目答案折叠在 `<details>` 里，在 GitHub 上可以先闭卷作答。
+- 新增通用层和四个方向的索引页，知识地图加了带链接的阅读顺序表；README 新增“从哪开始”（用 agent、只读、按背景和 6 周时间）、术语速查。
+- 许可证写清楚：正文和图用 CC BY-SA 4.0，代码块、手撕题参考实现和脚本用 MIT。
+- README 改正“不需要第三方包”（知识库代码需要 numpy）；“都核对过”的说法改为如实描述校验范围。
+- 21 张配图全部由 `tools/diagrams/build.py` 生成，最小字号 12；总览图里的数字从仓库现状算出。
+
+### 工具与 CI
+
+- `tools/check_all.sh` 一条命令跑完全部检查（`--fast` 跳过代码示例），CI 调用同一个脚本。
+- 链接检查覆盖同文件锚点、带标题的链接、引用式链接和 HTML 的 `href`、`src`；题目格式检查空要点、空追问链、重复标签、重复章节 ID、未登记的章节目录；`check_docs` 覆盖设计题。
+- SVG 改为解析 XML 后按白名单检查。
+- `run_snippets.py` 支持 Python 3.9，可并行，支持按文件、行号或 `--changed` 运行。
+- 隐私钩子不区分大小写，新增 `commit-msg` 钩子，`--all` 扫描历史提交的作者和提交信息。
+- CI 在 Python 3.9、3.11、3.12 上跑单元测试并试装 `install.sh`，设置 `permissions: contents: read`；每周链接检查失败时开 issue。
+- 新增 `tests/test_tools.py`；单元测试共 91 个。
+
 ## [0.3.1] - 2026-12-01
 
 在 Claude Code、Codex、dsh 三个 agent 里按“定制计划 → 今天学什么 → 闭卷练习 → 记错撤销 → 模拟面试 → 面后复盘 → 周报”走查学习教练后的修正。用户数据格式不变，0.3.0 的数据直接可用；0.3.0 里组卷没有记下的场次，补记分时会报错，用 `mock` 重新组一场。
@@ -63,3 +123,7 @@
 - `tools/run_snippets.py`：逐段运行知识库里的 Python 代码块和手撕题参考实现（各自独立的子进程，只允许标准库和 numpy）。
 - `tools/check_links.py`：检查外部链接，CI 每周运行一次。
 - 单元测试、CI、隐私检查钩子、安装脚本、issue 与 PR 模板。
+
+[Unreleased]: https://github.com/jyniki/agent-interview-kb/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/jyniki/agent-interview-kb/compare/v0.2.0...v0.4.0
+[0.2.0]: https://github.com/jyniki/agent-interview-kb/releases/tag/v0.2.0

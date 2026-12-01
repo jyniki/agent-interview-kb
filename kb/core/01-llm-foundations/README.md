@@ -1,6 +1,6 @@
 # LLM 与 Transformer 基础
 
-> 层级：通用层 · 预计 240 分钟 · 题目：[questions.md](questions.md)
+> 层级：通用层 · 预计 270 分钟 · 题目：[questions.md](questions.md)
 > 前置：无。这是通用层的第一章。
 > 后续：[11 后训练入门](../11-post-training-basics/README.md)、[inference/01 KV Cache 与显存估算](../../tracks/inference/01-kv-cache-memory/README.md)
 
@@ -14,6 +14,7 @@ Agent 岗的面试常从模型本身问起：一段文字怎么变成 token，�
 
 - 写出 BPE 的训练和编码算法，说清编码为什么要按合并顺序，以及词表大小对序列长度、嵌入参数、低频 token 的影响；
 - 从点积的方差推出 √d_k 缩放，写出带因果 mask 的多头注意力，算出 MHA、MQA、GQA 的参数和 KV 大小；
+- 写出线性注意力和 Gated DeltaNet 的递推式，说清混合线性层和 DSA 稀疏注意力各省了什么、丢了什么；
 - 推导 RoPE 的内积只依赖相对位置，用“波长”解释它为什么外推失败，以及 PI、NTK、YaRN 各改了哪些频率；
 - 说清 Pre-LN 和 Post-LN 的区别、RMSNorm 和 SwiGLU 改了什么；
 - 从模型 config 数出参数量并和官方数字对上，估算每 token 的 FLOPs 和训练算力 C ≈ 6ND；
@@ -382,6 +383,176 @@ assert np.allclose(attn_nomask(x)[perm], attn_nomask(x[perm]))
 ```
 
 结果：d_k = 512 时，不缩放的最大注意力权重平均 0.93，熵 0.18，雅可比的绝对值和约 0.20；缩放后最大权重约 0.11，熵约 3.68（64 个键的均匀分布熵是 ln 64 ≈ 4.16），雅可比约 1.92，大了近 10 倍。缩放后的统计量在 d_k = 64 和 512 下几乎一样，这就是“方差回到 1、和维度无关”的效果。
+
+### 3.7 线性注意力：把 KV 压成一个固定大小的状态
+
+前面几种结构都只减少 KV 头数，KV 仍然随长度 T 线性增长，打分仍然是 T × T。线性注意力换了一条路：去掉 softmax，用矩阵乘法的结合律把计算重新排一遍。
+
+去掉 softmax 后，因果注意力的输出是
+
+```text
+o_t = Σ_{j≤t} (q_t · k_j) v_j = ( Σ_{j≤t} v_j k_jᵀ ) q_t = S_t q_t
+S_t = S_{t−1} + v_t k_tᵀ                         S_t: (d_v, d_k)
+```
+
+S_t 是一个 d_v × d_k 的矩阵，叫状态（state）。它把前 t 个 token 的全部 K、V 压在一起。推理时每步只更新这个矩阵，读写量和 T 无关；训练时按 `(Q Kᵀ ⊙ M) V` 的平行形式算，M 是下三角 mask。两种写法结果一样（第 3.9 节代码核对）。
+
+代价也从这个式子里看得出来：d_k 维的键空间最多只有 d_k 个互相正交的方向。写进去的键值对远多于 d_k 时，它们在 S 里互相叠加，按某个键读回来的值是一堆旧值的混合。softmax 注意力保留了每个 token 的 K、V，没有这个上限。这就是线性注意力做精确检索（大海捞针、按原话回忆）偏弱的原因。Gated DeltaNet 论文摘要的说法是，线性 Transformer 在检索和长上下文任务上一直吃力。
+
+**delta 规则和门控。** 纯累加的 S_t 只会加、不会改。Gated DeltaNet（Yang、Kautz、Hatamizadeh，arXiv 2412.06464，ICLR 2025）把两种改进合在一起。论文第 2 节分别写出两者，第 3.1 节式 (10) 合并：
+
+```text
+Mamba2（门控）：     S_t = α_t S_{t−1} + v_t k_tᵀ
+DeltaNet（delta）：  S_t = S_{t−1} (I − β_t k_t k_tᵀ) + β_t v_t k_tᵀ
+Gated DeltaNet：     S_t = S_{t−1} · α_t (I − β_t k_t k_tᵀ) + β_t v_t k_tᵀ        o_t = S_t q_t
+```
+
+- α_t ∈ (0, 1) 由输入算出，控制整个状态衰减多少。α_t → 0 时一步清空旧记忆。
+- β_t ∈ (0, 1) 是写入强度。把 delta 式展开，S_t = S_{t−1} − β_t (S_{t−1} k_t − v_t) k_tᵀ，正好是对 ½‖S k_t − v_t‖² 走一步梯度下降、步长 β_t。所以 delta 规则是“先读出这个键当前存的值，再朝新值改一步”。k_t 归一化、β_t = 1 时，旧值被完整替换成新值。
+- 论文摘要的概括是：门控负责快速擦除，delta 规则负责定点更新，两者互补。α_t → 1 时退化成 DeltaNet。
+
+**Kimi Delta Attention（KDA）。** Kimi Linear（Kimi Team，arXiv 2510.26692，2025-10）第 3 节式 (1) 把 Gated DeltaNet 的标量门换成按通道的门：α_t ∈ [0, 1]^{d_k}，写成 Diag(α_t)，每个键维度有自己的遗忘速度。论文第 1 节说 Gated DeltaNet 是“粗粒度的按头遗忘门”。注意 Kimi 论文的状态是 d_k × d_v，和 Gated DeltaNet 的写法互为转置，读公式时别对错。
+
+**lightning attention。** MiniMax-01（MiniMax，arXiv 2501.08313，2025-01）第 2.2.1 节：lightning attention 是 TransNormer 线性注意力的 IO 感知实现。纯递推形式无法并行，平行形式的因果 mask 又要做前缀和（cumsum），很慢。它的做法是分块：块内用左乘 `(Q_b K_bᵀ ⊙ M) V_b`，块间用右乘 `Q_b · KV`，KV 是前面所有块累加的 `Σ K_bᵀ V_b`。复杂度 O(nd² + nBd)，B 是块大小，训练用 B = 256。论文的推导省略了归一化和门控，第 3.9 节代码也只核对省略后的形式。
+
+### 3.8 混合层与稀疏注意力：线性层负责压缩，全注意力层负责检索
+
+纯线性注意力检索弱，纯全注意力 KV 大。2025 年的几个模型都用同一个折中：大部分层是线性注意力，每隔几层放一个全注意力层。下表的层数和布局都来自官方 config 或论文，2026-12 查阅：
+
+| 模型 | 线性层 | 全注意力层 | 布局 | 出处 |
+|---|---|---|---|---|
+| Qwen3-Next-80B-A3B | Gated DeltaNet | Gated Attention（16 个查询头、2 个 KV 头、head_dim 256） | 48 层 = 12 × (3 个 Gated DeltaNet + 1 个 Gated Attention) | 模型卡与 config.json（`full_attention_interval` 4） |
+| Kimi-Linear-48B-A3B | KDA | MLA，不加位置编码（NoPE） | 3:1；config 里 27 层，全注意力层是第 4、8、…、24、27 层，共 7 层 | 论文第 4 节、config.json 的 `linear_attn_config` |
+| MiniMax-Text-01 | lightning attention | softmax 注意力（GQA，8 个 KV 头） | 80 层，每 7 个 lightning 层后接 1 个 softmax 层，共 70 + 10 | 论文第 1、2 节，config.json 的 `attn_type_list` |
+
+三个值得说清的细节：
+
+- **为什么要留全注意力层。** MiniMax-01 第 2.2.2 节说纯 lightning attention 的检索能力有限，所以每 8 层换一个 softmax 层。Kimi Linear 第 5.2 节 Table 1 消融了比例：3:1 的验证困惑度最低，7:1 训练困惑度相当、验证更差。
+- **位置信息放在哪里。** Kimi Linear 的 MLA 层全部不用位置编码，论文第 4 节说 KDA 层是“主要的位置感知算子”。线性层的递推本身有先后顺序，门控衰减又让近处的信息权重更大，这和 RoPE 的长程衰减作用相近（这是本章的解释，不是论文原话）。
+- **KV 只看全注意力层。** 线性层每层的状态大小固定，不随 T 增长；只有全注意力层的 KV 随 T 增长。长度足够长时，KV 约等于“全注意力层占比 × 同结构全注意力模型的 KV”。Kimi Linear 摘要报告 KV Cache 最多减少 75%，正好是 3:1 时去掉的那 3/4；1M 上下文的 Decode 吞吐最多是全 MLA 的 6 倍。推理侧的账见 [inference/08 第 4.4 节](../../tracks/inference/08-long-context-serving/README.md#44-混合线性注意力只有全注意力层的-kv-随长度增长)。
+
+**稀疏注意力：不改状态，只少算。** DeepSeek-V3.2（DeepSeek-AI，arXiv 2512.02556，2025-12）走的是另一条路。第 2.1 节的 DeepSeek Sparse Attention（DSA）由两部分组成：
+
+```text
+闪电索引器：  I_{t,s} = Σ_{j=1..H^I} w^I_{t,j} · ReLU(q^I_{t,j} · k^I_s)      （式 1）
+选择：        对每个查询 t，只取 I_{t,s} 最大的 k 个 s，主注意力只在这 k 个 KV 上算
+```
+
+- 索引器头数 H^I 很少，可以用 FP8 实现；ReLU 是为了吞吐。config 里 `index_n_heads` 64、`index_head_dim` 128、`index_topk` 2048，论文第 2.1.1 节也写每个查询选 2,048 个 KV。
+- 第 2.3 节：主注意力从 O(L²) 降到 O(Lk)；索引器本身仍是 O(L²)，但计算量比 MLA 小得多。
+- DSA 建在 MLA 的 MQA 模式上（每个潜向量被所有查询头共享），是 DeepSeek-V3.1-Terminus 唯一的结构改动。训练分两步：先冻住主模型，用 KL 损失让索引器拟合主注意力的分布（论文报告 1,000 步、约 2.1B token）；再打开 top-k 选择训练全部参数。
+- 名字容易混：DSA 的“闪电索引器”（lightning indexer）和 MiniMax 的 lightning attention 没有关系。
+
+稀疏注意力和线性注意力的根本区别：**DSA 不省 KV 显存**。每个 token 的潜向量仍然全部缓存，下一个查询可能选中任何一个历史位置。它省的是每步的注意力计算和读取量（只读选中的 k 个）。线性注意力省的是显存，代价是把历史压成固定大小后丢掉了细节。
+
+### 3.9 实现：线性注意力、delta 规则、分块和 top-k 稀疏
+
+下面的代码验证五件事：线性注意力的递推和平行形式相等；lightning 式分块和逐步递推相等；delta 规则是一步梯度下降，β = 1 时替换旧值；写入的键值对多于 d_k 时读回误差变大，delta 比纯累加好；top-k 稀疏注意力在 k 覆盖全部历史时等于稠密注意力。
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+T, d_k, d_v = 64, 16, 16
+
+
+def softmax(x):
+    e = np.exp(x - x.max(-1, keepdims=True))
+    return e / e.sum(-1, keepdims=True)
+
+
+# 1) 线性注意力：o_t = S_t q_t，S_t = Σ_{j≤t} v_j k_jᵀ 是 (d_v, d_k) 的固定大小状态
+Q, K, V = rng.standard_normal((3, T, d_k))
+parallel = np.tril(Q @ K.T) @ V                    # 平行形式 (QKᵀ ⊙ M) V，形状 (T, d_v)
+S = np.zeros((d_v, d_k))
+rec = []
+for t in range(T):                                 # 递推形式：每步只更新一个 d_v × d_k 的矩阵
+    S = S + np.outer(V[t], K[t])
+    rec.append(S @ Q[t])
+assert np.allclose(parallel, np.array(rec))
+assert S.size == d_v * d_k                         # 状态大小和 T 无关；softmax 的 KV 是 2·T·d_k 个元素
+
+# 2) lightning attention 的分块（MiniMax-01 Algorithm 1，省略归一化和门控）：
+#    块内左乘 (Q_b K_bᵀ ⊙ M) V_b，块间右乘 Q_b · KV，KV 累加前面所有块的 K_bᵀ V_b
+B = 16
+KV = np.zeros((d_k, d_v))
+out = np.zeros((T, d_v))
+for s in range(0, T, B):
+    Qb, Kb, Vb = Q[s:s + B], K[s:s + B], V[s:s + B]
+    out[s:s + B] = np.tril(Qb @ Kb.T) @ Vb + Qb @ KV
+    KV += Kb.T @ Vb
+assert np.allclose(out, parallel)
+
+
+# 3) Gated DeltaNet 式 (10)：S_t = S_{t−1} · α(I − β k kᵀ) + β v kᵀ；alpha=1 就是 DeltaNet
+def delta(S, k, v, beta, alpha=1.0):
+    return S @ (alpha * (np.eye(len(k)) - beta * np.outer(k, k))) + beta * np.outer(v, k)
+
+
+k = rng.standard_normal(d_k)
+k /= np.linalg.norm(k)
+v1, v2 = rng.standard_normal((2, d_v))
+S_add = np.outer(v1, k) + np.outer(v2, k)          # 纯累加：同一个键写两次
+assert np.allclose(S_add @ k, v1 + v2)             # 读出来是两次的和，旧值没被覆盖
+S_del = delta(delta(np.zeros((d_v, d_k)), k, v1, 1.0), k, v2, 1.0)
+assert np.allclose(S_del @ k, v2)                  # delta 规则 β=1：旧值被替换成新值
+S0, beta = rng.standard_normal((d_v, d_k)), 0.3
+assert np.allclose(delta(S0, k, v1, beta), S0 - beta * np.outer(S0 @ k - v1, k))   # 一步梯度下降
+assert np.allclose(delta(S0, k, v1, 1.0, alpha=0.0), np.outer(v1, k))           # α=0：清空旧记忆
+
+
+# 4) 容量：d_k 维的键最多 d_k 个正交方向。写入 n 个随机键值对，再按键逐个读回，看相对误差
+def recall_err(n, rule):
+    Ks = rng.standard_normal((n, d_k))
+    Ks /= np.linalg.norm(Ks, axis=1, keepdims=True)
+    Vs = rng.standard_normal((n, d_v))
+    S = np.zeros((d_v, d_k))
+    for kk, vv in zip(Ks, Vs):
+        S = S + np.outer(vv, kk) if rule == "add" else delta(S, kk, vv, 1.0)
+    return np.mean(np.linalg.norm(Ks @ S.T - Vs, axis=1) / np.linalg.norm(Vs, axis=1))
+
+
+Qo = np.linalg.qr(rng.standard_normal((d_k, d_k)))[0]          # d_k 个正交键：两种规则都能完美读回
+S = np.zeros((d_v, d_k))
+Vo = rng.standard_normal((d_k, d_v))
+for kk, vv in zip(Qo, Vo):
+    S = S + np.outer(vv, kk)
+assert np.allclose(Qo @ S.T, Vo)
+e_add, e_del = recall_err(4 * d_k, "add"), recall_err(4 * d_k, "delta")
+assert recall_err(4, "delta") < 0.3 < 1.0 < e_del < e_add     # 键越多越糊，delta 比纯累加好
+# softmax 注意力保留每个 token 的 K、V：查询和第 10 个键对齐时，几乎原样取回它的值
+Ks = rng.standard_normal((4 * d_k, d_k))
+Vs = rng.standard_normal((4 * d_k, d_v))
+o = softmax(4 * Ks[10] @ Ks.T) @ Vs
+assert np.linalg.norm(o - Vs[10]) / np.linalg.norm(Vs[10]) < 1e-6
+
+
+# 5) DSA 式 top-k 稀疏：索引器打分，只在分数最高的 k 个历史位置上做 softmax 注意力
+def sparse_attn(q, K, V, idx_score, k):
+    keep = np.argsort(-idx_score)[:k]
+    return softmax(q @ K[keep].T / np.sqrt(len(q))) @ V[keep], keep
+
+
+q = rng.standard_normal(d_k)
+dense = softmax(q @ K.T / np.sqrt(d_k)) @ V
+score = np.maximum(0, rng.standard_normal((4, d_k)) @ q) @ np.maximum(0, rng.standard_normal((4, T)))
+o_all, _ = sparse_attn(q, K, V, score, T)
+assert np.allclose(o_all, dense)                   # k 覆盖全部历史时就是稠密注意力
+_, keep = sparse_attn(q, K, V, score, 2048)
+assert len(keep) == T                              # T < 2048 时 DSA 等价于全选
+L_ctx, topk = 131_072, 2_048
+assert L_ctx * topk / L_ctx ** 2 == 1 / 64         # 128K 时主注意力的打分量是稠密的 1/64
+
+print("recall err add", round(e_add, 2), "delta", round(e_del, 2), "| small n", round(recall_err(4, "delta"), 2))
+```
+
+运行输出（assert 只检查大小关系，换随机种子数值会略有不同）：
+
+```text
+recall err add 2.0 delta 1.29 | small n 0.22
+```
+
+读这段输出：写入 64 个键值对（键维度 16）后，纯累加的读回误差约是值本身的 2 倍，delta 规则约 1.3 倍，都已经读不回原值；只写 4 个时 delta 规则误差约 22%。softmax 注意力在同样条件下几乎原样取回。混合模型保留全注意力层，就是为了补这个缺口。
 
 ## 4 位置编码与长度外推
 
@@ -1246,6 +1417,9 @@ print(f"前向 {f_linear/1e9:.1f} GFLOPs/token，Prefill 8K {prefill/1e12:.0f} T
 | GQA | (2 + 2n_kv/n_h)·d² | 2·n_kv·d_h | 默认选择，生态和 kernel 支持最好 |
 | MQA | ≈ 2d² | 2·d_h | 极端看重 Decode 速度，能接受质量风险 |
 | MLA | 见 [inference/01 第 4.3 节](../../tracks/inference/01-kv-cache-memory/README.md#43-mla缓存潜向量用吸收避免展开) | 潜向量 + 解耦 RoPE 键 | 长上下文、大并发，引擎要有 MLA kernel |
+| 线性注意力（单独用） | Q、K、V、O 投影，外加门控和 β 的小投影 | 0；每层一个固定大小的状态 d_v × d_k（每头） | 很少单独用：精确检索弱 |
+| 混合线性层（Qwen3-Next、Kimi Linear、MiniMax-01） | 按层混合，见第 3.8 节 | 只有全注意力层随 T 增长，长序列时约为占比 × 全注意力 | 超长上下文、高并发；引擎要支持状态缓存 |
+| 稀疏注意力（DSA） | 主注意力不变，另加小索引器 | 与底座相同（DSA 建在 MLA 上），不省显存 | 长上下文下省计算和读取量；需要专门训练索引器 |
 
 ### 11.3 位置编码与长度扩展
 
@@ -1293,6 +1467,9 @@ print(f"前向 {f_linear/1e9:.1f} GFLOPs/token，Prefill 8K {prefill/1e12:.0f} T
 - [ ] 写出温度、top-k、top-p 的实现，说出框架里的应用顺序和边界
 - [ ] 解释温度 0 不可复现的三层原因，以及 Agent 里该怎么复现
 - [ ] 给定层数、KV 头数、头维度，当场算出 KV Cache 大小
+- [ ] 写出线性注意力的递推式和 Gated DeltaNet 的更新式，说出 delta 规则为什么是一步梯度下降、门控 α 管什么
+- [ ] 说出 Qwen3-Next、Kimi Linear、MiniMax-01 的线性层和全注意力层比例，以及为什么都要保留全注意力层
+- [ ] 说清 DSA 这类稀疏注意力省的是计算和读取，不是 KV 显存
 
 ## 资料
 
@@ -1305,6 +1482,10 @@ print(f"前向 {f_linear/1e9:.1f} GFLOPs/token，Prefill 8K {prefill/1e12:.0f} T
 - Shazeer，[Fast Transformer Decoding: One Write-Head is All You Need](https://arxiv.org/abs/1911.02150)，arXiv 1911.02150，2019-11
 - Ainslie 等，[GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints](https://arxiv.org/abs/2305.13245)，arXiv 2305.13245，2023-05
 - DeepSeek-AI，[DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model](https://arxiv.org/abs/2405.04434)，arXiv 2405.04434，2024-05
+- Yang、Kautz、Hatamizadeh，[Gated Delta Networks: Improving Mamba2 with Delta Rule](https://arxiv.org/abs/2412.06464)，arXiv 2412.06464，2024-12，ICLR 2025（第 2.1、2.2 节 Mamba2 与 DeltaNet，第 3.1 节式 (10)），2026-12 查阅
+- Kimi Team，[Kimi Linear: An Expressive, Efficient Attention Architecture](https://arxiv.org/abs/2510.26692)，arXiv 2510.26692，2025-10（第 3 节式 (1) KDA，第 4 节 3:1 混合与 NoPE，第 5.2 节 Table 1 比例消融，摘要的 75% 与 6 倍），2026-12 查阅
+- MiniMax，[MiniMax-01: Scaling Foundation Models with Lightning Attention](https://arxiv.org/abs/2501.08313)，arXiv 2501.08313，2025-01（第 2 节架构，第 2.2.1 节 lightning attention 与 Algorithm 1，第 2.2.2 节混合层），2026-12 查阅
+- DeepSeek-AI，[DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models](https://arxiv.org/abs/2512.02556)，arXiv 2512.02556，2025-12（第 2.1 节式 (1) 闪电索引器与 top-k 选择，第 2.1.1 节两阶段训练，第 2.3 节复杂度），2026-12 查阅
 - Su 等，[RoFormer: Enhanced Transformer with Rotary Position Embedding](https://arxiv.org/abs/2104.09864)，arXiv 2104.09864，2021-04（3.2 节旋转推导，3.3 节长程衰减）
 - Press 等，[Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation](https://arxiv.org/abs/2108.12409)，arXiv 2108.12409，2021-08（第 3 节斜率）
 - Chen 等，[Extending Context Window of Large Language Models via Positional Interpolation](https://arxiv.org/abs/2306.15595)，arXiv 2306.15595，2023-06
@@ -1325,6 +1506,10 @@ print(f"前向 {f_linear/1e9:.1f} GFLOPs/token，Prefill 8K {prefill/1e12:.0f} T
 - Thinking Machines Lab（Horace He 等），[Defeating Nondeterminism in LLM Inference](https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/)，2025-09-10
 - [unsloth/llama-3-8b config.json](https://huggingface.co/unsloth/llama-3-8b)（与 meta-llama/Meta-Llama-3-8B 同结构的公开镜像；官方仓库需登录，两者 Hugging Face API 的参数总数都是 8,030,261,248），2026-11 查阅
 - Qwen 团队，[Qwen2.5-7B 模型卡与 config.json](https://huggingface.co/Qwen/Qwen2.5-7B)，2026-11 查阅
+- Qwen 团队，[Qwen3-Next-80B-A3B-Instruct 模型卡与 config.json](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct)（48 层布局、`full_attention_interval`、Gated DeltaNet 与 Gated Attention 的头数），2026-12 查阅
+- Moonshot AI，[Kimi-Linear-48B-A3B-Instruct config.json](https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct)（`linear_attn_config` 的 `kda_layers`、`full_attn_layers`），2026-12 查阅
+- MiniMax，[MiniMax-Text-01 config.json](https://huggingface.co/MiniMaxAI/MiniMax-Text-01)（`attn_type_list`、`num_key_value_heads`），2026-12 查阅
+- DeepSeek-AI，[DeepSeek-V3.2 config.json](https://huggingface.co/deepseek-ai/DeepSeek-V3.2)（`index_n_heads`、`index_head_dim`、`index_topk`），2026-12 查阅
 - Meta，[llama-models 的 `sku_list.py`](https://github.com/meta-llama/llama-models/blob/main/models/sku_list.py)（`ffn_dim_multiplier`、`multiple_of`）和 [llama3 的 `model.py`](https://github.com/meta-llama/llama3/blob/main/llama/model.py)（FFN 宽度计算），main 分支，2026-11 查阅
 - OpenAI，[gpt-2 的 `encoder.py`](https://github.com/openai/gpt-2/blob/master/src/encoder.py)（按 `bpe_ranks` 编码），2026-11 查阅
 - Hugging Face transformers 源码，[`modeling_llama.py`](https://github.com/huggingface/transformers/blob/main/src/transformers/models/llama/modeling_llama.py)（`LlamaRMSNorm`、`rotate_half`、float32 softmax）、[`convert_llama_weights_to_hf.py`](https://github.com/huggingface/transformers/blob/main/src/transformers/models/llama/convert_llama_weights_to_hf.py)（`permute`）、[`generation/utils.py`](https://github.com/huggingface/transformers/blob/main/src/transformers/generation/utils.py)（采样处理器顺序），main 分支，2026-11 查阅

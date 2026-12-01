@@ -1,10 +1,12 @@
 # 题目：训练环境与用户模拟器
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。τ-bench 的判分见 [evaluation/04 第 4.1 节](../../evaluation/04-benchmarks/README.md#41-τ-bench-到-τ²-bench)，pass^k 的估计见 [evaluation/01 的 eval-design-004](../../evaluation/01-eval-design/questions.md#eval-design-004-每题跑-n-次成功-c-次怎么估计-passk为什么不能用-pk)，这里只问训练视角。
+> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。τ-bench 的判分见 [evaluation/04 第 4.1 节](../../evaluation/04-benchmarks/README.md#41-τ-bench-到-τ²-bench)，pass^k 的估计见 [core/09 的 core-eval-007](../../../core/09-evaluation/questions.md#core-eval-007-为什么-cckcnk-是-passk-的无偏估计而-pk-会估高)，这里只问训练视角。
 
 ## train-env-001 Agent RL 的训练环境要满足哪些要求
 - level: 2
 - tags: [training, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：由任务集、动作接口、状态和评分器组成，硬要求是可验证、可复现、可重置：奖励能程序判定，同样动作得同样结果，每条 rollout 从同一初始状态出发。
 
@@ -22,9 +24,13 @@
 **易错点**：
 - 只说“要有奖励”，不提复现和重置。
 
+</details>
+
 ## train-env-002 搜索或业务 API 类工具，训练时用在线还是离线
 - level: 2
 - tags: [training, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：训练优先用离线快照或模拟服务，换取可复现、便宜、无副作用；代价是和真实分布有差距，所以评测时另留一份接真实工具的集合检查迁移。
 
@@ -42,9 +48,13 @@
 **易错点**：
 - 认为离线环境训出来的能力一定能迁移。
 
+</details>
+
 ## train-env-003 设计一个客服 Agent 训练用的用户模拟器
 - level: 3
 - tags: [training, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：给模拟器一段对 Agent 隐藏的任务指令（身份、意图、偏好），规定信息被问到才透露，用工具和可观测状态约束它的行为，模型和策略隔离；奖励不问模拟器满意度，而是比对环境终态。
 
@@ -62,9 +72,13 @@
 **易错点**：
 - 让模拟器和策略用同一个模型同一个提示。
 
+</details>
+
 ## train-env-004 怎么知道用户模拟器靠不靠谱
 - level: 3
 - tags: [training, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：人工抽样标注模拟器每轮是否遵守准则、遵守任务指令、正确使用工具、对话自然，把错误分成致命和无害两类统计错误率；再看奖励提升是否集中在模拟器犯错的轨迹上，并用真人对话评测检查迁移。
 
@@ -82,9 +96,13 @@
 **易错点**：
 - 只看 Agent 的分数，不单独评估模拟器。
 
+</details>
+
 ## train-env-005 Coding Agent 的训练环境怎么规模化，SWE-smith 的思路是什么
 - level: 2
 - tags: [training, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：反转 SWE-bench 的顺序，先为每个仓库建一个可执行环境，再在里面自动注入让已有测试失败的改动来合成大量任务，镜像按仓库共享，存储比按任务建镜像低两个数量级以上。
 
@@ -102,9 +120,13 @@
 **易错点**：
 - 只谈任务数量，不谈镜像存储和每条 rollout 的容器成本。
 
+</details>
+
 ## train-env-006 用户模拟器以概率 e 犯致命错误时，训练奖励会怎样偏、什么时候会把策略带偏
 - level: 3
 - tags: [training, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：期望奖励变成 (1−e)p+eq，偏差 e(q−p)，策略间差距缩成 1−e 倍，只是噪声；但 e 依赖策略且 q>p 时，梯度多出 (q−p)·∂e/∂θ，策略会学着诱导模拟器犯错。
 
@@ -123,9 +145,13 @@
 **易错点**：
 - 认为模拟器错误只是噪声，忽略错误率会随策略变化。
 
+</details>
+
 ## train-env-007 训练前怎样发现环境评分器的漏洞
 - level: 2
 - tags: [training, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：对每个任务跑探针：oracle 解法必须通过，什么都不做、倒出全部数据、提前退出或跳过测试、改测试文件这些平凡策略必须不过；再同种子回放两次比终态哈希，查可复现性。
 
@@ -143,9 +169,13 @@
 **易错点**：
 - 只验证 oracle 能通过，不验证平凡策略不能通过。
 
+</details>
+
 ## train-env-008 同步 rollout 时 batch 内 B 条轨迹独立同分布，一步时间对应单条时长的哪个分位数，GPU 为什么闲
 - level: 3
 - tags: [training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：P(max ≤ x) = F(x)^B，最慢那条的中位数是单条时长的 0.5^(1/B) ≈ 1 − 0.69/B 分位数；B 越大越落在尾部，生成槽位在等工具和等最慢者时都空着。
 
@@ -163,9 +193,13 @@
 **易错点**：
 - 把 GPU 闲置全归因于生成长度，忽略工具执行时间。
 
+</details>
+
 ## train-env-009 训练端每 60 秒消费 256 条轨迹、每条平均占环境 57 秒，要多少并发环境
 - level: 2
 - tags: [training, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：用 Little 定律，在途数 = 到达速率 × 平均停留时间，约 256/60 × 57 ≈ 243 个；冷启动、模拟器延迟都会加进平均时长，尾部轨迹还要求额外余量。
 
@@ -182,3 +216,5 @@
 
 **易错点**：
 - 按 batch 大小配环境数，忽略每条轨迹的停留时间。
+
+</details>

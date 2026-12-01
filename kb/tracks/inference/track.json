@@ -28,7 +28,7 @@
     {
       "id": "inference/04-quantization",
       "title": "量化：权重、激活与 KV 量化",
-      "minutes": 200,
+      "minutes": 220,
       "weight": 3
     },
     {
@@ -52,7 +52,7 @@
     {
       "id": "inference/08-long-context-serving",
       "title": "长上下文推理",
-      "minutes": 150,
+      "minutes": 170,
       "weight": 2
     }
   ]

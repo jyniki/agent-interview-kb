@@ -1,6 +1,6 @@
 # GRPO 及其变体：Dr. GRPO、DAPO、GSPO
 
-> 层级：垂类 · training · 预计 210 分钟 · 题目：[questions.md](questions.md)
+> 层级：垂类 · training · 预计 235 分钟 · 题目：[questions.md](questions.md)
 > 前置：[core/12 强化学习入门](../../../core/12-rl-basics/README.md)（策略梯度与基线、PPO 的 clip 目标、KL 估计量）
 > 相关：[04 Agentic RL](../04-agentic-rl/README.md)（多轮 rollout、工具返回的 loss mask）、[05 奖励与 Verifier](../05-reward-verifier/README.md)（奖励从哪来）、[07 RL 训练框架](../07-training-systems/README.md)（训练和推理引擎怎么协同）
 
@@ -330,6 +330,58 @@ R_length(y) = 0                                   若 |y| ≤ L_max − L_cache
 L_max 是允许的最大长度，L_cache 是缓冲区长度。论文取期望最大长度 16,384，缓冲区 4,096，生成上限 20,480。第 6.5 节有它的实现。
 
 工具超时造成的截断是环境问题，不应该按长度惩罚，见 [04 章第 2 节](../04-agentic-rl/README.md#2-多轮-rollout-与环境交互)。
+
+### 4.5 熵的动态：熵为什么会塌缩，怎么控制
+
+Clip-Higher 是 DAPO 针对熵塌缩的修法。2025 年有两篇工作把这个问题讲得更细：一篇推出熵变化由什么决定，一篇指出真正值得训练的只是少数高熵 token。
+
+出处：[Cui 等，The Entropy Mechanism of Reinforcement Learning for Reasoning Language Models，arXiv 2505.22617](https://arxiv.org/abs/2505.22617)，2025-05，第 2、3、4 节；[Wang 等，Beyond the 80/20 Rule: High-Entropy Minority Tokens Drive Effective Reinforcement Learning for LLM Reasoning，arXiv 2506.01939](https://arxiv.org/abs/2506.01939)，2025-06，第 2 到 6 节。
+
+**熵指什么**。位置 t 的 token 熵是模型在这个位置对整个词表的分布的熵：H_t = −Σ_j p_{t,j} log p_{t,j}，p_t 是 logits 除以采样温度后的 softmax（Wang 等 2.1 节）。它属于“这个位置的分布”，不属于采到的那个 token。监控里的“策略熵”通常是对所有有效 token 的 H_t 求平均。
+
+**熵塌缩的现象**。Cui 等观察到：不做任何熵干预时，熵在训练早期急剧下降，下游性能随之进入平台。他们拟合出一个经验关系 R = −a·e^H + b，R 是下游性能，H 是策略熵，a、b 是拟合常数。熵耗尽（H = 0）时性能上限就是 −a + b。论文的解读是：性能提升是“用熵换来的”，熵用完了，提升也就到头了。
+
+**熵变化由什么决定**。在一个状态 s 上，策略是 logits z 的 softmax。对 H = −Σ_b π_b log π_b 求导，用 ∂π_b/∂z_a = π_b(δ_ab − π_a)：
+
+```text
+∂H/∂z_a = −Σ_b (log π_b + 1) · π_b (δ_ab − π_a)
+        = −π_a (log π_a + 1) + π_a Σ_b π_b (log π_b + 1)
+        = −π_a ( log π_a − E_{b~π}[log π_b] )
+```
+
+logits 变化 Δz 很小时，一阶近似 ΔH ≈ Σ_a (∂H/∂z_a) Δz_a = −Σ_a π_a (log π_a − E[log π]) Δz_a，这正是一个协方差：
+
+```text
+ΔH ≈ −Cov_{a~π}( log π(a|s) , Δz_a )                         （Cui 等引理 1）
+```
+
+普通策略梯度在表格 softmax 上的 logits 变化是 Δz_a = η · π(a|s) · A(s, a)（命题 1），代入得：
+
+```text
+ΔH ≈ −η · Cov_{a~π}( log π(a|s) , π(a|s) · A(s, a) )          （定理 1）
+```
+
+读法：高概率的动作拿到正优势、低概率的动作拿到负优势时，协方差为正，熵下降。模型“自信且答对”的 token 被继续推高，这在 RLVR 里是常态。论文实验里这个协方差在训练中大多为正，和测得的熵变化吻合，所以熵几乎单调下降。自然策略梯度的版本（定理 2）把 π·A 换成 A。第 6.8 节的代码验证了引理 1 和定理 1。
+
+**Clip-Cov 和 KL-Cov**。既然熵的下降集中由协方差大的 token 推动，就只管这些 token。对一个 batch 的 N 个 rollout token，先算每个 token 的中心化乘积（式 10）：
+
+```text
+Cov(y_i) = ( log π_θ(y_i) − mean_j log π_θ(y_j) ) · ( A(y_i) − mean_j A(y_j) )
+```
+
+- **Clip-Cov**（式 11、12）：从 Cov(y_i) 落在 [ω_low, ω_high] 的 token 里随机抽 ⌊r·N⌋ 个，这些 token 的梯度 detach 掉，不参与更新。论文取 r = 2×10⁻⁴，ω_low = 1，ω_high = 5，两个边界都远高于协方差的均值。
+- **KL-Cov**（式 13、14）：按 Cov(y_i) 排序，取前 k·N 个 token，在它们上面加 KL 惩罚 β · D_KL(π_old ‖ π_θ)。论文 7B 模型取 k = 2×10⁻³，32B 取 2×10⁻⁴，β = 1。
+
+两者都只动万分之几到千分之几的 token。论文 4.4 节报告：Clip-Cov 截断的 token 越多、KL-Cov 的 β 越大，熵保持得越高；KL-Cov 的熵曲线更平稳。
+
+**高熵少数 token**。Wang 等在 Qwen3-8B 的推理 CoT 上统计了超过 10⁶ 个 token（3 节）：约 50.64% 的 token 熵低于 10⁻²，只有 20% 高于 0.672（80 分位）。熵最高的常见 token 是 “wait”“however”“thus”“since”“suppose” 这类逻辑连接词，它们决定推理往哪个方向走，论文称为分叉 token（forking tokens）；低熵 token 多是词尾、公式片段这类“接着写下去”的内容。另外两个观察：
+
+- RLVR 训练后，熵最高的 20% 位置和基座模型的重合度仍在 86% 以上（4 节表 1）。RLVR 基本保留了基座的熵模式，变化主要发生在高熵 token 上。
+- 只对每个 batch 里熵最高的 20% token 算策略梯度（式 6 在 DAPO loss 上乘指示函数 𝕀[H_t ≥ τ_ρ]），论文报告在 14B、32B 模型上优于全 token 更新，8B 上大致持平；只用熵最低的 80% token 训练则明显变差（5 节）。
+
+**和 Clip-Higher、熵奖励的关系**。Wang 等 6 节的讨论：在 loss 里加熵奖励，会把占多数的低熵 token 的熵也一起抬高，这些位置本来就该确定；Clip-Higher 放宽的是比率上界，比率大的 token 往往熵也高，所以它更有针对性地抬高高熵 token 的熵。三种做法的共同点是“只在少数关键 token 上留出探索空间”。
+
+**作为监控指标**。熵要在训练引擎里用完整的词表分布算，不能只用采到 token 的 log 概率（那是 −log π(o_t)，是熵的单样本估计，噪声大）。实现上 logits 是 (N, T, V)，要和交叉熵一样分块计算，避免物化整个张量。建议同时记录：平均熵、熵的高分位数、高熵 token 的比例，和零优势组比例放在一起看。熵在头几百步掉到接近 0，通常意味着探索没了；熵突然暴涨，通常伴随乱码和重复，见第 8 节第 2 条。
 
 ## 5 GSPO：把重要性比率放到序列级
 
@@ -823,6 +875,99 @@ print("token 比率中位偏离 %.4f，序列比率偏离 %.5f，突变后 token
 
 这个例子里 token 比率离 1 的中位距离约 0.015，序列比率离 1 约 0.001，差一个数量级多。真实回答有几千个 token，差距更大，这就是 clip 范围要用 1e-4 量级的原因。
 
+### 6.8 熵的变化：协方差公式和 Clip-Cov 的选择
+
+第一段在一个 6 选 1 的 softmax 上验证 4.5 节的引理 1 和定理 1：一步小的策略梯度更新后，熵的实际变化和 −η·Cov(log π, π·A) 一致；高概率动作拿正优势时熵下降。第二段在一批模拟 token 上做 Clip-Cov 的选择。
+
+```python
+import numpy as np
+
+def softmax(z):
+    e = np.exp(z - z.max())
+    return e / e.sum()
+
+def entropy(p):
+    return -np.sum(p * np.log(p))
+
+def cov_pi(x, y, p):
+    """Cov_{a~p}(x_a, y_a)"""
+    return np.sum(p * x * y) - np.sum(p * x) * np.sum(p * y)
+
+z = np.array([2.0, 1.0, 0.5, 0.0, -0.5, -1.0])     # 一个状态上的 logits，6 个动作
+pi = softmax(z)
+eta = 1e-3
+
+# 1) 引理 1：任意小的 logits 变化 dz，ΔH ≈ −Cov(log π, dz)
+dz = np.random.default_rng(0).normal(size=6) * eta
+dH = entropy(softmax(z + dz)) - entropy(pi)
+assert np.isclose(dH, -cov_pi(np.log(pi), dz, pi), rtol=1e-2)
+# 导数的闭式：∂H/∂z_a = −π_a (log π_a − E[log π])
+grad_H = -pi * (np.log(pi) - pi @ np.log(pi))
+h = 1e-6
+num = np.array([(entropy(softmax(z + h * e)) - entropy(softmax(z - h * e))) / (2 * h) for e in np.eye(6)])
+assert np.allclose(num, grad_H, atol=1e-8)
+
+# 2) 定理 1：普通策略梯度 Δz_a = η π_a A_a（期望梯度 ∂E[r]/∂z_a = π_a (r_a − E[r])）
+def pg_entropy_change(r):
+    A = r - pi @ r
+    dz = eta * pi * A
+    actual = entropy(softmax(z + dz)) - entropy(pi)
+    predicted = -eta * cov_pi(np.log(pi), pi * A, pi)
+    return actual, predicted
+
+# 最可能的动作是对的（“自信且答对”，RLVR 的常态）：协方差为正，熵下降
+act, pred = pg_entropy_change(np.array([1., 0., 0., 0., 0., 0.]))
+assert act < 0 and np.isclose(act, pred, rtol=2e-2)
+# 最不可能的动作是对的：协方差为负，熵上升
+act2, pred2 = pg_entropy_change(np.array([0., 0., 0., 0., 0., 1.]))
+assert act2 > 0 and np.isclose(act2, pred2, rtol=2e-2)
+
+# 3) 连续训练 300 步：奖励给最可能的动作，熵单调下降
+zz = z.copy()
+r = np.array([1., 0., 0., 0., 0., 0.])
+hs = []
+for _ in range(300):
+    p = softmax(zz)
+    zz = zz + 0.5 * p * (r - p @ r)
+    hs.append(entropy(softmax(zz)))
+assert np.all(np.diff(hs) < 0) and hs[-1] < 0.5 * entropy(pi)
+print("ΔH 实际 %.3e，预测 %.3e；300 步后熵 %.3f → %.3f" % (act, pred, entropy(pi), hs[-1]))
+```
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+N = 20000                                        # 一个 batch 的有效 token 数
+logp = np.log(rng.uniform(0.01, 1.0, size=N))     # 每个 token 的 log π_θ
+A = rng.choice([-1.0, 1.0], size=N) * rng.uniform(0.5, 1.5, size=N)   # 每个 token 的优势
+
+# Cui 等式 10：中心化乘积
+cov = (logp - logp.mean()) * (A - A.mean())
+
+# Clip-Cov（式 11、12）：从 cov 落在 [ω_low, ω_high] 的 token 里随机抽 ⌊r·N⌋ 个，梯度 detach
+r_frac, w_low, w_high = 2e-4 * 10, 1.0, 5.0      # 这里 r 放大 10 倍，让小 batch 也能选出几个
+cand = np.where((cov > w_low) & (cov < w_high))[0]
+n_clip = int(r_frac * N)
+picked = rng.choice(cand, size=min(n_clip, len(cand)), replace=False)
+grad_mask = np.ones(N)
+grad_mask[picked] = 0.0                          # 这些 token 的 loss 项不回传梯度
+assert grad_mask.sum() == N - len(picked) and len(picked) == n_clip
+
+# 选中的 token：cov > 0，log 概率和优势同在均值的同一侧，
+# 即“相对高概率且正优势”或“相对低概率且负优势”，正是推动熵下降的那类
+same_side = np.sign(logp[picked] - logp.mean()) == np.sign(A[picked] - A.mean())
+assert np.all(same_side)
+
+# KL-Cov（式 13、14）：按 cov 取前 k·N 个 token 加 KL 惩罚，k ≪ 1
+k = 2e-3
+top = np.argsort(-cov)[: int(k * N)]
+assert len(top) == 40 and cov[top].min() >= np.quantile(cov, 1 - k)
+# 被处理的 token 只占千分之几：其他 token 的更新完全不受影响
+assert len(picked) / N < 1e-2 and len(top) / N < 1e-2
+print("候选 %d 个，Clip-Cov 选 %d 个，KL-Cov 选 %d 个" % (len(cand), len(picked), len(top)))
+```
+
 ## 7 数值例子：一组 G = 4 的完整手算
 
 设 G = 4，奖励 r = [1, 1, 1, 0]（三对一错），四个回答长度 |o| = [100, 200, 300, 400]，错误回答最长。Dr. GRPO 的常数取 MAX_TOKENS = 2000。取 μ = 1、β = 0，所以 ρ = 1，clip 不起作用。
@@ -901,7 +1046,7 @@ print(np.round(w_grpo * 1e3, 4), np.round(w_dapo * 1e3, 4), np.round(w_dr * 1e3,
 - 现象：策略熵在训练早期就快速下降；同一题的 G 个回答越来越像；零优势组比例随之上升。
 - 原因：4.1 节。上界 clip 按比例限制概率上涨，低概率 token 很难被提上来，高概率 token 不受限。
 - 排查：分别统计被上界和被下界截断的 token 比例，以及被上界截断的 token 的平均概率。DAPO 观察到后者低于 0.2。
-- 处理：Clip-Higher，只调大 ε_high（DAPO 用 0.28）。反方向也要防：熵暴涨通常伴随乱码和重复，这时检查 ε_high 是否过大、学习率是否过高。
+- 处理：Clip-Higher，只调大 ε_high（DAPO 用 0.28）；或者用 4.5 节的 Clip-Cov、KL-Cov，只限制少数协方差大的 token。不建议直接加熵奖励，它会把本该确定的低熵 token 的熵也抬高（4.5 节）。反方向也要防：熵暴涨通常伴随乱码和重复，这时检查 ε_high 是否过大、学习率是否过高，以及训推概率是否对得上（第 6 条）。
 
 **3. 零优势组比例越来越高，有效 batch 变小**
 
@@ -929,7 +1074,7 @@ print(np.round(w_grpo * 1e3, 4), np.round(w_dapo * 1e3, 4), np.round(w_dr * 1e3,
 - 现象：每个 rollout 步的第一个 mini-batch 理论上是 on-policy 的，比率应该是 1，实际却明显偏离 1，clip 比例在第一步就不为 0。
 - 原因：rollout 用推理引擎（如 vLLM、SGLang），训练用训练引擎（如 Megatron、FSDP），两边的 kernel、精度、并行切分不同，同一个 token 算出的 log 概率不同。GSPO 论文 5.4 节说，实践中通常用训练引擎重算旧策略的似然。
 - 排查：取一批 rollout，在训练引擎里用同一份参数重算 log 概率，和推理引擎返回的值逐 token 比较，看 log 比率的分布和最大值。
-- 处理：π_θold 的 log 概率一律用训练引擎重算，不直接用推理引擎返回的值。序列级比率对这种误差更宽容（5.5 节）。训练和推理引擎的协同见 [07 章第 5 节](../07-training-systems/README.md#5-rl-框架里训练与推理引擎的协同)。
+- 处理：分两层。第一层，PPO 比率的分母 π_θold 用训练引擎重算，这样比率在第一个 mini-batch 上恰为 1，clip 的含义正确。第二层，重算并没有改变样本的来源：token 仍是推理引擎的分布 π_infer 采出来的，而梯度求的是训练引擎的 π_train。名义上 on-policy，实际是 off-policy，要再乘一个 π_train/π_infer 的重要性权重做修正，常见的是截断重要性采样（TIS）和按序列丢弃的掩码重要性采样（MIS）；另一个方向是从精度上缩小差距，例如 RL 阶段改用 FP16。推导、代码和取舍见 [07 章第 5.7 节](../07-training-systems/README.md#57-训推概率不一致π_train-和-π_infer)。监控上要单独记录 log(π_train/π_infer) 的均值和尾部分位数，它往往先于奖励崩溃上涨。
 
 **7. MoE 模型上 token 比率剧烈波动，训练崩溃**
 
@@ -1012,6 +1157,8 @@ print(np.round(w_grpo * 1e3, 4), np.round(w_dapo * 1e3, 4), np.round(w_dr * 1e3,
 - [ ] 对 0/1 奖励写出除以 std 后一道题的总权重 2G·√(p(1−p))，说明难度偏差
 - [ ] 说出 DAPO 和 Dr. GRPO 的分母在一个 batch 内和跨 batch 的区别
 - [ ] 写出 GSPO 的序列级比率，解释为什么开 1/|y| 次方、为什么 clip 范围是 1e-4 量级
+- [ ] 推出 ΔH ≈ −Cov(log π, Δz)，说明 RLVR 里熵为什么几乎单调下降，说出 Clip-Cov 和 KL-Cov 各对哪些 token 做什么
+- [ ] 说出高熵少数 token（分叉 token）的发现，以及它和 Clip-Higher、熵奖励的关系
 - [ ] 不看代码，手算第 7 节的表
 - [ ] 手写 GRPO 的组内优势、clip、k3 KL 和 token 级聚合（见 [coding/questions.md](../../../coding/questions.md) 的 code-model-002）
 - [ ] 说出至少 6 个训练中的现象，以及各自怎么排查
@@ -1023,6 +1170,8 @@ print(np.round(w_grpo * 1e3, 4), np.round(w_dapo * 1e3, 4), np.round(w_dr * 1e3,
 - Liu 等，[Understanding R1-Zero-Like Training: A Critical Perspective](https://arxiv.org/abs/2503.20783)，arXiv 2503.20783，2025-03。两个偏差见 3.1 节和图 4，代码清单 1，基线无偏性和与 RLOO 的等价见附录 A
 - Yu 等，[DAPO: An Open-Source LLM Reinforcement Learning System at Scale](https://arxiv.org/abs/2503.14476)，arXiv 2503.14476，2025-03。式 8、式 12、式 13，超参数见 4.1 节
 - Zheng 等，[Group Sequence Policy Optimization](https://arxiv.org/abs/2507.18071)，arXiv 2507.18071，2025-07。式 5 到式 14，clip 范围见 5.1 节，MoE 专家变化见 5.3 节，训推精度见 5.4 节
+- Cui 等，[The Entropy Mechanism of Reinforcement Learning for Reasoning Language Models](https://arxiv.org/abs/2505.22617)，arXiv 2505.22617，2025-05。熵和性能的经验关系见 2 节，引理 1、定理 1、定理 2 见 3 节，Clip-Cov、KL-Cov 见 4.2 节式 10 到式 14，超参数见 4.3 节
+- Wang 等，[Beyond the 80/20 Rule: High-Entropy Minority Tokens Drive Effective Reinforcement Learning for LLM Reasoning](https://arxiv.org/abs/2506.01939)，arXiv 2506.01939，2025-06。熵分布见 3 节，RLVR 前后的熵模式见 4 节，只训高熵 20% token 见 5 节式 6，和 Clip-Higher、熵奖励的讨论见 6 节
 - Ahmadian 等，[Back to Basics: Revisiting REINFORCE Style Optimization for Learning from Human Feedback in LLMs](https://arxiv.org/abs/2402.14740)，arXiv 2402.14740，2024-02。RLOO
 - Schulman，[Approximating KL Divergence](http://joschu.net/blog/kl-approx.html)，2020-03。k1、k2、k3 估计量
 - Schulman 等，[Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)，arXiv 1707.06347，2017-07

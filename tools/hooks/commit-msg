@@ -1,0 +1,3 @@
+#!/bin/sh
+# 提交说明的隐私检查，规则同 pre-commit。git 调用时 $1 是提交说明文件。
+exec "$(dirname "$0")/pre-commit" --msg "$1"

@@ -6,6 +6,8 @@
 - level: 1
 - tags: [inference]
 
+<details><summary>答案</summary>
+
 **一句话答案**：对称量化零点固定为 0，用 max|x| 定缩放，适合以 0 为中心的分布；非对称量化用 min 和 max 定范围并多存一个零点，分布偏向一侧时刻度用得更满、误差更小。
 
 **要点**：
@@ -21,9 +23,13 @@
 **易错点**：
 - 以为非对称一定更好。它多存零点，反量化多一次运算，对以 0 为中心的权重收益很小。
 
+</details>
+
 ## infer-quant-002 现场估算：70B 模型 INT4 量化，每 128 个权重一组、每组一个 FP16 缩放和一个 FP16 零点，权重多大
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每 128 个权重配一个 FP16 缩放和一个 FP16 零点，额外 0.25 bit，等效约 4.25 bit；70e9 × 4.25 / 8 ≈ 37 GB，对比 BF16 的 140 GB。
 
@@ -43,9 +49,13 @@
 **易错点**：
 - 只算 4 bit，忘了分组缩放和零点的开销。
 
+</details>
+
 ## infer-quant-003 W4A16 为什么能加速 Decode，却可能让 Prefill 变慢
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：小 batch Decode 受带宽限制，读的权重降到约 1/4，反量化几乎免费；Prefill 受算力限制，矩阵乘仍是 16 位，反量化是额外计算，可能变慢。加速 Prefill 要靠 W8A8。
 
@@ -62,9 +72,13 @@
 **易错点**：
 - 说“量化一定更快”。要看瓶颈和 kernel。
 
+</details>
+
 ## infer-quant-004 GPTQ 和 AWQ 的核心思路有什么不同
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：GPTQ 用层输入的二阶信息逐列量化，并把每列的量化误差补偿到还没量化的列上；AWQ 用激活幅度找出约 1% 的显著通道，对这些通道做等价放大来减小它们的相对误差，不做反向传播和重构。
 
@@ -81,9 +95,13 @@
 **易错点**：
 - 把 GPTQ 和 FP8 放在一起比。GPTQ 是算法，FP8 是数值格式。
 
+</details>
+
 ## infer-quant-005 KV Cache 量化怎么做，Key 和 Value 为什么分开处理
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：K、V 从 16 位压到 8 位或更低，省长上下文的显存和读带宽；Key 有固定的离群通道，按通道量化；Value 没有，按 token 量化；最近若干 token 保持全精度，凑满一组再量化。
 
@@ -102,9 +120,13 @@
 **易错点**：
 - 以为权重量化同时也量化了 KV。两者是独立配置。
 
+</details>
+
 ## infer-quant-006 量化会怎样影响 Agent 的工具调用和长链推理，上线前怎么验证
 - level: 3
 - tags: [inference, evaluation, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：公开研究显示 8 位基本无损、4 位权重量化对简单任务影响小，但越难、越长、越接近真实应用的任务掉得越多；Agent 依赖精确参数和多步正确，所以要在自己的任务上单独测工具调用正确率和长轨迹成功率。
 
@@ -122,9 +144,13 @@
 **易错点**：
 - 只拿通用榜单分数判断“无损”，不测工具调用和长轨迹。
 
+</details>
+
 ## infer-quant-007 均匀量化的舍入误差上界和期望是多少，量化粒度为什么越细误差越小
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：不截断时误差不超过半个步长 s/2；误差近似均匀分布，期望平方误差 s²/12，每多 1 位约降到 1/4。粒度越细，每组的最大值不会更大，步长只会变小，离群值也只影响自己那一组。
 
@@ -141,9 +167,13 @@
 **易错点**：
 - 以为误差和元素自身的大小成正比。均匀量化的绝对误差只和步长有关，小值的相对误差反而更大。
 
+</details>
+
 ## infer-quant-008 推导 SmoothQuant 的平滑因子，说明迁移强度 α 取 0.5 时平衡了什么
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每个输入通道取 s_j = max|X_j|^α / max|W_j|^(1−α)，激活除以 s、权重行乘以 s，输出不变。α=0.5 时该通道两侧最大值相等，激活和权重分担同样的量化难度。
 
@@ -160,9 +190,13 @@
 **易错点**：
 - 以为 SmoothQuant 改变了模型的数学函数。它是等价变换，只改变量化难度放在哪一侧。
 
+</details>
+
 ## infer-quant-009 写出 GPTQ 量化一列之后补偿剩余权重的公式，并说明它为什么比 RTN 的层输出误差小
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：量化第 q 列后，把它的误差除以 [H⁻¹]_qq，再沿 H⁻¹ 的第 q 列分摊到未量化的权重上，H = 2XXᵀ。输入通道相关时误差能被抵消，RTN 做不到。
 
@@ -181,9 +215,13 @@
 **易错点**：
 - 以为 GPTQ 换了量化网格。网格事先固定，GPTQ 只决定每个权重舍入到哪一格，并调整还没量化的权重。
 
+</details>
+
 ## infer-quant-010 现场估算：H100 SXM（BF16 稠密约 990 TFLOPS、带宽 3.35 TB/s）上 W4A16（等效 4.25 位）的线性层，batch 多大时不再比 BF16 快
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：线性层强度 I = 16b / w，W4A16 约 3.76b。硬件比值约 295，b ≈ 78 时 W4A16 就受算力限制；更大 batch 和 Prefill 两者都算力受限，不再加速。
 
@@ -199,3 +237,31 @@
 
 **易错点**：
 - 用 4 位而不是含分组开销的等效位宽算字节；或者把 W4A16 的算力当成 INT4 算力。
+
+</details>
+
+## infer-quant-011 NVFP4 和 MXFP4 有什么区别，它们和 INT4 g128 的权重量化比好在哪里
+- level: 2
+- tags: [inference]
+
+<details><summary>答案</summary>
+
+**一句话答案**：元素都是 E2M1；MXFP4 每 32 个配一个 2 的幂缩放（E8M0），NVFP4 每 16 个配一个 E4M3 缩放加张量级 FP32。块小、刻度不等距，离群值影响小。
+
+**要点**：
+- E2M1 全部非负值：0、0.5、1、1.5、2、3、4、6；没有 inf、NaN，上溢饱和（OCP MX 规范 v1.0 第 5.3.3 节）。
+- MX 缩放（规范第 6.3 节）：X = 2^(⌊log₂ amax⌋ − 2)，amax/X 落在 [4, 8)，超过 6 的被截断；块最大值 7.5 时误差 20%。
+- 位宽：NVFP4 4.5 位，MXFP4 4.25 位，INT4 g128（FP16 scale + zero）也是 4.25 位。
+- NVIDIA 博客（2025-06-24）：同一例子 E8M0 缩放 MSE 0.72，E4M3 约 0.08；DeepSeek-R1-0528 PTQ 到 NVFP4 掉点在 1% 以内。
+- 本章代码：高斯权重上相对误差 NVFP4 0.91%、INT4 g128 1.02%、MXFP4 1.32%；加 0.1% 的 20 倍离群值后 INT4 g128 涨到 2.17%，NVFP4 几乎不变。
+
+**追问链**：
+1. NVFP4 为什么要第二级 FP32 缩放？→ E4M3 最大只有 448、范围窄，先用每张量缩放把整体拉到块缩放能编码的范围。
+2. 在 H100 上用 FP4 权重能加速吗？→ H100 没有 FP4 Tensor Core，最多当作 W4A16 省读权重的字节；FP4 矩阵乘要 Blackwell。
+3. gpt-oss 的 MXFP4 和 PTQ 到 MXFP4 一样吗？→ 不一样，gpt-oss 在后训练阶段就用 MXFP4 量化 MoE 权重（QAT），PTQ 误差通常更大。
+
+**易错点**：
+- 以为 FP4 的 16 个编码是等距刻度，或者以为 E8M0 能表示任意缩放。
+- 把逐元素误差当成模型精度，不做任务评测。
+
+</details>

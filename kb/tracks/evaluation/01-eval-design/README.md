@@ -218,6 +218,43 @@ p^k 是凸函数，p̂^k 的期望大于 p^k，所以直接取幂会把稳定性
 
 **怎么选**：可以多次采样、再用测试挑一个结果的任务（例如代码生成），看 pass@k；面向用户、每次只给一个结果的任务（例如客服），看 pass^k。
 
+**试次预算固定时，每题跑几次**。总试次 N·n 是钱。估 pass^k 的方差可以拆成两部分（全方差公式）：题间方差 Var(p_i^k)，只能靠多出题压；题内方差，是每题只跑 n 次带来的抽样噪声，n 越大越小。总方差约为 [Var(p_i^k) + E(题内方差)] / N。预算固定时 N = 预算 / n，n 每翻一倍，题数就减半，题间那一项跟着翻倍。所以 n 只要满足 n ≥ k，再往上加通常不划算。下面在预算 600 个试次、k = 3 时数值算一遍（题目成功率的分布是假设的）：
+
+```python
+# 试次预算固定（题数 N × 每题试次 n = 600）时，估 pass^3 的标准误随 n 怎么变
+from math import comb
+import numpy as np
+
+K, BUDGET = 3, 600
+grid = np.linspace(0.0005, 0.9995, 2000)                       # 对题目的真实成功率 p 做数值积分
+
+def within_var(n, p):
+    """单题无偏估计 C(c,k)/C(n,k) 在真实成功率 p 下的方差（c ~ 二项分布，精确求和）。"""
+    c = np.arange(n + 1)
+    pmf = np.array([comb(n, x) for x in c])[:, None] * p**c[:, None] * (1 - p)**(n - c[:, None])
+    u = np.array([comb(x, K) / comb(n, K) for x in c])[:, None]
+    return (pmf * u**2).sum(0) - p**(2 * K)
+
+def se(n, a, b):
+    """题目成功率 p ~ Beta(a, b)。总方差 = 题间方差 Var(p^k) + 题内方差的均值，再除以题数 N = BUDGET / n。"""
+    w = grid**(a - 1) * (1 - grid)**(b - 1); w /= w.sum()
+    between = (w * grid**(2 * K)).sum() - (w * grid**K).sum()**2
+    within = (w * within_var(n, grid)).sum()
+    return np.sqrt((between + within) / (BUDGET // n))
+
+ns = [3, 4, 5, 6, 10, 20]
+spread = {n: se(n, 3, 1) for n in ns}       # 题目难度差异大：有的题几乎必过，有的常挂
+narrow = {n: se(n, 20, 4) for n in ns}      # 题目难度差不多，都在 0.83 附近
+
+# 1) 题间差异大时，n 取最小的 k 最好：多跑几次只压题内方差，题间方差要靠多出题
+assert min(spread, key=spread.get) == 3 and spread[20] > 1.6 * spread[3]
+# 2) 题目都差不多时，题内方差占比变大，n 稍大于 k 略好，但曲线很平；n 太大仍然变差
+best = min(narrow, key=narrow.get)
+assert best == 4 and narrow[3] / narrow[best] < 1.02 and narrow[20] > 1.15 * narrow[best]
+```
+
+结论：题目难度差异大时，n = k 最好，n = 20 的标准误是它的 1.65 倍；题目都差不多时，n 取 k + 1 略好，但差别不到 2%。实践里先保证 n ≥ k、把预算花在题数上；只有想分析某几道题的稳定性时，才对它们单独多跑。
+
 ### 5.2 多个指标怎么权衡
 
 指标多了，几乎每次改动都会有“某个指标变好”。处理办法是事先分角色：

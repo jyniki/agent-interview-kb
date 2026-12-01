@@ -255,7 +255,7 @@ Lite 的过滤规则里有一条“测试检查报错信息的题去掉”，正
 
 ### 3.3 这一系列的已知局限
 
-- **测试和题面不匹配**。OpenAI 在 2026-02 停报 Verified 的说明里（论文报告），挑出 138 道在 64 次独立运行里没有被稳定解决的题，每题至少 6 位工程师独立复核。审计的 138 道难题里，至少 59.4% 有实质问题（测试有缺陷或题面不清）：35.5% 的测试太窄（要求题面没提的实现细节），18.8% 的测试太宽（测了题面没要求的行为），另有 5.1% 是其他问题。
+- **测试和题面不匹配**。OpenAI 在 2026-02-23 发布的停报 Verified 的说明里（官方博客，2026-12 复核），挑出 OpenAI o3 在 64 次独立运行里没有稳定解决的 138 道题（占数据集的 27.6%），每题至少 6 位有经验的工程师独立复核，标出问题的再交给第二组复查。审计的 138 道难题里，至少 59.4% 有实质问题（测试有缺陷或题面不清）：35.5% 的测试太窄（要求题面没提的实现细节），18.8% 的测试太宽（测了题面没要求的行为），另有 5.1% 是其他问题。
 - **测试太少**。Zhu 等人的 Agentic Benchmark Checklist 也指出 Verified 的测试用例不足以判断解是否正确。这是第 2.3 节的“太松”。
 - **记忆而非推理**。Liang 等人（The SWE-Bench Illusion，2025-06）只给模型 issue 文本、不给仓库结构，让它说出 bug 在哪个文件。模型在 Verified 上的准确率明显高于在 SWE-bench 以外仓库上的准确率，作者认为这是记住了仓库。OpenAI 的说明也报告了污染迹象，并因此建议改看 SWE-Bench Pro。
 - **只看补丁能不能过测试**。原论文自己也说，只靠执行测试不足以保证生成质量，模型写的代码常常不如人写的全面、高效、可读。代码风格、可维护性、是否引入新问题，测试覆盖不到。
@@ -320,7 +320,7 @@ BFCL（Berkeley Function Calling Leaderboard，Patil 等，ICML 2025）专测函
 
 ## 6 环境类：网页、桌面、终端
 
-| 对比项 | WebArena（2023-07） | OSWorld（2024-04） | Terminal-Bench 2.0（2026-01） |
+| 对比项 | WebArena（2023-07） | OSWorld（2024-04） | Terminal-Bench 2.0（2026-01-17，arXiv v1） |
 |---|---|---|---|
 | 环境 | 自建可复现的网站：电商、论坛、代码协作、内容管理，加地图等工具 | Ubuntu 虚拟机里的真实应用：办公套件、浏览器、VS Code、GIMP、终端等 | 每题一个 Docker 容器的命令行环境 |
 | 规模 | 812 题，由 241 个模板实例化 | 369 题，其中 101 题跨多个应用 | 89 题，从 93 位贡献者提交的 229 题中筛出 |
@@ -606,7 +606,7 @@ assert 1 / (Se + Sp - 1) ** 2 < n2 / n1 < 1.7
 - Jimenez 等，[SWE-bench: Can Language Models Resolve Real-World GitHub Issues?](https://arxiv.org/abs/2310.06770)，arXiv 2310.06770，2023-10
 - SWE-bench 团队，[SWE-bench Lite](https://www.swebench.com/lite.html)、[SWE-bench Multilingual](https://www.swebench.com/multilingual.html)（Khandpur、Lieret、Jimenez、Press、Yang），官方网站，2026-11 查阅
 - OpenAI，[Introducing SWE-bench Verified](https://openai.com/index/introducing-swe-bench-verified/)，2024-08（2025-02 更新）
-- OpenAI，[Why we no longer evaluate SWE-bench Verified](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/)，2026-02
+- OpenAI，[Why we no longer evaluate SWE-bench Verified](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/)，2026-02-23（2026-12 复核：138 题、64 次运行、59.4% / 35.5% / 18.8% / 5.1%）
 - Yang 等，[SWE-bench Multimodal: Do AI Systems Generalize to Visual Software Domains?](https://arxiv.org/abs/2410.03859)，arXiv 2410.03859，2024-10
 - Zhang 等，[SWE-bench Goes Live!](https://arxiv.org/abs/2505.23419)，arXiv 2505.23419，2025-05
 - Deng 等，[SWE-Bench Pro: Can AI Agents Solve Long-Horizon Software Engineering Tasks?](https://arxiv.org/abs/2509.16941)，arXiv 2509.16941，2025-09
@@ -619,7 +619,7 @@ assert 1 / (Se + Sp - 1) ** 2 < n2 / n1 < 1.7
 - Zhou 等，[WebArena: A Realistic Web Environment for Building Autonomous Agents](https://arxiv.org/abs/2307.13854)，arXiv 2307.13854，2023-07
 - Xie 等，[OSWorld](https://arxiv.org/abs/2404.07972)，arXiv 2404.07972，2024-04
 - XLANG Lab，[Introducing OSWorld-Verified](https://xlang.ai/blog/osworld-verified)，2025-07
-- Merrill 等，[Terminal-Bench: Benchmarking Agents on Hard, Realistic Tasks in Command Line Interfaces](https://arxiv.org/abs/2601.11868)，arXiv 2601.11868，2026-01
+- Merrill 等，[Terminal-Bench: Benchmarking Agents on Hard, Realistic Tasks in Command Line Interfaces](https://arxiv.org/abs/2601.11868)，arXiv 2601.11868，2026-01（2026-12 复核：89 题、93 位贡献者提交 229 题、每题约 3 小时审核、测试只看容器终态；v1 的表 2 标题写“74 tasks”，与正文 89 题不一致，本章按摘要的 89 题）
 - Zhu 等，[Establishing Best Practices for Building Rigorous Agentic Benchmarks](https://arxiv.org/abs/2507.02825)，arXiv 2507.02825，2025-07
 - Yang、Chiang、Zheng、Gonzalez、Stoica，[Rethinking Benchmark and Contamination for Language Models with Rephrased Samples](https://arxiv.org/abs/2311.04850)，arXiv 2311.04850，2023-11
 - Zhang 等，[A Careful Examination of Large Language Model Performance on Grade School Arithmetic](https://arxiv.org/abs/2405.00332)，arXiv 2405.00332，2024-05

@@ -6,6 +6,8 @@
 - level: 1
 - tags: [core, harness]
 
+<details><summary>答案</summary>
+
 **一句话答案**：Agent 是模型加循环、工具和状态，步数和顺序由模型在运行时根据中间结果决定；直接调用时控制流由程序写死。
 
 **要点**：
@@ -22,9 +24,13 @@
 - 回答“能自主完成任务的 AI”。没有结构，接不住追问。
 - 把“有工具”当成 Agent 的标志。决定性的是循环和运行时决策。
 
+</details>
+
 ## core-agent-002 Agent 和 Workflow 怎么选
 - level: 1
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：步骤能提前枚举就用 Workflow，不能才用 Agent；真实系统通常是路由在前、两者混用。
 
@@ -41,9 +47,13 @@
 **易错点**：
 - 默认所有任务都上 Agent，说不出 Workflow 的优势：可预测、便宜、好测试。
 
+</details>
+
 ## core-agent-003 Anthropic 归纳的五种 Workflow 模式各适合什么场景
 - level: 1
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：按场景选：步骤固定用链式，输入类型差别大用路由，子任务独立或要投票用并行，子任务运行时才知道用 Orchestrator-Workers，有清晰评价标准用 Evaluator-Optimizer。
 
@@ -62,9 +72,13 @@
 **易错点**：
 - 只会背名字，给不出场景和代价。
 
+</details>
+
 ## core-agent-004 ReAct 的核心思想是什么，和今天的 Function Calling 是什么关系
 - level: 1
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：ReAct 让模型交替输出推理和动作，再读取工具结果；Function Calling 把动作变成结构化输出，但“推理 → 行动 → 工具结果”的循环没变。
 
@@ -80,9 +94,13 @@
 **易错点**：
 - 把 ReAct 说成一个框架或一个库。它是一种 prompting 方法。
 
+</details>
+
 ## core-agent-005 把控制流交给模型有哪些代价，怎么控制
 - level: 2
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：三类代价：成本和延迟不可预测、错误逐步累积、难以测试和复现；分别靠预算与路由、结果校验与回退、完整轨迹与分层评测来控制。
 
@@ -100,9 +118,13 @@
 **易错点**：
 - 只说“加个 max_steps”，没有说怎么定值、超限后怎么处理。
 
+</details>
+
 ## core-agent-006 设计题热身：给一个企业知识库问答，你选什么架构
 - level: 3
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：先路由：能直接检索回答的走“检索加单次生成”的 Workflow；需要跨文档比较、多步查询的才进 Agent；最后统一做引用校验。
 
@@ -121,9 +143,13 @@
 **易错点**：
 - 一上来就画多 Agent 架构，没有先分析请求分布。
 
+</details>
+
 ## core-agent-007 加一个验证器并最多重试 R 次，成功率怎么算，上限由什么决定
 - level: 2
 - tags: [core, harness, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每轮分三种结局：对且放行、错但放行、被拦下重来。成功率随 R 增大趋于“放行输出里正确的比例”，上限由验证器的漏检率决定，不由轮数决定。
 
@@ -141,9 +167,13 @@
 **易错点**：
 - 以为重试次数越多越好。漏过去的错误每轮都在漏，重试救不回来。
 
+</details>
+
 ## core-agent-008 ReAct 循环的步数上限怎么定，定高了和定低了各有什么后果
 - level: 2
 - tags: [core, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：看评测集上成功轨迹的步数分布，取尾部再留余量，并配循环检测。定低了截掉能做对的长轨迹；定高了成功率不涨，卡住的试次把上限花满，成本上涨。
 
@@ -161,9 +191,13 @@
 **易错点**：
 - 直接用框架默认值。默认值反映框架定位，不反映你的任务。
 
+</details>
+
 ## core-agent-009 ReAct 和 ReWOO 的输入 token 随工具步数怎么增长
 - level: 2
 - tags: [core, harness, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：ReAct 每个工具步都调一次模型并重读全部历史，输入 token 随步数二次增长；ReWOO 一次写出全部调用、最后汇总一次，只调 2 次模型，输入随步数线性增长。
 
@@ -180,3 +214,5 @@
 
 **易错点**：
 - 把论文报告的 5 倍当成通用常数。倍数取决于步数、前缀长度和每步追加的长度。
+
+</details>

@@ -1,5 +1,7 @@
 # 垂类方向是怎么定的
 
+各方向的章节列表、阅读顺序和前置章节见索引页：[training](training/README.md)、[harness](harness/README.md)、[evaluation](evaluation/README.md)、[inference](inference/README.md)。
+
 截至 2026-11。垂类方向按“招聘需求里反复出现、面试会单独考”来定，而不是按技术领域平均切分。这一页记录依据，方便以后按新数据调整。
 
 ## 依据

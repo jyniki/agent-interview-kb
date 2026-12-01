@@ -2,27 +2,42 @@ name: ci
 on:
   push:
   pull_request:
+permissions:
+  contents: read
 jobs:
+  # 单元测试和学习教练在每个支持的 Python 版本上跑（README 承诺 3.9+）
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: 单元测试
+        run: python -m unittest discover -s tests -v
+      - name: 学习教练能读知识库
+        run: python skills/interview-coach/scripts/coach.py plan --list
+      - name: install.sh 冒烟测试（临时 HOME）
+        run: |
+          export HOME="$(mktemp -d)"
+          ./install.sh all
+          test -L "$HOME/.claude/skills/interview-coach"
+          test -L "$HOME/.agents/skills/interview-coach"
+          test -L "$HOME/.codex/skills/interview-coach"
+          test -L "$HOME/.dsh/skills/interview-coach"
+  # 全部校验：和贡献者本地跑的是同一个脚本
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - name: 校验知识库
-        run: python3 tools/validate.py
-      - name: 校验共用数字
-        run: python3 tools/check_facts.py
-      - name: 校验文档一致性
-        run: python3 tools/check_docs.py
-      - name: 校验术语
-        run: python3 tools/check_terms.py
-      - name: 校验配图与生成脚本一致
-        run: python3 tools/diagrams/build.py --check
+          python-version: "3.12"
       - name: 安装 numpy（代码示例用）
-        run: python3 -m pip install numpy
-      - name: 运行知识库里的代码示例
-        run: python3 tools/run_snippets.py
-      - name: 单元测试
-        run: python3 -m unittest discover -s tests -v
+        run: python -m pip install numpy
+      - name: 全部校验
+        run: PYTHON=python tools/check_all.sh

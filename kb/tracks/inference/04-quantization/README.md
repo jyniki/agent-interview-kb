@@ -1,6 +1,6 @@
 # 量化：权重、激活与 KV 量化
 
-> 层级：垂类 · inference · 预计 200 分钟 · 题目：[questions.md](questions.md)
+> 层级：垂类 · inference · 预计 220 分钟 · 题目：[questions.md](questions.md)
 > 前置：[01 KV Cache 与显存估算](../01-kv-cache-memory/README.md)（显存构成、算术强度、Decode 的带宽瓶颈）
 
 ## 1 这一章解决什么问题
@@ -17,6 +17,7 @@
 - 写出伪量化和直通估计，知道 QAT 什么时候值得做；
 - 讲清 KIVI 为什么 Key 按通道、Value 按 token，KVQuant 为什么在 RoPE 之前量化 Key；
 - 用算术强度说明 W4A16 为什么加速 Decode、未必加速 Prefill，算出一个 72B 模型量化后的权重和 KV 预算；
+- 说出 NVFP4 和 MXFP4 的块大小、缩放格式和位宽，写出 FP4 的量化和反量化，和 INT4 g128 比较误差；
 - 说出量化对推理和 Agent 任务的已知影响，给出上线前的评测清单。
 
 **本章符号**（后文沿用）：
@@ -448,6 +449,157 @@ print("W4A16 后可放的 KV token：", kv_tokens, " 32K 会话数：", sessions
 - 一张 80 GB 卡，可用 90%、预留 4 GB：BF16 和 INT8 权重都放不下；W4A16 后剩约 25.7 GB 给 KV。每 token KV 是 320 KiB（BF16），能放约 7.8 万 token，即 2 条 32K 会话。KV 改成 FP8 后翻倍到 4 条。
 
 最后一条说明了 4.1 节表格的第三行：权重压到 4 位之后，限制并发的是 KV。
+
+### 4.4 FP4：NVFP4 与 MXFP4
+
+Blackwell 的 Tensor Core 原生支持 4 位浮点矩阵乘（NVIDIA Blackwell 架构页和 2024-03-18 的发布新闻稿，2026-12 查阅）；H100 产品页列出的最低精度是 FP8 和 INT8，没有 FP4。所以 FP4 和 W4A16 不是一回事：W4A16 只省读权重的字节，矩阵乘仍按 BF16 算；FP4 权重配 FP4 激活时，矩阵乘本身也按 FP4 算力执行，Prefill 这类算力受限的阶段也能加速。Blackwell 的各精度算力见 [core/15 第 2.8 节](../../../core/15-gpu-performance/README.md#28-blackwellb200-与-gb200-的数字)。
+
+**元素格式 E2M1。** 两种 FP4 的元素都是 E2M1：1 位符号、2 位指数、1 位尾数，偏置 1。OCP MX 规范 v1.0（2023-09）第 5.3.3 节 Table 5：最大正规数 1.5 × 2² = 6，最小正规数 1，次正规数 0.5；没有 inf，也没有 NaN；舍入必须支持就近偶数，上溢必须支持饱和到 ±6。全部非负取值只有 8 个：
+
+```text
+0, 0.5, 1, 1.5, 2, 3, 4, 6
+```
+
+刻度不均匀：0 到 2 之间间隔 0.5，4 到 6 之间间隔 2。这和 INT4 的 16 个等距刻度不同，对“0 附近多、远处少”的权重分布更贴合（本节代码第 4 步核对）。
+
+一个 4 位数只能表示 ±6 以内，所以每一小块必须配一个缩放因子。两种格式的区别全在缩放上：
+
+| | MXFP4（OCP MX 规范 v1.0） | NVFP4（NVIDIA） |
+|---|---|---|
+| 元素 | E2M1 | E2M1 |
+| 块大小 | 32 | 16 |
+| 块缩放格式 | E8M0：8 位无符号指数，偏置 127，只能是 2 的整数次幂 | FP8 E4M3：可以是非 2 的幂的小数 |
+| 第二级缩放 | 无 | 每张量一个 FP32 |
+| 每元素位数 | 4 + 8/32 = 4.25 | 4 + 8/16 = 4.5 |
+| 出处 | 规范第 5.2 节 Table 1、第 5.4.1 节 Table 7 | NVIDIA 技术博客，2025-06-24 |
+
+**MXFP4 的缩放怎么取。** 规范第 6.3 节：X 取不超过块内 max|V_i| 的最大 2 的幂，再除以元素类型里最大的 2 的幂。E2M1 里最大的 2 的幂是 4，所以 X = 2^(⌊log₂ amax⌋ − 2)。然后 P_i = V_i / X 舍入到 E2M1，超出最大正规数的饱和。
+
+这个规则有一个后果：amax / X 落在 [4, 8) 之间，超过 6 的部分会被饱和。块最大值是 7.5 时，X = 2^(2−2) = 1，7.5 被截成 6，误差 20%（代码第 2 步）。E8M0 只能取 2 的幂，就是“粗粒度”的意思：缩放和真实范围最多差近 2 倍。
+
+**NVFP4 改了两处。** NVIDIA 博客的说法：块从 32 缩到 16，块缩放从 2 的幂换成 E4M3，可以取非 2 的幂的小数。E4M3 的范围窄（最大 448），所以再加一个每张量的 FP32 缩放，先把整张量拉到块缩放能编码的范围里。博客报告：同一个例子里 E8M0 缩放的均方误差 0.72，E4M3 平均 0.08；NVFP4 每元素约 4.5 位，比 FP16 小约 3.5 倍，比 FP8 小约 1.8 倍；DeepSeek-R1-0528 从原始 FP8 权重做 PTQ 到 NVFP4，关键语言任务上掉点在 1% 以内。博客没有给出两级缩放的具体选法，下面的代码用“张量缩放 = amax / (6 × 448)、块缩放 = 块 amax / 6”的简单做法，是本节的假设。
+
+**和 INT4 g128 比。** 第 2.3 节的 INT4 g128（FP16 scale + FP16 零点）每元素也是 4.25 位，和 MXFP4 一样。区别有三：
+
+- **刻度**：INT4 等距，FP4 不等距、0 附近密；
+- **粒度**：g128 一组 128 个，离群值会拉大整组 128 个元素的步长；FP4 的块是 32 或 16，离群值只影响一小块；
+- **计算**：INT4 g128 一般是 W4A16，反量化后按 BF16 算；NVFP4、MXFP4 在 Blackwell 上可以直接做 FP4 矩阵乘，但激活也要量化成 FP4，误差多一份。
+
+下面的代码从规范的定义出发实现三种格式，比较位宽和误差。
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+
+# E2M1 的全部非负取值（OCP MX 规范 Table 5：偏置 1，最大 6，没有 inf、NaN）
+E2M1 = np.array([0, 0.5, 1, 1.5, 2, 3, 4, 6])
+GRID_FP4 = np.concatenate([-E2M1[:0:-1], E2M1])          # 15 个不同的值（±0 算一个）
+assert len(GRID_FP4) == 15 and GRID_FP4.max() == 6
+
+
+def e4m3_values():
+    """E4M3 的全部非负有限值：偏置 7，次正规数没有隐含的 1，S.1111.111 是 NaN。"""
+    v = [0.0]
+    for e in range(16):
+        for m in range(8):
+            if e == 15 and m == 7:
+                continue
+            v.append(m / 8 * 2.0 ** -6 if e == 0 else (1 + m / 8) * 2.0 ** (e - 7))
+    return np.unique(v)
+
+
+GRID_E4M3 = e4m3_values()
+assert GRID_E4M3.max() == 448
+
+
+def round_to(x, grid):
+    """就近舍入到升序网格，超出范围的饱和到端点（规范要求的 clamp）。"""
+    x = np.clip(x, grid[0], grid[-1])
+    i = np.clip(np.searchsorted(grid, x), 1, len(grid) - 1)
+    lo, hi = grid[i - 1], grid[i]
+    return np.where(x - lo <= hi - x, lo, hi)
+
+
+def mxfp4(w):
+    """MXFP4：每 32 个元素一个 E8M0 缩放（2 的整数次幂）。
+    规范 6.3 节：X = 不超过 amax 的最大 2 的幂 ÷ 元素类型里最大的 2 的幂（E2M1 是 4）。"""
+    b = w.reshape(-1, 32)
+    amax = np.abs(b).max(1, keepdims=True)
+    X = 2.0 ** (np.floor(np.log2(amax)) - 2)
+    return (round_to(b / X, GRID_FP4) * X).reshape(w.shape)
+
+
+def nvfp4(w):
+    """NVFP4：每 16 个元素一个 E4M3 缩放，外加每张量一个 FP32 缩放。
+    两级缩放的选法 NVIDIA 博客没给公式；这里用简单做法：张量缩放让块缩放落进 E4M3 的范围，
+    块缩放让块内最大值对齐 6。"""
+    g = np.abs(w).max() / (6 * 448)                       # 第二级：FP32，每张量一个
+    b = w.reshape(-1, 16) / g
+    s = round_to(np.abs(b).max(1, keepdims=True) / 6, GRID_E4M3)   # 第一级：E4M3，每 16 个一个
+    s = np.where(s == 0, 1.0, s)
+    return (round_to(b / s, GRID_FP4) * s * g).reshape(w.shape)
+
+
+def int4_g128(w):
+    """INT4 非对称，每 128 个元素一组 scale 和零点（第 2.1 节的公式）。"""
+    b = w.reshape(-1, 128)
+    lo, hi = b.min(1, keepdims=True), b.max(1, keepdims=True)
+    s = (hi - lo) / 15
+    z = np.round(-lo / s)
+    q = np.clip(np.round(b / s) + z, 0, 15)
+    return ((q - z) * s).reshape(w.shape)
+
+
+def rel_mse(f, x):
+    return np.mean((f(x) - x) ** 2) / np.mean(x ** 2)
+
+
+# 1) 每个权重的位数：元素 4 位 + 缩放摊下来的位数
+bits = {"NVFP4": 4 + 8 / 16, "MXFP4": 4 + 8 / 32, "INT4 g128 (FP16 scale+zero)": 4 + 32 / 128}
+assert bits == {"NVFP4": 4.5, "MXFP4": 4.25, "INT4 g128 (FP16 scale+zero)": 4.25}
+assert round(16 / 4.5, 2) == 3.56 and round(8 / 4.5, 2) == 1.78   # 博客：比 FP16 小约 3.5 倍，比 FP8 小约 1.8 倍
+
+# 2) MX 的 2 的幂缩放会截断：块最大值 7.5，floor(log2 7.5) = 2，X = 2^(2−2) = 1，7.5 / 1 超过 6，被饱和成 6
+blk = np.full(32, 0.1)
+blk[0] = 7.5
+assert mxfp4(blk)[0] == 6.0                               # 最大的那个元素误差 20%
+assert abs(nvfp4(blk[:16])[0] - 7.5) / 7.5 < 0.05      # E4M3 缩放能贴着 amax / 6 取，误差小得多
+
+# 3) 高斯权重和带离群值的权重上的相对均方误差
+w = rng.standard_normal(4096 * 64)
+w_out = w.copy()
+idx = rng.choice(w.size, w.size // 1000, replace=False)
+w_out[idx] *= 20                                          # 0.1% 的元素放大 20 倍
+err = {name: {f.__name__: rel_mse(f, x) for f in (nvfp4, mxfp4, int4_g128)}
+       for name, x in (("gauss", w), ("outlier", w_out))}
+g, o = err["gauss"], err["outlier"]
+assert g["nvfp4"] < g["int4_g128"] < g["mxfp4"]           # 高斯：NVFP4 最好，MXFP4 最差
+assert o["nvfp4"] < o["mxfp4"] < o["int4_g128"]           # 离群值：块越小越不受影响，g128 最差
+assert o["int4_g128"] / g["int4_g128"] > 2 and o["nvfp4"] / g["nvfp4"] < 1.1
+
+# 4) E2M1 网格不均匀：0 附近密，远处稀。同样 15 个值，把 [-1, 1] 内的高斯样本舍入时比均匀网格误差小
+u = np.clip(rng.standard_normal(100_000) / 3, -1, 1)
+uni = np.linspace(-1, 1, 15)                              # 均匀的 15 个刻度（对称 INT4 去掉 -8 的样子）
+fp4n = GRID_FP4 / 6
+assert np.mean((round_to(u, fp4n) - u) ** 2) < np.mean((round_to(u, uni) - u) ** 2)
+
+for name in err:
+    print(name, {k: round(float(v), 4) for k, v in err[name].items()})
+```
+
+运行输出：
+
+```text
+gauss {'nvfp4': 0.0091, 'mxfp4': 0.0132, 'int4_g128': 0.0102}
+outlier {'nvfp4': 0.0088, 'mxfp4': 0.0186, 'int4_g128': 0.0217}
+```
+
+读这组数（随机高斯权重，相对均方误差）：
+
+- 高斯权重上 NVFP4 约 0.91%，INT4 g128 约 1.02%，MXFP4 约 1.32%。MXFP4 输在 2 的幂缩放：缩放偏大时块内其余元素被压到更粗的刻度上。
+- 0.1% 的元素放大 20 倍后，INT4 g128 涨到 2.17%，翻了一倍多，因为离群值拉大了整组 128 个元素的步长；NVFP4 几乎不变，块只有 16 个。
+- 这只是权重的逐元素误差，不是模型精度。真实模型还要看激活量化、校准和任务，按第 8.3 节的清单评测。gpt-oss 的 MXFP4 是训练时就量化的（第 6.3 节），和这里的 PTQ 不是一回事。
 
 ## 5 PTQ：GPTQ 与 AWQ
 
@@ -1054,6 +1206,7 @@ print(f"Value 重建误差 per-token {eV_tok:.3f}  per-channel {eV_ch:.3f}  等�
 | W4A16 | GPTQ、AWQ | 小 batch、显存紧、Decode 为主 | 高并发和 Prefill 不加速；小模型、难任务掉点 |
 | W8A8 INT8 | SmoothQuant | 高并发、长 prompt，硬件有 INT8 Tensor Core | 激活离群值；需要校准 α |
 | W8A8 FP8 | 原生 FP8 | Hopper 及以后的 GPU，高吞吐服务 | 硬件依赖；scale 校准 |
+| FP4（NVFP4、MXFP4） | 块缩放 E2M1 | Blackwell，权重和激活都 4 位，Prefill 也想加速 | 只有 Blackwell 起才有 FP4 矩阵乘；MXFP4 的 2 的幂缩放误差偏大 |
 | KV FP8 | vLLM `fp8` | 长上下文、高并发，最省事的一步 | 不校准时长上下文掉点 |
 | KV 2 到 4 bit | KIVI、KVQuant | 极长上下文 | kernel 支持；误差随长度累积 |
 | QAT | LLM-QAT、官方 MXFP4 | 4 位以下的硬需求 | 训练成本；振荡 |
@@ -1076,6 +1229,7 @@ print(f"Value 重建误差 per-token {eV_tok:.3f}  per-channel {eV_ch:.3f}  等�
 - [ ] 写出 STE 的前向和反向，说出权重振荡的现象和对策
 - [ ] 说出 KIVI 为什么 Key 按通道、Value 按 token，KVQuant 为什么在 RoPE 之前量化
 - [ ] 用算术强度解释 W4A16 为什么加速 Decode、未必加速 Prefill，算出转折的 batch
+- [ ] 写出 E2M1 的 8 个非负取值，说出 NVFP4 和 MXFP4 的块大小、缩放格式和每元素位数，以及它们和 INT4 g128 的区别
 - [ ] 算出一个 72B 模型 INT4 后的权重大小和单卡能放的 KV
 - [ ] 说出两篇论文里量化对推理和 Agent 任务的结论，并给出自己的评测清单
 
@@ -1089,6 +1243,9 @@ print(f"Value 重建误差 per-token {eV_tok:.3f}  per-channel {eV_ch:.3f}  等�
 - Xiao 等，[SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models](https://arxiv.org/abs/2211.10438)，arXiv 2211.10438，2022-11（第 3 节、式 (2) 到 (4)、Table 7）
 - Dettmers 等，[LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale](https://arxiv.org/abs/2208.07339)，arXiv 2208.07339，2022-08（第 1 节离群特征分析、第 3.2 节混合精度分解）
 - Micikevicius 等，[FP8 Formats for Deep Learning](https://arxiv.org/abs/2209.05433)，arXiv 2209.05433，2022-09（E4M3 和 E5M2 的最大正规数）
+- Open Compute Project，[OCP Microscaling Formats (MX) Specification Version 1.0](https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf)，2023-09（第 5.2 节 Table 1，第 5.3.3 节 Table 5 E2M1，第 5.4.1 节 Table 7 E8M0，第 6.3 节缩放规则），2026-12 查阅
+- NVIDIA 技术博客，[Introducing NVFP4 for Efficient and Accurate Low-Precision Inference](https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/)，2025-06-24（块大小 16、E4M3 块缩放、FP32 张量缩放、4.5 位、与 MXFP4 的对比），2026-12 查阅
+- NVIDIA，[Blackwell 架构页](https://www.nvidia.com/en-us/data-center/technologies/blackwell-architecture/)（micro-tensor scaling、FP4），2026-12 查阅
 - Bengio 等，[Estimating or Propagating Gradients Through Stochastic Neurons for Conditional Computation](https://arxiv.org/abs/1308.3432)，arXiv 1308.3432，2013-08（直通估计）
 - Nagel 等，[Overcoming Oscillations in Quantization-Aware Training](https://arxiv.org/abs/2203.11086)，arXiv 2203.11086，2022-03，ICML 2022
 - Liu 等，[LLM-QAT: Data-Free Quantization Aware Training for Large Language Models](https://arxiv.org/abs/2305.17888)，arXiv 2305.17888，2023-05

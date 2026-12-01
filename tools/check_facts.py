@@ -8,6 +8,10 @@
 
 新增章节时如果引入新的共用数字，在 NUMERIC 里加一条。
 
+检查以段落为单位：手动折行的一段文字会拼起来再匹配，所以“H100”和数字分在两行也能查到。
+表格的每一行、每个列表项各自成段，不跨行匹配，避免把相邻两行的数字串到一起。
+局限：锚点词和数字分在两个列表项、两个表格单元格或两段里时查不到。
+
 用法：python3 tools/check_facts.py
 退出码为发现的问题数（最多 100）。
 """
@@ -98,33 +102,67 @@ PRESENCE = [
 ]
 
 
-def md_files() -> list[Path]:
-    return [p for p in sorted(KB.rglob("*.md"))
-            if not any(part.startswith(".") for part in p.relative_to(ROOT).parts)]
+def md_files(root: Path = ROOT) -> list[Path]:
+    return [p for p in sorted((root / "kb").rglob("*.md"))
+            if not any(part.startswith(".") for part in p.relative_to(root).parts)]
 
 
-def main() -> int:
+BLOCK_START = re.compile(r"^\s*(?:$|\||[-*+]\s|\d+[.)]\s|#|>|<)")
+
+
+def paragraphs(text: str):
+    """把正文切成段落：连续的普通行（作者手动折行）拼成一段，表格行、列表项、标题、引用各自成段。
+    代码块跳过。返回 (段落文本, 每个字符对应的行号)。"""
+    buf, nos = "", []
+    in_code = False
+    for no, line in enumerate(text.splitlines(), 1):
+        if re.match(r"^\s*(```|~~~)", line):
+            in_code = not in_code
+            if buf:
+                yield buf, nos
+            buf, nos = "", []
+            continue  # 代码块里的数字由 run_snippets 的 assert 管
+        if in_code:
+            continue
+        if BLOCK_START.match(line) and buf:
+            yield buf, nos
+            buf, nos = "", []
+        if not line.strip():
+            continue
+        piece = line.strip() if buf else line
+        # 中文折行直接拼接；英文和数字之间补一个空格
+        if buf and re.search(r"[A-Za-z0-9]$", buf) and re.match(r"[A-Za-z0-9]", piece):
+            piece = " " + piece
+        buf += piece
+        nos += [no] * len(piece)
+    if buf:
+        yield buf, nos
+
+
+def check(files: list[Path], root: Path = ROOT) -> list[str]:
     errs: list[str] = []
-    counts = {name: 0 for name in ("H100 带宽", "H100 算力", "Qwen3-8B KV")}
-
-    files = md_files()
     for md in files:
-        for no, line in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
-            if line.lstrip().startswith("```"):
-                continue  # 代码块里的数字由 run_snippets 的 assert 管
-            rel = md.relative_to(ROOT)
+        rel = md.relative_to(root)
+        for para, nos in paragraphs(md.read_text(encoding="utf-8")):
             for rule in NUMERIC:
-                for m in re.finditer(rule["pattern"], line):
+                for m in re.finditer(rule["pattern"], para):
                     raw = m.group(1)
                     nb = rule.get("not_before")
-                    if nb and re.search(nb, line[max(0, m.start() - 8):m.start()]):
+                    if nb and re.search(nb, para[max(0, m.start() - 8):m.start()]):
                         continue
                     val = norm(raw)
                     if val not in rule["allowed"]:
-                        errs.append(f"{rel}:{no} {rule['name']}写成 {raw}；{rule['note']}")
+                        errs.append(f"{rel}:{nos[m.start(1)]} {rule['name']}写成 {raw}；{rule['note']}")
             for pat, hint in FORBIDDEN:
-                if re.search(pat, line):
-                    errs.append(f"{rel}:{no} 出现已知错误写法 {pat!r}；{hint}")
+                for m in re.finditer(pat, para):
+                    errs.append(f"{rel}:{nos[m.start()]} 出现已知错误写法 {pat!r}；{hint}")
+    return errs
+
+
+def main() -> int:
+    counts = {name: 0 for name in ("H100 带宽", "H100 算力", "Qwen3-8B KV")}
+    files = md_files()
+    errs = check(files)
 
     text = "\n".join(md.read_text(encoding="utf-8") for md in files)
     for pat, least, name in PRESENCE:

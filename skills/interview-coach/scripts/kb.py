@@ -15,6 +15,8 @@ TAGS = ("core",) + TRACKS
 QID_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*-\d{3}$")
 HEADING_RE = re.compile(r"^## (\S+)\s+(.+?)\s*$")
 FIELD_RE = re.compile(r"^- (level|tags):\s*(.+?)\s*$")
+# questions.md 把答案折叠在 <details> 里，方便在 GitHub 上先闭卷作答；解析时跳过这些包装行
+WRAPPER_RE = re.compile(r"^\s*(<details>|</details>|<summary>.*</summary>|<details><summary>.*</summary>)\s*$")
 ANSWER_KEY = "**一句话答案**"
 FOLLOWUP_KEY = "**追问链**"
 
@@ -81,6 +83,8 @@ def parse_questions(path: Path) -> tuple[list[Question], list[str]]:
         if m and raw.startswith("## ") and re.search(r"-\d{3}$", m.group(1)):
             errors.append(f"{path}:{no} 题号格式不对：{m.group(1)}")
         if cur is None:
+            continue
+        if not in_code and WRAPPER_RE.match(raw):
             continue
         f = FIELD_RE.match(raw)
         if f and not body:

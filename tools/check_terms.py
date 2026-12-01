@@ -7,6 +7,8 @@
 - 追踪与回放 / 轨迹与回放 / 记录与回放 → Trace 与回放
 - 评审委员会 / 裁判模型 这类固定搭配允许，不作检查
 
+范围：全部 Markdown，含 .github 下的模板；CONTRIBUTING.md 只跳过「术语」一节的表格。
+
 用法：python3 tools/check_terms.py
 退出码为发现的问题数（最多 100）。
 """
@@ -28,18 +30,47 @@ BANNED = [
 ]
 
 
-def main() -> int:
-    errs: list[str] = []
-    for md in sorted(ROOT.rglob("*.md")):
-        rel = md.relative_to(ROOT)
-        if any(part.startswith(".") for part in rel.parts):
+def files(root: Path = ROOT) -> list[Path]:
+    """全部 Markdown，跳过点开头的目录，但 .github（issue 模板、PR 模板）要查。"""
+    out = []
+    for md in sorted(root.rglob("*.md")):
+        parts = md.relative_to(root).parts
+        if any(p.startswith(".") and p != ".github" for p in parts):
             continue
-        if rel.name == "CONTRIBUTING.md":
-            continue  # 术语表本身要列出禁用叫法
-        for no, line in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
+        out.append(md)
+    return out
+
+
+def skipped_lines(md: Path, lines: list[str]) -> set:
+    """CONTRIBUTING.md 的「术语」一节要列出禁用叫法，这一节的表格行不查。"""
+    if md.name != "CONTRIBUTING.md":
+        return set()
+    out, in_terms = set(), False
+    for no, line in enumerate(lines, 1):
+        if line.startswith("## "):
+            in_terms = line.strip() == "## 术语"
+        elif in_terms and line.startswith("|"):
+            out.add(no)
+    return out
+
+
+def check(root: Path = ROOT) -> list[str]:
+    errs: list[str] = []
+    for md in files(root):
+        rel = md.relative_to(root)
+        lines = md.read_text(encoding="utf-8").splitlines()
+        skip = skipped_lines(md, lines)
+        for no, line in enumerate(lines, 1):
+            if no in skip:
+                continue
             for pat, hint in BANNED:
                 if re.search(pat, line):
                     errs.append(f"{rel}:{no} 出现「{pat}」；{hint}")
+    return errs
+
+
+def main() -> int:
+    errs = check()
     for e in errs:
         print(f"✗ {e}")
     print(f"检查 {len(BANNED)} 条术语规则；{len(errs)} 个问题。")

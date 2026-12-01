@@ -1,6 +1,6 @@
 # 规划与推理
 
-> 层级：通用层 · 预计 150 分钟 · 题目：[questions.md](questions.md)
+> 层级：通用层 · 预计 170 分钟 · 题目：[questions.md](questions.md)
 > 前置：[02 Agent 架构与设计模式](../02-agent-architecture/README.md)（ReAct、Workflow 与 Agent 的区分，第 4.4 节的投票公式，第 4.11 节的 token 账）
 
 ## 1 这一章解决什么问题
@@ -199,6 +199,97 @@ assert best > uniform + 0.02 and split < mean_budget   # 简单题少给，难�
 上面的模型只用来解释形状，参数是虚构的。实际系统里难度事先不知道，常见做法是先用便宜的信号估难度（一次短推理的置信度、几次采样的一致率、路由分类器），再决定思考预算或采样数。这和 [02 章的路由](../02-agent-architecture/README.md) 是同一类设计。
 
 **对系统设计的影响**：推理模型把一部分“规划”移进了模型内部。单轮内的步骤分解、自查，模型已经会做；框架层的显式规划要解决的是另一类问题：跨很多轮、要人确认、要断点恢复、要并行分派。第 3 节讲这一类。
+
+### 2.4 控制思考长度：预算、自适应思考与 effort
+
+第 2.3 节说明了思考越长越准，但收益递减。工程上的问题反过来：怎么让模型在简单题上少想，在难题上多想。这一节按 API 的演变讲三种控制方式，再讲过度思考和按 effort 路由。API 细节截至 2026-12，查阅的是 Anthropic 和 OpenAI 的官方文档。
+
+**三种控制方式**
+
+| 方式 | 怎么设 | 谁决定想多少 | 现状（截至 2026-12） |
+|---|---|---|---|
+| 固定思考预算 | Anthropic 的 `thinking: {type: "enabled", budget_tokens: N}`，最小 1,024，要小于 `max_tokens` | 应用给上限，模型在上限内想 | 已标为旧功能。Claude 4.7 及以后的模型不再支持，会返回 400 |
+| 自适应思考 | `thinking: {type: "adaptive"}` | 模型每个请求自己判断要不要想、想多少 | Anthropic 推荐的方式，在工具调用之间也会思考（interleaved） |
+| effort 档位 | Anthropic 的 `output_config.effort`；OpenAI 的 `reasoning.effort` | 应用给一个行为档位，不是 token 数 | 两家都按模型给不同的档位和默认值 |
+
+几条要知道的细节，都出自官方文档：
+
+- **预算是目标，不是硬上限**。Anthropic 说 `budget_tokens` 是目标值，模型可能远没用完就停；`max_tokens` 才是总输出（思考加回答）的硬上限。
+- **effort 管全部输出 token**。Anthropic 说 effort 影响回答文字、工具调用和参数、思考三部分；档位低时工具调用更少、更简短，简单题可能完全不思考。它是行为信号，不是严格的 token 预算。档位有 `low`、`medium`、`high`、`xhigh`、`max`，各模型支持的不同，默认值也不同（多数模型默认 `high`，Opus 5.5 和 Haiku 5.5 默认 `medium`）。
+- **OpenAI 的写法**。Responses API 用 `reasoning.effort`，可选值按模型不同，可能包括 `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`，默认值也按模型定。推理 token 不在回复里显示，但占上下文、按输出 token 计费，数量记在 `output_tokens_details.reasoning_tokens`。
+- **思考也会把回答挤没**。OpenAI 文档说，生成碰到 `max_output_tokens` 时返回 `status: "incomplete"`，原因是 `max_output_tokens`；这可能发生在出现任何可见文字之前，输入和推理 token 照样计费。它建议刚开始试时至少给推理和输出留 25,000 token。
+- **改档位会让缓存失效**。Anthropic 说思考配置会写进提示，请求之间改 `budget_tokens` 或改顶层 effort 会让缓存断点失效；支持按消息设 effort 的模型可以在对话中途改档而保留缓存。所以同一个长会话里不要每轮换档，按任务类型换。
+
+**过度思考**。Chen 等（Do NOT Think That Much for 2+3=?，arXiv 2412.21187，2024-12）研究了推理模型在简单题上花太多算力的问题。论文报告：
+
+- 在“2+3=?”上，QwQ-32B-Preview 写了 13 个解、共 901 token，而第一个解在 39 token 时已经答对（图 2）。平均来说，这类模型得出同样的答案，比普通模型多用 1,953% 的 token。
+- 超过 92% 的情况下，第一轮解已经正确；第一轮一般不到总 token 的 60%。
+- 他们定义了结果效率 ξ_O（式 (1)）：答对的题里，到第一个正确解为止的 token 占总 token 的比例，再对题平均；没答对的题记 0。
+- 缓解方法是自训练：用 SimPO 在“第一个正确解加一次复查”的样本上训练。在 MATH500 上，表 4 报告 token 从 2,407.9 降到 1,330.7，正确率从 93.0 变到 92.8。
+
+过度思考和第 2.3 节的 S 形曲线是一回事的两面：简单题的中位数小，统一的大预算有大半花在平台区。模型的“复查”行为让它即使已经想清楚，也会继续花一部分预算。
+
+**按 effort 路由**。把第 2.3 节“先估难度再分预算”落到 API 上，就是按请求选 effort 档位。下面的代码沿用第 2.3 节的对数正态模型，再加一个过度思考的假设：答对后至少还会花掉预算的 25%。比较四种做法：全用 high、难度估准时按档路由、15% 的题难度估错、估错后用一道便宜的校验发现失败再升到 high 重跑。参数都是假设，只看形状。
+
+```python
+import numpy as np
+
+# 1) 过度思考的结果效率 ξ_O（Chen 等，arXiv 2412.21187 式 (1)）：答对的题里，到第一个正确解为止的 token 占总 token 的比例
+def outcome_eff(rows):
+    """rows: [(总 token T, 第一个正确解结束时的 token T_hat 或 None)]。没答对的题 σ=0，贡献 0。"""
+    return sum((t_hat / t) if t_hat is not None else 0.0 for t, t_hat in rows) / len(rows)
+
+assert round(outcome_eff([(901, 39)]), 3) == 0.043          # 论文图 2：2+3 写了 901 token，39 token 时已经答对
+assert outcome_eff([(500, 500), (800, None)]) == 0.5         # 没答对的题拉低效率，不论写了多少
+
+# 2) 按难度路由 effort：沿用第 2.3 节的对数正态模型，参数都是假设
+rng = np.random.default_rng(0)
+N = 20_000
+kind = rng.choice(3, size=N, p=[0.6, 0.3, 0.1])               # 0 简单、1 中等、2 难
+median = np.array([400, 3000, 12000])[kind]
+need = np.exp(np.log(median) + rng.normal(0, 1.0, N))          # 每题需要的思考 token L
+LEVEL = {"low": 2000, "medium": 12000, "high": 48000}           # 各档的思考上限（假设）
+C, G = 0.9, 0.1
+
+OVER = 0.25                                                    # 过度思考：答对后还会复查，至少花掉预算的 25%（假设）
+
+def spent(budget):
+    return np.minimum(budget, np.maximum(need, OVER * budget))
+
+def run(budget):
+    ok = need <= budget
+    acc = np.where(ok, C, G).mean()
+    tokens = spent(budget).mean()
+    return acc, tokens
+
+def route(pred):
+    return np.array([LEVEL["low"], LEVEL["medium"], LEVEL["high"]])[pred]
+
+acc_hi, tok_hi = run(LEVEL["high"])
+acc_rt, tok_rt = run(route(kind))                              # 难度估得准
+noisy = np.where(rng.random(N) < 0.15, rng.choice(3, size=N), kind)   # 15% 的题难度估错
+acc_ns, tok_ns = run(route(noisy))
+
+# 3) 估错后补救：低档答完过一道便宜的校验，没过就升到 high 重跑（校验召回率假设 0.8）
+first = route(noisy)
+ok1 = need <= first
+retry = (~ok1) & (first < LEVEL["high"]) & (rng.random(N) < 0.8)
+acc_fx = np.where(ok1 | (retry & (need <= LEVEL["high"])), C, G).mean()
+tok_fx = (spent(first) + retry * spent(LEVEL["high"])).mean()
+assert acc_hi > 0.88 and tok_hi > 12_000                       # 全用 high：准，但大部分 token 花在简单题的复查上
+assert tok_rt < 0.35 * tok_hi and acc_hi - acc_rt < 0.06       # 按难度路由：token 降到三成，掉几个点
+assert acc_ns < acc_rt                                         # 难度估错时，掉得更多
+assert acc_fx > acc_ns + 0.03 and tok_fx < 0.45 * tok_hi       # 加校验和升档：大部分精度拿回来，token 仍不到一半
+```
+
+结论：全用 high 最准，但大部分 token 花在简单题的复查上；按档路由把 token 降到约三成，代价是几个点的正确率；难度估错时掉得更多；加一道校验、失败就升档，能拿回大部分正确率，token 仍不到全用 high 的一半。升档的前提是失败能被便宜地发现（测试、schema 校验、评分器），这和 [02 章](../02-agent-architecture/README.md) 的路由是同一类设计。网关侧怎么按 effort 路由见 [harness/05 第 4.1 节](../../tracks/harness/05-gateway-reliability/README.md#41-按什么路由)。
+
+**常见坑**：
+
+- 换模型时沿用旧的档位或预算。Anthropic 文档对多个新模型都建议在自己的评测集上重新扫一遍 effort，不要照搬旧模型的设置；同名档位在不同模型上的思考量不一样。
+- `max_tokens` 给小了。现象是输出被截断、`stop_reason` 是 `max_tokens`，或 OpenAI 返回 `incomplete` 且没有可见文字。思考算在总输出里，高档位要给大的 `max_tokens`。
+- 只用 effort 控制回答长度。Anthropic 文档说 Opus 5 改 effort 不能可靠地缩短回答，长度要靠提示词控制。
+- 统计成本只看可见文字。推理 token 按输出计费但不显示，要从 usage 里的思考 token 字段取。
 
 ## 3 规划的几种形态
 
@@ -814,3 +905,6 @@ assert p < sc5_corr < sc5 < retry5
 - Snell 等，[Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters](https://arxiv.org/abs/2408.03314)，arXiv 2408.03314，2024-08
 - Muennighoff 等，[s1: Simple test-time scaling](https://arxiv.org/abs/2501.19393)，arXiv 2501.19393，2025-01
 - DeepSeek-AI，[DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning](https://arxiv.org/abs/2501.12948)，arXiv 2501.12948，2025-01
+- Chen 等，[Do NOT Think That Much for 2+3=? On the Overthinking of o1-Like LLMs](https://arxiv.org/abs/2412.21187)，arXiv 2412.21187，2024-12（第 2.4 节：图 2、式 (1)、表 4）
+- Anthropic，[Extended thinking](https://platform.claude.com/docs/en/build-with-claude/extended-thinking)、[Effort](https://platform.claude.com/docs/en/build-with-claude/effort)，2026-12 查阅（`budget_tokens` 的规则和弃用、自适应思考、effort 档位和默认值、改档与缓存）
+- OpenAI，[Reasoning models](https://developers.openai.com/api/docs/guides/reasoning)，2026-12 查阅（`reasoning.effort`、推理 token 计费、`incomplete` 状态、预留 25,000 token 的建议）

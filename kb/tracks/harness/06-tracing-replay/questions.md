@@ -6,6 +6,8 @@
 - level: 2
 - tags: [harness, evaluation]
 
+<details><summary>答案</summary>
+
 **一句话答案**：每个 Step 一条结构化事件：三级编号和父步骤、trace_id、起止时间、版本指纹、模型调用（模型、结束原因、分项 token、上下文引用）、工具调用（参数引用、状态、错误、重试、幂等键）、预算。
 
 **要点**：
@@ -25,9 +27,13 @@
 - 只按 Turn 记日志。出错时只知道哪一轮错了，不知道是哪一步的工具返回导致的。
 - 每步都存完整上下文原文、不去重。
 
+</details>
+
 ## harness-trace-002 用 OpenTelemetry 给 Agent 打点，Span 树长什么样
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：一次运行一个 Trace：根 Span 是 invoke_agent，下挂推理 Span（chat）和工具 Span（execute_tool），子 Agent 再嵌套一层；属性按 GenAI 约定。
 
@@ -49,9 +55,13 @@
 - 把 `gen_ai.agent.name` 设成框架默认名或类型名。它要求低基数且有意义，否则聚合时分组没有意义。
 - 以为装了自动埋点就够了。自己写的工具调用要手动打 Span。
 
+</details>
+
 ## harness-trace-003 线上 bad case 重跑复现不了，怎么办
 - level: 3
 - tags: [harness, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：不要靠重跑。先用记录做确定性重放：模型输出和工具结果都从日志注入，只重跑 Harness 代码，把问题定位到某一步的上下文；再从这一步起调真实模型多次，看错误率。
 
@@ -70,9 +80,13 @@
 - 一次重跑结果正确，就认为问题“偶发、不用管”。
 - 只记了用户输入，没记实际发给模型的上下文，导致无法重放。
 
+</details>
+
 ## harness-trace-004 多家模型混用，token 和成本怎么统计才不算错
 - level: 2
 - tags: [harness, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：先在网关把各家 usage 归一成四项：未缓存输入、缓存读、缓存写、输出（总输入为前三项之和），再按带生效日期的价格表算钱；总量用指标统计，只取推理类 Span，避免重复计数。
 
@@ -91,9 +105,13 @@
 - 把 Anthropic 的 `input_tokens` 当作总输入，低估输入量和缓存命中率的分母。
 - 用当前价格重算历史账单。
 
+</details>
+
 ## harness-trace-005 Trace 里有用户数据，采样、保留和脱敏怎么设计
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：结构化字段全量记、保留久；正文按比例采样，出错和超预算的用尾部采样全部留下；正文先脱敏、单独存、权限严、保留短，并能按用户删除。
 
@@ -112,9 +130,13 @@
 - 只做头部采样，出事时那条 Trace 恰好没采到。
 - 把 API Key、用户手机号放进 Baggage 或 Span 属性。
 
+</details>
+
 ## harness-trace-006 设计题：给一个多租户 Agent 平台设计 Trace 与成本系统
 - level: 3
 - tags: [harness, inference, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：Harness 和网关两处打点：Harness 按 OTel GenAI 约定出 Span 树，正文外存只留引用；网关归一 usage、按价格表算钱；上层做重放、按租户归因成本、坏样本转回归。
 
@@ -136,9 +158,13 @@
 - 只设计存储，不设计回放和回归用例，Trace 只能看不能用。
 - 成本统计依赖被采样的 Trace。
 
+</details>
+
 ## harness-trace-007 怎样从一棵 Span 树算出模型、工具和 Harness 各占多少时间
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：按类型加总 Span 时长得到模型和工具时间；自身耗时 = 时长减直接子 Span 区间并集长度，根 Span 的自身耗时是 Harness 开销，所有自身耗时之和等于根 Span 时长。
 
@@ -157,9 +183,13 @@
 - 把所有 Span 的时长加起来当总耗时，父子重叠的时间被重复计算。
 - 并行子 Span 也用“父时长减子时长之和”算自身耗时。
 
+</details>
+
 ## harness-trace-008 错误率 0.5%、头部采样 10%，一次有 k 条错误 Trace 的事故全部漏掉的概率是多少，尾部采样怎么改
 - level: 2
 - tags: [harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：头部采样不看结果，每条错误留下的概率是 10%，全部漏掉为 0.9^k：k=1 时 90%，k=20 时约 12%；尾部采样把错误全留、其余低比例留，错误留存 100%，存储更少。
 
@@ -178,9 +208,13 @@
 - 以为头部采样 10% 就能“抓住大部分错误”，单条 bad case 其实 90% 查不到。
 - 直接用采样后的 Trace 算错误率或 token 总量。
 
+</details>
+
 ## harness-trace-009 确定性回放要录制哪些东西，回放时怎样发现分叉
 - level: 3
 - tags: [harness, evaluation]
+
+<details><summary>答案</summary>
 
 **一句话答案**：录制 Harness 和外界的每个接触点：模型完整响应、工具结果、时钟、随机数、配置版本，每个事件再记请求指纹；回放时按顺序注入结果，逐个比对调用类型和请求指纹，录制提前用完或没用完都算分叉。
 
@@ -199,9 +233,13 @@
 - 只录模型输出，不录时钟和随机数，回放在超时判断或随机 ID 处分叉。
 - 回放层只拦截模型，工具仍走真实实现，重放时二次退款。
 
+</details>
+
 ## harness-trace-010 一次调用未缓存输入 1500、缓存读 14000、缓存写 500、输出 400，输入 3 美元、输出 15 美元每百万 token，缓存写 1.25 倍、读 0.1 倍，成本多少，前缀被改后变多少
 - level: 2
 - tags: [harness, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：1500×3 + 500×3×1.25 + 14000×3×0.1 + 400×15 = 16575，约 0.0166 美元；前缀被改后缓存读全变成缓存写，约 0.065 美元，约 3.9 倍。
 
@@ -219,3 +257,27 @@
 **易错点**：
 - 把 Anthropic 的 input_tokens 当总输入，命中率分母算错。
 - 用当前价格重算历史账单。
+
+</details>
+
+## harness-trace-011 OpenTelemetry 的 Trace 和 Span 是什么关系，一个 Span 至少记哪些字段
+- level: 1
+- tags: [harness]
+
+<details><summary>答案</summary>
+
+**一句话答案**：Trace 是一次请求走过的路径，由一组 Span 组成；Span 是一个工作单元。Span 至少记名字、trace ID 和 span ID、父 Span ID、起止时间、属性和状态。
+
+**要点**：
+- 出处：[第 2.1 节](README.md#21-span-有哪些字段)，按 OpenTelemetry 的 Traces 概念文档整理。
+- 同一 Trace 的 Span 共享 trace ID；每个 Span 只记父亲的 ID，不记孩子，所以可以各自上报、乱序到达，后端再拼成树。
+- 在 Agent 里：根 Span 是一次运行，下挂模型调用 Span 和工具 Span。
+
+**追问链**：
+1. 父 Span ID 为空表示什么？→ 这是根 Span。
+2. 工具超时应该怎么体现在 Span 上？→ 把 Status 设为 `Error`，再用属性或事件记下错误类型。
+
+**易错点**：
+- 每个 Span 生成新的 trace ID，结果一次运行散成很多条 Trace，串不起来。
+
+</details>

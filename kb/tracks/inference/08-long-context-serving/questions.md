@@ -6,6 +6,8 @@
 - level: 2
 - tags: [inference, core]
 
+<details><summary>答案</summary>
+
 **一句话答案**：线性层 2N·s，因果注意力约 2A·s²，A = L·n_h·d_h，相等得 s* = N/A。Qwen3-8B 的 s* 约 5.6 万；kernel 不跳过被 mask 的块时减半。
 
 **要点**：
@@ -23,9 +25,13 @@
 - 只按 2N·s 估长输入的 TTFT。
 - 以为 FlashAttention 把注意力的计算量变成了线性；它只减少了 HBM 读写。
 
+</details>
+
 ## infer-long-002 Chunked Prefill 在长输入下解决什么、不解决什么，为什么后面的块比前面的块慢
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：它限制激活显存、让长 Prefill 不阻塞 Decode，但不减少这条请求的总计算量，TTFT 略长。第 k 块的查询要看前面全部 k·c 个键，注意力随前缀线性涨，所以越往后越慢。
 
@@ -44,9 +50,13 @@
 - 以为分块能缩短长请求自己的 TTFT。
 - 以为每块耗时相同，按固定 token 预算就能稳住 TPOT。
 
+</details>
+
 ## infer-long-003 估算：Qwen3-8B（每 token KV 144 KiB）在 H100 SXM（3.35 TB/s）上，128K 上下文的 Decode 单步时间和单卡并发各是多少
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：一条 128K 的 KV 约 19.3 GB，超过 16.4 GB 权重；batch=1 一步至少约 10.7 ms。留给 KV 约 52 GB 时只放 2 条，每多一条每步多约 5.8 ms。
 
@@ -65,9 +75,13 @@
 - 用 1 KiB = 1000 B 换算，或忘了 K、V 各一份、每层一份。
 - 以为长上下文 Decode 受算力限制。
 
+</details>
+
 ## infer-long-004 滑动窗口注意力的 KV 显存和感受野各是多少，为什么理论感受野不等于模型真能用上的距离
 - level: 2
 - tags: [inference, core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每层只存最近 W 个 token 的 KV，显存封顶 E·W；信息每层前进 W，L 层后理论感受野 L×W。但远处信息要逐层转述、和窗口内容抢注意力，精确回忆远处原文通常做不到。
 
@@ -87,9 +101,13 @@
 - 以为窗口外的 token 完全不影响输出。
 - 把 L×W 当成有效上下文长度。
 
+</details>
+
 ## infer-long-005 StreamingLLM 为什么要保留开头的几个 token，它的位置怎么编号，它不能解决什么问题
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：softmax 权重和为 1，多余注意力堆在开头 token 上（attention sink），删掉分布就崩。它留 4 个 sink 加最近窗口，按缓存内位置编号；不扩展窗口，挤出的内容就丢了。
 
@@ -108,9 +126,13 @@
 - 以为 StreamingLLM 让模型记住了无限长的上下文。
 - 按原文位置给缓存里的 token 编号。
 
+</details>
+
 ## infer-long-006 H2O、SnapKV 和 KV 量化各丢的是什么信息，在 Agent 多轮对话里分别会坏在哪里
 - level: 3
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：H2O 丢至今少被看的 token，SnapKV 丢和 prompt 末尾问题无关的位置，丢了找不回来；量化保留所有位置，只丢精度。多轮里后面问到被丢的位置时，模型会编造。
 
@@ -130,9 +152,13 @@
 - 把引擎侧 KV 淘汰和 Harness 侧摘要当成同一件事。
 - 以为按注意力分数淘汰对后面的问题也安全。
 
+</details>
+
 ## infer-long-007 推导：Prefill 上下文并行（Ring Attention）把 KV 通信藏在计算后面的条件，128K 和 8K 输入切到 8 张 H100 是否值得
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每卡块长 c ≥ (n_kv/n_h)·F/B，因果再乘 2。H100 上 NVLink 约 1,100、IB 约 9,900；128K 切 8 卡每卡 16K 值得，8K 每卡 1K 不值得。
 
@@ -153,9 +179,13 @@
 - 用 NVLink 的双向 900 GB/s 算门槛。
 - 忘了因果 mask 下计算只有一半、负载不均。
 
+</details>
+
 ## infer-long-008 推导：KV 从 CPU 或 SSD 换入什么时候比重新 Prefill 便宜（Qwen3-8B 在 H100 上）
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：换入每 token E/bw，重算每 token 约 (2N+2A·T)/F。带宽高于 E·F/(2N)（约 8.9 GB/s）时总是换入；否则前缀长于盈亏点 T* 才换入。
 
@@ -175,9 +205,13 @@
 - 用 PCIe 的双向标称带宽算换入。
 - 只比较线性层、忽略重算时的注意力平方项，或者反过来忽略 SSD 带宽低一个数量级。
 
+</details>
+
 ## infer-long-009 Lost in the Middle 是什么现象，怎么测，怎样和 KV 压缩引起的错误区分
 - level: 1
 - tags: [inference, evaluation, core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：相关信息在输入开头或结尾时效果最好，在中间明显变差，呈 U 形。测法是固定其他内容只移动关键信息位置并改变总长度；用全精度、全量 KV 复现仍呈 U 形就是模型问题，关掉压缩变好才是引擎问题。
 
@@ -195,3 +229,31 @@
 **易错点**：
 - 把位置效应当成 KV 量化或淘汰的 bug。
 - 只测一个位置或一个长度就下结论。
+
+</details>
+
+## infer-long-010 估算：Qwen3-Next-80B-A3B（48 层，每 4 层 1 个全注意力层，2 个 KV 头、head_dim 256；其余 Gated DeltaNet 32 头、128×128 状态），BF16 下每 token KV、每条会话的固定状态，128K 时比全注意力省多少
+- level: 3
+- tags: [inference]
+
+<details><summary>答案</summary>
+
+**一句话答案**：只有 12 个全注意力层存 KV，每 token 24 KiB；36 层状态共 36 MiB，每会话固定。128K 时 KV 3 GiB，约为全注意力的 25%。
+
+**要点**：
+- 每条会话显存 = E_full·T + S_state，只有全注意力层随 T 增长，长度足够长时比例趋向 L_full/L = 12/48。
+- 固定状态加短卷积状态约 38 MiB，相当于 1,632 个 token 的 KV；1K token 的请求只省不到 40%。
+- 设 40 GiB 给 KV：128K 会话从 3 条变 13 条；8K 会话从 53 条变 177 条（推导）。
+- Kimi Linear 是 7/27 层全注意力，长序列省约 74%，论文摘要报告最多 75%。
+- 参考实现在 FP32 下做递推，引擎若按 FP32 存状态，36 MiB 要翻倍。
+
+**追问链**：
+1. 前缀缓存对这类模型有什么不同？→ 全注意力层的 KV 按块复用；线性层状态只在块边界上缓存（vLLM 混合 KV 缓存管理器），命中点不在边界要从最近边界重算；纯状态模型不支持前缀缓存。
+2. Kimi Linear 说 1M 上下文 Decode 快 6 倍，单条请求能快 6 倍吗？→ 不能。论文第 6.3 节把 6.3 倍归因于缓存小、batch 更大，batch 为 1 时图 7(b) 只有约 2.2 倍。
+3. DeepSeek-V3.2 的 DSA 能让单卡多放几条会话吗？→ 不能。MLA 潜向量照样全存，只是主注意力每步只读 top-k 个位置，改善单步时间，不改善容量。
+
+**易错点**：
+- 把线性层也按每 token 的 KV 计入，或者忘了每条会话的固定状态。
+- 只看长序列的 25%，忽略短请求时固定状态才是显存大头。
+
+</details>

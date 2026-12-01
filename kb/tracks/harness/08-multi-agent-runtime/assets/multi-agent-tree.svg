@@ -1,67 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>多 Agent 运行时的任务树</title>
 <defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb7185"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb7185"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker></defs>
-<rect width="960" height="500" rx="14" fill="#020617"/>
-<rect width="960" height="500" rx="14" fill="url(#grid)"/>
-<path d="M 480 144 L 480 158" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
-<path d="M 480 182 L 480 200 L 135 200 L 135 222" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
-<path d="M 480 182 L 480 200 L 365 200 L 365 222" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
-<path d="M 480 182 L 480 200 L 595 200 L 595 222" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
-<path d="M 480 182 L 480 200 L 825 200 L 825 222" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
-<path d="M 595 284 L 595 300 L 545 300 L 545 316" fill="none" stroke="#fb7185" stroke-width="1.5" marker-end="url(#ah1)"/>
-<path d="M 595 300 L 645 300 L 645 316" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah2)"/>
-<path d="M 135 284 L 135 390" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah3)"/>
-<path d="M 365 284 L 365 390" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah3)"/>
-<path d="M 825 284 L 825 376 L 440 376 L 440 390" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah3)"/>
-<text x="24" y="34" fill="white" font-size="15" font-weight="700" text-anchor="start">多 Agent 运行时的任务树</text>
-<text x="24" y="54" fill="#94a3b8" font-size="10" font-weight="400" text-anchor="start">预算、截止时间和权限从父节点切给子节点；结果按结构化字段回收，失败只重跑那棵子树</text>
-<rect x="380" y="82" width="200" height="62" rx="6" fill="#0f172a"/>
-<rect x="380" y="82" width="200" height="62" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
-<text x="480.0" y="105.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">主 Agent  root</text>
-<text x="480.0" y="119.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">拆分 · 汇总</text>
-<text x="480.0" y="132.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">先留出汇总用的预算</text>
-<rect x="250" y="160" width="460" height="22" rx="11.0" fill="#0f172a"/>
-<rect x="250" y="160" width="460" height="22" rx="11.0" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1"/>
-<text x="480.0" y="174.0" fill="#94a3b8" font-size="8" font-weight="600" text-anchor="middle">交接包：task_path · attempt · deadline · budget · scopes · output_schema</text>
-<rect x="40" y="224" width="190" height="60" rx="6" fill="#0f172a"/>
-<rect x="40" y="224" width="190" height="60" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="135.0" y="245.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">子 Agent A</text>
-<text x="135.0" y="259.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">root/research/A</text>
-<text x="135.0" y="272.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">完成</text>
-<rect x="270" y="224" width="190" height="60" rx="6" fill="#0f172a"/>
-<rect x="270" y="224" width="190" height="60" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="365.0" y="245.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">子 Agent B</text>
-<text x="365.0" y="259.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">root/research/B</text>
-<text x="365.0" y="272.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">完成</text>
-<rect x="500" y="224" width="190" height="60" rx="6" fill="#0f172a"/>
-<rect x="500" y="224" width="190" height="60" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
-<text x="595.0" y="245.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">子 Agent C</text>
-<text x="595.0" y="259.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">root/research/C</text>
-<text x="595.0" y="272.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">超时 → 交回部分结果</text>
-<rect x="730" y="224" width="190" height="60" rx="6" fill="#0f172a"/>
-<rect x="730" y="224" width="190" height="60" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="825.0" y="245.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">子 Agent D</text>
-<text x="825.0" y="259.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">root/research/D</text>
-<text x="825.0" y="272.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">完成</text>
-<rect x="500" y="318" width="90" height="44" rx="6" fill="#0f172a"/>
-<rect x="500" y="318" width="90" height="44" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
-<text x="545.0" y="337.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">C1</text>
-<text x="545.0" y="351.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">失败 → 重派</text>
-<rect x="600" y="318" width="90" height="44" rx="6" fill="#0f172a"/>
-<rect x="600" y="318" width="90" height="44" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
-<text x="645.0" y="337.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">C2</text>
-<text x="645.0" y="351.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">已完成</text>
-<text x="700" y="345" fill="#fb7185" font-size="8" font-weight="400" text-anchor="start">检查点：</text>
-<text x="700" y="358" fill="#fb7185" font-size="8" font-weight="400" text-anchor="start">只重跑失败的子树</text>
-<rect x="40" y="392" width="420" height="92" rx="6" fill="#0f172a"/>
-<rect x="40" y="392" width="420" height="92" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
-<text x="250.0" y="423.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">结果回收（fan-in）</text>
-<text x="250.0" y="437.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">先按 output_schema 校验，不合格的走故障处理</text>
-<text x="250.0" y="450.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">合并层按（路径, 尝试号, 字段）做幂等写</text>
-<text x="250.0" y="463.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">越权写、重复送达都被拒，到达顺序不影响结果</text>
-<rect x="500" y="392" width="420" height="92" rx="6" fill="#0f172a"/>
-<rect x="500" y="392" width="420" height="92" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
-<text x="710.0" y="423.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">取消与预算传播</text>
-<text x="710.0" y="437.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">父任务取消或超预算 → 信号传到所有在跑的子树</text>
-<text x="710.0" y="450.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">TaskGroup 式结构化并发：不留孤儿</text>
-<text x="710.0" y="463.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">两级预留：子任务结束后未用的额度退回父节点</text>
+<rect x="1" y="1" width="958" height="638" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="638" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 480 194 L 480 212" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 480 266 L 480 286 L 129 286 L 129 304" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 480 266 L 480 286 L 359 286 L 359 304" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 480 266 L 480 286 L 589 286 L 589 304" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 480 266 L 480 286 L 819 286 L 819 304" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 589 390 L 589 404 L 535 404 L 535 418" fill="none" stroke="#fb7185" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 589 404 L 643 404 L 643 418" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 129 390 L 129 518" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 359 390 L 359 518" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 819 390 L 819 410 L 819 500 L 440 500 L 440 518" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah3)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">多 Agent 运行时的任务树</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">预算、截止时间和权限从父节点切给子节点；</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">结果按结构化字段回收，失败只重跑那棵子树</text>
+<rect x="370" y="114" width="220" height="80" rx="8" fill="#0f172a"/>
+<rect x="370" y="114" width="220" height="80" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="480.0" y="139.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">主 Agent  root</text>
+<text x="480.0" y="159.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">拆分 · 汇总</text>
+<text x="480.0" y="178.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">先留出汇总用的预算</text>
+<rect x="110" y="214" width="740" height="52" rx="8" fill="#0f172a"/>
+<rect x="110" y="214" width="740" height="52" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="480.0" y="234.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">交接包</text>
+<text x="480.0" y="254.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">task_path · attempt · deadline · budget · scopes · output_schema</text>
+<rect x="26" y="306" width="206" height="84" rx="8" fill="#0f172a"/>
+<rect x="26" y="306" width="206" height="84" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="129.0" y="333.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">子 Agent A</text>
+<text x="129.0" y="353.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">root/research/A</text>
+<text x="129.0" y="372.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">完成</text>
+<rect x="256" y="306" width="206" height="84" rx="8" fill="#0f172a"/>
+<rect x="256" y="306" width="206" height="84" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="359.0" y="333.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">子 Agent B</text>
+<text x="359.0" y="353.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">root/research/B</text>
+<text x="359.0" y="372.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">完成</text>
+<rect x="486" y="306" width="206" height="84" rx="8" fill="#0f172a"/>
+<rect x="486" y="306" width="206" height="84" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="589.0" y="333.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">子 Agent C</text>
+<text x="589.0" y="353.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">root/research/C</text>
+<text x="589.0" y="372.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">超时 → 交回部分结果</text>
+<rect x="716" y="306" width="206" height="84" rx="8" fill="#0f172a"/>
+<rect x="716" y="306" width="206" height="84" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="819.0" y="333.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">子 Agent D</text>
+<text x="819.0" y="353.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">root/research/D</text>
+<text x="819.0" y="372.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">完成</text>
+<rect x="486" y="420" width="98" height="66" rx="8" fill="#0f172a"/>
+<rect x="486" y="420" width="98" height="66" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="535.0" y="447.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">C1</text>
+<text x="535.0" y="467.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">失败 → 重派</text>
+<rect x="594" y="420" width="98" height="66" rx="8" fill="#0f172a"/>
+<rect x="594" y="420" width="98" height="66" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="643.0" y="447.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">C2</text>
+<text x="643.0" y="467.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">已完成</text>
+<text x="720" y="440" fill="#fb7185" font-size="12" font-weight="400" text-anchor="start">检查点：</text>
+<text x="720" y="460" fill="#fb7185" font-size="12" font-weight="400" text-anchor="start">只重跑失败的子树</text>
+<rect x="26" y="520" width="436" height="100" rx="8" fill="#0f172a"/>
+<rect x="26" y="520" width="436" height="100" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="244.0" y="546.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">结果回收（fan-in）</text>
+<text x="244.0" y="566.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">先按 output_schema 校验，不合格的走故障处理</text>
+<text x="244.0" y="585.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">合并层按（路径, 尝试号, 字段）做幂等写</text>
+<text x="244.0" y="604.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">越权写、重复送达都被拒，到达顺序不影响结果</text>
+<rect x="486" y="520" width="448" height="100" rx="8" fill="#0f172a"/>
+<rect x="486" y="520" width="448" height="100" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="710.0" y="546.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">取消与预算传播</text>
+<text x="710.0" y="566.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">父任务取消或超预算 → 信号传到所有在跑的子树</text>
+<text x="710.0" y="585.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">TaskGroup 式结构化并发：不留孤儿</text>
+<text x="710.0" y="604.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">两级预留：子任务结束后未用的额度退回父节点</text>
 </svg>

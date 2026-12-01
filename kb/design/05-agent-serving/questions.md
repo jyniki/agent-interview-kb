@@ -6,6 +6,8 @@
 - level: 2
 - tags: [inference]
 
+<details><summary>答案</summary>
+
 **一句话答案**：每会话约 1.88 GB，单卡放约 27 个；在途会话 3 × 80 = 240 个，全部常驻约要 9 张卡。只有约 90 个在跑模型，其余在等工具，最容易被淘汰。
 
 **要点**：
@@ -21,9 +23,13 @@
 **易错点**：
 - 只按“同时在跑的请求”算 KV，忘了等工具的会话也要占缓存才能命中。
 
+</details>
+
 ## design-serving-002 估算：每秒 30 次模型调用，平均上下文 12,750 token，每轮新增 1,500 token、首轮 6,000 token，单卡 Prefill 约 3 万 token/秒，前缀复用省多少卡
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：不复用要 30 × 12,750 ≈ 38 万 token/秒，约 12.7 张卡；完美复用平均每次只算 1,950 token，约 5.9 万 token/秒，约 1.9 张卡，省掉约 85%。
 
@@ -40,9 +46,13 @@
 **易错点**：
 - 把命中当作一定发生，没算未命中时的容量，压测时才发现卡不够。
 
+</details>
+
 ## design-serving-003 同一推理集群上在线 Agent 和离线评测混部，怎么保证在线租户的 SLO
 - level: 2
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：网关按租户 token 配额准入，在线高优先级、离线低优先级且可被抢占；限制单步 Prefill 的 token 预算；离线只看完成时间，可集中到低峰或固定几张卡。
 
@@ -60,9 +70,13 @@
 **易错点**：
 - 只在引擎里设优先级，不在网关做准入，离线突增仍会塞满队列和 KV。
 
+</details>
+
 ## design-serving-004 多租户 Agent 推理服务什么时候值得上 PD 分离
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：先混部加 Chunked Prefill。长 prompt 多、命中率低、TPOT 尾部压不住且两个 SLO 都紧时，才做同节点分离；命中高时 Prefill 很轻，分离收益小。
 
@@ -79,9 +93,13 @@
 **易错点**：
 - 一上来就画 PD 分离，没算命中后 Prefill 只要约 2 张卡，分离的收益很小。
 
+</details>
+
 ## design-serving-005 估算：16 个副本、每卡平均 15 个在途会话、单卡上限 27 个，新会话按会话 ID 哈希分配，最忙的副本有多忙
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每副本在途数近似泊松(15)。16 个里最大值的中位数在单副本的 0.5^(1/16) ≈ 95.8% 分位，约 22 个，常用到上限的 81%。新会话改用两选一，最忙副本 P99 降到约 19。
 
@@ -98,9 +116,13 @@
 **易错点**：
 - 只看平均 15 对 27，以为余量很大，忽略了 16 个副本取最大值后的尾部。
 
+</details>
+
 ## design-serving-006 估算：单卡 Prefill 线性部分约 3 万 token/秒，纯 Decode 一步 8.1 ms，TPOT 要求单步也不超过 50 ms，max_num_batched_tokens 最大设多少
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：8.1 ms + budget / 30,183 ≤ 50 ms，得 budget ≤ 约 1,270，取 1K 左右。设 2K 时 TPOT 平均仍达标，但单步尾部会超过 50 ms。
 
@@ -117,9 +139,13 @@
 **易错点**：
 - 用 TPOT 平均达标就认为预算无所谓，没看单步尾部。
 
+</details>
+
 ## design-serving-007 在线和离线混部，引擎已经开了优先级调度，为什么在线 TTFT 还是超标
 - level: 3
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：优先级只决定排队顺序。已进批的离线请求要输出完才离开，持续灌入时批位和 Prefill 预算被它们占着。要在网关给每个副本的离线在批数设上限，再配合配额和 token 预算。
 
@@ -136,9 +162,13 @@
 **易错点**：
 - 认为引擎有优先级就等于有隔离，不在网关做准入和在批上限。
 
+</details>
+
 ## design-serving-008 多轮 Agent 推理服务流量要翻倍，先加卡还是先做 PD 分离
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：先找最先到顶的项。本题 KV 常驻 1.8 倍到顶，1.5 倍时约 3% 调用已被淘汰重算。先上 CPU KV 层和 FP8 KV（撑到 3.6 倍），那时 Prefill 也只占 59% 卡时间。
 
@@ -154,3 +184,5 @@
 
 **易错点**：
 - 只按平均会话数判断 KV 够不够，没算波动导致的淘汰提前出现。
+
+</details>

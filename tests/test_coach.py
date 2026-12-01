@@ -17,6 +17,7 @@ import validate  # noqa: E402
 from kb import KB, parse_questions  # noqa: E402
 
 D = dt.date(2026, 12, 1)  # 周二
+TODAY = "2026-12-31"      # 测试里的“今天”：晚于用到的记录日期，早于面试前回顾窗口
 
 
 def run(*argv) -> str:
@@ -142,11 +143,13 @@ class FlowTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         os.environ["AIKB_HOME"] = self.tmp.name
+        os.environ["AIKB_TODAY"] = TODAY
         os.environ.pop("AIKB_KB", None)
 
     def tearDown(self):
         self.tmp.cleanup()
         os.environ.pop("AIKB_HOME", None)
+        os.environ.pop("AIKB_TODAY", None)
 
     def init(self, *extra):
         run("init", "--tracks", "training,harness", "--daily-minutes", "180",
@@ -252,10 +255,12 @@ class FlowTest(unittest.TestCase):
         run("record", "core-agent-001", "0", "--date", D.isoformat())
         run("record", "core-agent-002", "1", "--date", D.isoformat())
         run("record", "core-agent-003", "2", "--date", D.isoformat())
-        st = coach.load_state(KB(ROOT), coach.read_json(coach.PROFILE))
+        st = coach.load_state(KB(ROOT), coach.read_json(coach.PROFILE), coach.today())
         self.assertEqual(st.items["core-agent-001"].due, dt.date(2026, 12, 2))
         self.assertEqual(st.items["core-agent-002"].due, dt.date(2026, 12, 4))
-        self.assertEqual(st.items["core-agent-003"].due, dt.date(2026, 12, 3))
+        # 学完当天答对不算连续达标，第二天再练
+        self.assertEqual((st.items["core-agent-003"].due, st.items["core-agent-003"].streak),
+                         (dt.date(2026, 12, 2), 0))
         self.assertEqual(sorted(p.name for p in Path(self.tmp.name).iterdir()),
                          ["events.jsonl", "plan.json", "profile.json"])
         self.assertEqual(len(coach.read_events()), 4)  # learned + 3 次作答
@@ -272,7 +277,7 @@ class FlowTest(unittest.TestCase):
         self.assertEqual((ch["tried"], ch["solid"], ch["weak"]), (3, 1, 1))
 
     def state(self):
-        return coach.load_state(KB(ROOT), coach.read_json(coach.PROFILE))
+        return coach.load_state(KB(ROOT), coach.read_json(coach.PROFILE), coach.today())
 
     def test_record_same_day_and_assisted(self):
         self.init()
@@ -389,6 +394,7 @@ class ReportTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = Path(self.tmp.name)
         os.environ["AIKB_HOME"] = self.tmp.name
+        os.environ["AIKB_TODAY"] = TODAY
         os.environ.pop("AIKB_KB", None)
         run("init", "--tracks", "training,harness", "--daily-minutes", "180",
             "--start", D.isoformat(), "--interview", "2027-01-20")
@@ -397,16 +403,23 @@ class ReportTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
         os.environ.pop("AIKB_HOME", None)
+        os.environ.pop("AIKB_TODAY", None)
 
     def rec(self, qid, score, date, *extra):
         run("record", qid, str(score), "--date", date, *extra)
 
-    def mock(self, date):
-        return run_json("mock", "-n", "3", "--date", date)["session"]
+    def mock(self, date, qids=None):
+        """组一场模拟面试。给了 qids 时直接写组卷事件，让测试用固定的题，不依赖抽题结果。"""
+        if qids is None:
+            return run_json("mock", "-n", "3", "--date", date)["session"]
+        st = coach.load_state(KB(ROOT), coach.read_json(coach.PROFILE), coach.today())
+        sid = coach.suggest_session(st, dt.date.fromisoformat(date))
+        coach.append_event({"type": "mock", "date": date, "session": sid, "track": None, "qids": list(qids)})
+        return sid
 
     def test_mock_report_sessions_and_compare(self):
         self.assertIsNone(run_json("mock-report", "--date", D.isoformat())["report"])
-        s1 = self.mock("2026-12-01")
+        s1 = self.mock("2026-12-01", ["core-agent-002", "core-rl-002"])
         self.assertEqual(s1, "2026-12-01")
         # 第一场：同一题记两次取最后一次
         self.rec("core-agent-002", 0, "2026-12-01", "--mock", s1, "--note", "没讲代价")
@@ -416,7 +429,7 @@ class ReportTest(unittest.TestCase):
         # 同一天第二场带后缀；组卷时就占用场次，不用等记分
         self.assertEqual(self.mock("2026-12-01"), "2026-12-01-2")
         self.assertEqual(self.mock("2026-12-01"), "2026-12-01-3")
-        s2 = self.mock("2026-12-06")
+        s2 = self.mock("2026-12-06", ["core-agent-002", "core-rl-002", "core-rl-003"])
         self.assertEqual(s2, "2026-12-06")
         self.rec("core-agent-002", 2, "2026-12-06", "--mock", s2)
         self.rec("core-rl-002", 1, "2026-12-06", "--mock", s2, "--note", "推导卡住")
@@ -449,9 +462,21 @@ class ReportTest(unittest.TestCase):
         text = run("mock-report", "--session", s2)
         self.assertIn("| 1 | core-agent-002 |", text)
         self.assertIn(f"和上一场 {s1}", text)
-        self.assertEqual(len(run_json("mock-report", "--list")["sessions"]), 2)  # 没记分的场次不列
+        listed = run_json("mock-report", "--list")["sessions"]
+        self.assertEqual(len(listed), 4)                      # 没记分的场次也列出
+        self.assertEqual([x["n"] for x in listed], [2, 0, 0, 3])
+        self.assertIsNone(listed[1]["avg"])
         with self.assertRaises(SystemExit):
             run("mock-report", "--session", "nope")
+
+    def test_record_mock_rejects_question_outside_session(self):
+        res = run_json("mock", "-n", "2", "--date", "2026-12-01")
+        inside = res["questions"][0]["id"]
+        outside = next(q for q in ("core-agent-001", "core-llm-001", "core-rl-001")
+                       if q not in [x["id"] for x in res["questions"]])
+        self.rec(inside, 2, "2026-12-01", "--mock", res["session"])
+        with self.assertRaises(SystemExit):
+            self.rec(outside, 2, "2026-12-01", "--mock", res["session"])
 
     def test_mock_report_lists_unscored(self):
         res = run_json("mock", "-n", "3", "--date", "2026-12-01")
@@ -499,7 +524,7 @@ class ReportTest(unittest.TestCase):
 
     def test_export_week(self):
         self.rec("core-agent-001", 0, "2026-12-01")
-        s1 = run_json("mock", "-n", "2", "--date", "2026-12-02")["session"]
+        s1 = self.mock("2026-12-02", ["core-agent-002"])
         self.rec("core-agent-002", 2, "2026-12-02", "--mock", s1)
         self.rec("core-agent-003", 1, "2026-12-06")
         self.rec("core-agent-004", 2, "2026-12-08")  # 下一周，不算
@@ -531,3 +556,383 @@ class ReportTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             run("export", "--out", str(ROOT / "weekly.md"))
         self.assertFalse((ROOT / "weekly.md").exists())
+
+
+class FixesTest(unittest.TestCase):
+    """0.4.0 修复的问题，每项一个测试。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        os.environ["AIKB_HOME"] = self.tmp.name
+        os.environ["AIKB_TODAY"] = TODAY
+        os.environ.pop("AIKB_KB", None)
+        self.kb = KB(ROOT)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        os.environ.pop("AIKB_HOME", None)
+        os.environ.pop("AIKB_TODAY", None)
+
+    def init(self, *extra, interview="2027-01-20"):
+        run("init", "--tracks", "training,harness", "--daily-minutes", "180",
+            "--start", D.isoformat(), "--interview", interview, *extra)
+
+    def fails(self, *argv):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+            run(*argv)
+        return cm.exception.code, err.getvalue()
+
+    def events(self, *rows):
+        with open(self.home / "events.jsonl", "a", encoding="utf-8") as f:
+            for r in rows:
+                f.write((r if isinstance(r, str) else json.dumps(r, ensure_ascii=False)) + "\n")
+
+    def state(self, day=None):
+        return coach.load_state(self.kb, coach.read_json(coach.PROFILE), day or coach.today())
+
+    # 1
+    def test_skip_track_and_core_expand(self):
+        self.init("--skip", "harness,core/01-llm-foundations")
+        prof = run_json("profile")
+        self.assertTrue(set(self.kb.tracks["harness"]["chapter_ids"]) <= set(prof["skip"]))
+        ids = [p["chapter"] for p in run_json("plan", "--date", D.isoformat())["plan"]]
+        self.assertFalse(any(c.startswith("harness/") for c in ids))
+        self.assertNotIn("core/01-llm-foundations", ids)
+        dry = [p["chapter"] for p in run_json("plan", "--dry-run", "--skip", "core", "--date", D.isoformat())["plan"]]
+        self.assertFalse(any(c.startswith("core/") for c in dry))
+        self.assertTrue(any(c.startswith("harness/") for c in dry))
+        code, err = self.fails("profile", "set", "--skip", "nope")
+        self.assertIn("nope", err)
+        self.fails("plan", "--dry-run", "--skip", "trainingx")
+
+    # 2
+    def test_custom_id_not_reused_after_undo(self):
+        self.init()
+        run("debrief", "--text", "讲讲 MoE", "--score", "0", "--date", D.isoformat())
+        run("record", "custom-001", "1", "--date", "2026-12-02")
+        run("undo")
+        run("undo")                                # custom-001 的作答全撤销
+        self.assertNotIn("custom-001", self.state().custom)
+        out = run("debrief", "--text", "讲讲 KV cache", "--score", "1", "--date", "2026-12-03")
+        self.assertIn("custom-002", out)
+        it = self.state().items["custom-002"]
+        self.assertEqual(it.reps, 1)
+        # 旧版本 undo 删掉了题面事件，只剩作答里的题号：也要跳过
+        self.events(att("2026-12-04", 0, "interview") | {"qid": "custom-007"})
+        out = run("debrief", "--text", "第三题", "--score", "0", "--date", "2026-12-05")
+        self.assertIn("custom-008", out)
+        self.assertEqual(coach.next_custom_id([{"type": "mock", "qids": ["custom-010"]}]), "custom-011")
+
+    # 3
+    def test_rest_weekdays_validation(self):
+        code, err = self.fails("init", "--tracks", "training", "--daily-minutes", "100",
+                               "--rest-weekdays", "0,1,2,3,4,5,6")
+        self.assertIn("至少留一天", err)
+        code, err = self.fails("init", "--tracks", "training", "--daily-minutes", "100", "--rest-weekdays", "a")
+        self.assertIn("0 到 6", err)
+        self.fails("init", "--tracks", "training", "--daily-minutes", "100", "--rest-weekdays", "9")
+        self.assertFalse((self.home / "profile.json").exists())
+        run("init", "--tracks", "training", "--daily-minutes", "100", "--rest-weekdays", "5,6,5")
+        self.assertEqual(run_json("profile")["rest_weekdays"], [5, 6])
+        run("init", "--tracks", "training", "--daily-minutes", "100", "--rest-weekdays", "", "--force")
+        self.assertEqual(run_json("profile")["rest_weekdays"], [])
+
+    # 4
+    def test_bad_event_lines_named_with_line_number(self):
+        self.init()
+        bad = [
+            {"type": "attempt", "date": "2026-12-01", "score": 1, "source": "drill"},
+            att("2026-13-01", 1) | {"qid": "core-agent-001"},
+            att("2026-12-01", "2") | {"qid": "core-agent-001"},
+            att("2026-12-01", 3) | {"qid": "core-agent-001"},
+            {"type": "learned", "date": "2026-12-01"},
+            {"type": "mock", "date": "2026-12-01", "track": "training"},
+            att("2026-12-01", 1, "mock") | {"qid": "core-agent-001"},
+        ]
+        for i, row in enumerate(bad):
+            (self.home / "events.jsonl").write_text(
+                json.dumps({"type": "learned", "date": "2026-12-01", "chapter": "core/12-rl-basics"}) + "\n"
+                + json.dumps(row) + "\n", encoding="utf-8")
+            code, err = self.fails("today", "--date", D.isoformat())
+            self.assertIn("events.jsonl 第 2 行", err, row)
+            self.assertIn("doctor", err)
+            self.assertNotIn("Traceback", err)
+
+    def test_doctor_reports_all(self):
+        self.init()
+        run("record", "core-agent-001", "2", "--date", D.isoformat())
+        self.events("{坏行", {"type": "attempt", "date": "2026-12-02", "qid": "core-agent-001", "score": 5,
+                             "source": "drill"}, {"type": "learned", "date": "2026-02-30", "chapter": "x"})
+        prof = json.loads((self.home / "profile.json").read_text(encoding="utf-8"))
+        prof["rest_weekdays"] = [0, 1, 2, 3, 4, 5, 6]
+        (self.home / "profile.json").write_text(json.dumps(prof), encoding="utf-8")
+        (self.home / "plan.json").write_text("{", encoding="utf-8")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), self.assertRaises(SystemExit) as cm:
+            coach.main(["doctor", "--json"])
+        self.assertEqual(cm.exception.code, 1)
+        res = json.loads(buf.getvalue())
+        text = "\n".join(res["problems"])
+        for want in ("第 2 行", "第 3 行", "第 4 行", "rest_weekdays", "plan.json"):
+            self.assertIn(want, text)
+        (self.home / "events.jsonl").write_text("", encoding="utf-8")
+        (self.home / "plan.json").unlink()
+        run("profile", "set", "--rest-weekdays", "6")
+        self.assertIn("没有发现问题", run("doctor"))
+
+    # 5
+    def test_retired_resurface_before_interview(self):
+        self.init(interview="2027-03-01")
+        run("learned", "core/02-agent-architecture", "--date", D.isoformat())
+        qids = [q.id for q in self.kb.chapters["core/02-agent-architecture"].questions]
+        rows = []
+        for q in qids:                             # 先在学完次日起每题连续 4 次 2 分，全部停复习
+            for d in ("2026-12-02", "2026-12-04", "2026-12-08", "2026-12-15"):
+                rows.append(att(d, 2) | {"qid": q})
+        self.events(*rows)
+        os.environ["AIKB_TODAY"] = "2027-03-01"
+        self.assertTrue(all(self.state(dt.date(2027, 2, 20)).items[q].retired for q in qids))
+        start = dt.date(2027, 3, 1) - dt.timedelta(days=coach.RESURFACE_DAYS)
+        st = self.state(start)
+        self.assertTrue(all(not st.items[q].retired and st.items[q].resurfaced for q in qids))
+        due_first = [q for q in qids if st.items[q].is_due(start)]
+        self.assertLess(len(due_first), len(qids))          # 错开到窗口里的几天
+        last = start + dt.timedelta(days=coach.RESURFACE_DAYS - 1)
+        self.assertTrue(all(self.state(last).items[q].is_due(last) for q in qids))
+        # 每天列出的数量仍受复习上限控制
+        run("profile", "set", "--daily-minutes", "30")
+        t = run_json("today", "--date", last.isoformat())
+        self.assertLess(len(t["reviews"]), len(qids))
+        self.assertEqual(len(t["reviews"]) + t["review_overflow"], len(qids))
+        self.assertIn("面试前回顾", t["reviews"][0]["reason"])
+        # 回顾时答对：重新停复习，不会再浮上来
+        run("record", qids[0], "2", "--date", last.isoformat())
+        self.assertTrue(self.state(last).items[qids[0]].retired)
+        # 窗口外不变
+        self.assertTrue(self.state(start - dt.timedelta(days=1)).items[qids[1]].retired)
+
+    # 6
+    def test_learning_day_two_does_not_count(self):
+        self.init()
+        run("learned", "core/02-agent-architecture", "--date", D.isoformat())
+        out = run("record", "core-agent-001", "2", "--date", D.isoformat())
+        self.assertIn("学完当天答对不算连续达标", out)
+        it = self.state().items["core-agent-001"]
+        self.assertEqual((it.streak, it.due), (0, dt.date(2026, 12, 2)))
+        run("record", "core-agent-001", "2", "--date", "2026-12-02")
+        it = self.state().items["core-agent-001"]
+        self.assertEqual((it.streak, it.due), (1, dt.date(2026, 12, 4)))
+        # 学完前诊断时答的不受影响
+        run("record", "core-rl-001", "2", "--date", D.isoformat())
+        self.assertEqual(self.state().items["core-rl-001"].streak, 1)
+
+    # 7
+    def test_today_minutes_when_chapters_share_a_day(self):
+        self.init()
+        plan = run_json("plan", "--date", D.isoformat())["plan"]
+        budget = coach.new_budget(run_json("profile"))
+        for p in plan:
+            self.assertEqual(sum(p["days"].values()), p["minutes"])
+            self.assertEqual((min(p["days"]), max(p["days"])), (p["start"], p["end"]))
+        shared = next(d for d in sorted({d for p in plan for d in p["days"]})
+                      if sum(1 for p in plan if d in p["days"]) >= 2)
+        t = run_json("today", "--date", shared)
+        self.assertGreaterEqual(len(t["new"]), 2)
+        want = {p["chapter"]: p["days"][shared] for p in plan if shared in p["days"]}
+        self.assertEqual({n["chapter"]: n["today_minutes"] for n in t["new"]}, want)
+        self.assertLessEqual(sum(want.values()), budget)
+        # 同一天学完前一章后，后一章只给它当天分到的分钟
+        first = t["new"][0]["chapter"]
+        run("learned", first, "--date", shared)
+        t2 = run_json("today", "--date", shared)
+        self.assertEqual({n["chapter"]: n["today_minutes"] for n in t2["new"]},
+                         {c: m for c, m in want.items() if c != first})
+
+    def test_today_behind_counts_from_today(self):
+        self.init()
+        plan = run_json("plan", "--date", D.isoformat())["plan"]
+        long = next(p for p in plan if len(p["days"]) > 1)
+        days = sorted(long["days"])
+        for p in plan[:plan.index(long)]:
+            run("learned", p["chapter"], "--date", D.isoformat())
+        # 按计划：第 2 天
+        t = run_json("today", "--date", days[1])["new"][0]
+        self.assertEqual((t["chapter"], t["day_of"][0]), (long["chapter"], 2))
+        self.assertEqual(t["today_minutes"], long["days"][days[1]])
+        # 落后：计划结束日过了还没学完，从今天算第 1 天
+        late = (dt.date.fromisoformat(long["end"]) + dt.timedelta(days=3))
+        late = coach.next_study_day(run_json("profile"), late)
+        t = run_json("today", "--date", late.isoformat())
+        self.assertGreater(t["behind_days"], 0)
+        n = t["new"][0]
+        self.assertEqual((n["chapter"], n["day_of"][0]), (long["chapter"], 1))
+        self.assertEqual(n["today_minutes"], min(long["minutes"], coach.new_budget(run_json("profile"))))
+
+    # 8
+    def test_mock_uses_learned_chapters(self):
+        self.init()
+        run("learned", "core/02-agent-architecture", "training/01-trajectory-data", "--date", D.isoformat())
+        res = run_json("mock", "-n", "4", "--date", D.isoformat())
+        chs = {self.kb.questions[q["id"]].chapter for q in res["questions"]}
+        self.assertTrue(chs <= {"core/02-agent-architecture", "training/01-trajectory-data"})
+        self.assertIsNone(res["note"])
+        res = run_json("mock", "-n", "40", "--date", D.isoformat())
+        self.assertIn("还没学的章节", res["note"])
+        run("debrief", "--text", "讲讲 MoE", "--score", "0", "--date", D.isoformat())
+        res = run_json("mock", "-n", "3", "--date", D.isoformat())
+        self.assertEqual(res["questions"][0]["id"], "custom-001")
+        # 设计题：没学过的设计题只在全都没学时用，并说明
+        d = run_json("mock", "--design", "--track", "harness", "--date", D.isoformat())
+        self.assertIn("还没学", d["note"])
+        run("learned", "design/02-coding-agent", "--date", D.isoformat())
+        d = run_json("mock", "--design", "--track", "harness", "--date", D.isoformat())
+        self.assertEqual((d["design"]["chapter"], d["note"]), ("design/02-coding-agent", None))
+        self.fails("mock", "-n", "0")
+
+    # 9
+    def test_show_custom_and_mock_list_unscored(self):
+        self.init()
+        run("debrief", "--text", "讲讲 MoE 路由", "--score", "0", "--note", "没讲负载均衡", "--date", D.isoformat())
+        s = run_json("show", "custom-001", "--answer")
+        self.assertEqual((s["title"], s["answer"], s["note"], s["custom"]), ("讲讲 MoE 路由", None, "没讲负载均衡", True))
+        self.assertIn("没有评分参考", run("show", "custom-001", "--answer"))
+        self.fails("show", "custom-099")
+        sid = run_json("mock", "-n", "2", "--date", D.isoformat())["session"]
+        lst = run_json("mock-report", "--list")["sessions"]
+        self.assertEqual([(x["session"], x["n"], x["avg"]) for x in lst], [(sid, 0, None)])
+        self.assertIn("已记分 0/2", run("mock-report", "--list"))
+        r = run_json("mock-report", "--session", sid)["report"]
+        self.assertEqual((r["questions"], r["avg"], len(r["unscored"])), ([], None, 2))
+        self.assertIn("还没有记分", run("mock-report", "--session", sid))
+        self.assertIsNone(run_json("mock-report")["report"])
+
+    # 10
+    def test_profile_set_changes_only_given_fields(self):
+        self.init("--weak", "core/12-rl-basics", "--background", "3 年推荐")
+        before = run_json("profile")
+        run("profile", "set", "--interview", "2027-02-10", "--daily-minutes", "120")
+        after = run_json("profile")
+        self.assertEqual((after["interview"], after["daily_minutes"]), ("2027-02-10", 120))
+        for k in ("tracks", "primary", "weak", "background", "rest_weekdays", "start"):
+            self.assertEqual(after[k], before[k], k)
+        run("profile", "set", "--tracks", "evaluation")
+        self.assertEqual(run_json("profile")["primary"], "evaluation")
+        self.fails("profile", "set")
+        self.fails("profile", "set", "--interview", "2026-11-01")     # 早于开始日期
+        run("profile", "set", "--interview", "")
+        self.assertIsNone(run_json("profile")["interview"])
+        code, err = self.fails("init", "--tracks", "training", "--daily-minutes", "100")
+        self.assertIn("profile set", err)
+
+    # 11
+    def test_stats_keeps_learned_chapters_outside_tracks(self):
+        self.init()
+        run("learned", "training/01-trajectory-data", "--date", D.isoformat())
+        run("profile", "set", "--tracks", "evaluation")
+        chs = [c["chapter"] for c in run_json("stats", "--date", D.isoformat())["chapters"]]
+        self.assertEqual(chs[-1], "training/01-trajectory-data")
+
+    # 12
+    def test_future_dates_rejected_and_replay_consistent(self):
+        self.init()
+        for argv in (("record", "core-agent-001", "2"), ("debrief", "--text", "x", "--score", "1"),
+                     ("learned", "core/02-agent-architecture")):
+            code, err = self.fails(*argv, "--date", "2027-01-01")
+            self.assertIn("晚于今天", err)
+        self.assertEqual(coach.read_events(), [])
+        run("learned", "core/02-agent-architecture", "--date", "2026-12-05")
+        # 学完日之前：today、stats、next 都看不到这一章的题
+        self.assertEqual(run_json("today", "--date", "2026-12-03")["reviews"], [])
+        self.assertEqual(run_json("stats", "--date", "2026-12-03")["due_today"], 0)
+        self.assertIsNone(run_json("next", "--date", "2026-12-03")["next"])
+        self.assertGreater(run_json("stats", "--date", "2026-12-05")["due_today"], 0)
+
+    # 13
+    def test_interview_date_checks(self):
+        code, err = self.fails("init", "--tracks", "training", "--daily-minutes", "100",
+                               "--start", "2026-12-10", "--interview", "2026-12-01")
+        self.assertIn("早于开始日期", err)
+        run("init", "--tracks", "training", "--daily-minutes", "100", "--start", "2026-11-01",
+            "--interview", "2026-12-01")
+        run("plan", "--date", "2026-11-01")
+        t = run_json("today", "--date", "2026-12-03")
+        self.assertTrue(any("已过" in n and "profile set --interview" in n for n in t["notes"]))
+        p = run_json("plan", "--date", "2026-12-03", "--dry-run")
+        self.assertTrue(any("已过" in w for w in p["warnings"]))
+        self.assertEqual(p["order"], "default")
+
+    # 14
+    def test_streak_counts_from_yesterday(self):
+        self.init()
+        for d in ("2026-12-01", "2026-12-02", "2026-12-03"):
+            run("record", "core-agent-001", "1", "--date", d)
+        st = run_json("stats", "--date", "2026-12-04")
+        self.assertEqual((st["streak"], st["practiced_today"]), (3, False))
+        self.assertIn("今天还没练", run("stats", "--date", "2026-12-04"))
+        self.assertEqual(run_json("stats", "--date", "2026-12-03")["streak"], 3)
+        self.assertEqual(run_json("stats", "--date", "2026-12-05")["streak"], 0)
+
+    # 15
+    def test_lock_and_record_without_line_index(self):
+        self.init()
+        with coach.locked():
+            with coach.locked():                   # 可重入
+                coach.append_event({"type": "learned", "date": "2026-12-01", "chapter": "core/12-rl-basics"})
+        self.assertEqual(len(coach.read_events()), 1)
+        # 日志里有补记的旧日期，行号和重放顺序不一致，摘要仍对应这次作答
+        run("record", "core-rl-001", "0", "--date", "2026-12-03")
+        out = run("record", "core-rl-002", "2", "--date", "2026-12-02")
+        self.assertTrue(out.startswith("core-rl-002 记 2 分"))
+        self.assertEqual(list(self.home.iterdir()) and sorted(p.name for p in self.home.iterdir()),
+                         ["events.jsonl", "profile.json"])
+
+    # 16
+    def test_debrief_score_required(self):
+        self.init()
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            run("debrief", "--text", "x")
+
+    # 17
+    def test_pause_shifts_plan_without_behind(self):
+        self.init()
+        plan = run_json("plan", "--date", D.isoformat())["plan"]
+        out = run("pause", "--from", "2026-12-02", "--to", "2026-12-08", "--date", D.isoformat())
+        self.assertIn("计划已从", out)
+        saved = json.loads((self.home / "plan.json").read_text(encoding="utf-8"))["chapters"]
+        for p in saved:
+            self.assertFalse(any("2026-12-02" <= d <= "2026-12-08" for d in p["days"]), p["chapter"])
+        self.assertGreater(saved[-1]["end"], plan[-1]["end"])
+        t = run_json("today", "--date", "2026-12-05")
+        self.assertTrue(t["paused"])
+        self.assertEqual((t["new"], t["reviews"]), ([], []))
+        t = run_json("today", "--date", "2026-12-09")
+        self.assertEqual(t["behind_days"], 0)
+        self.assertTrue(t["new"])
+        self.assertEqual(run_json("pause")["pauses"], [{"from": "2026-12-02", "to": "2026-12-08"}])
+        self.fails("pause", "--from", "2026-12-08", "--to", "2026-12-02")
+        run("pause", "--clear")
+        self.assertEqual(run_json("profile")["pauses"], [])
+
+    def test_export_all_backup(self):
+        self.init()
+        run("plan", "--date", D.isoformat())
+        run("record", "core-agent-001", "2", "--date", D.isoformat())
+        dest = self.home / "bak" / "all.json"
+        dest.parent.mkdir()
+        self.assertIn("已备份到", run("export", "--all", "--out", str(dest)))
+        data = json.loads(dest.read_text(encoding="utf-8"))
+        self.assertEqual(data["profile"]["daily_minutes"], 180)
+        self.assertTrue(data["plan"]["chapters"])
+        self.assertEqual(len(data["events"]), 1)
+        self.fails("export", "--all", "--out", str(ROOT / "backup.json"))
+        self.assertFalse((ROOT / "backup.json").exists())
+        self.fails("export", "--all")
+
+    # 18
+    def test_shared_helpers(self):
+        prof = {"tracks": ["harness", "training"], "primary": "training", "daily_minutes": 100}
+        self.assertEqual(coach.track_order(prof), ["training", "harness"])
+        self.assertEqual(coach.new_budget(prof), 60)
+        self.assertEqual(coach.new_budget({"daily_minutes": 20}), 15)

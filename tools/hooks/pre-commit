@@ -1,30 +1,64 @@
 #!/bin/sh
-# 隐私检查：仓库根目录的 .privacy-words.txt（不提交）每行一个敏感词，
-# 命中暂存内容就拒绝提交。加 --all 时扫描工作区全部已跟踪文件和全部 git 历史。
+# 隐私检查：仓库根目录的 .privacy-words.txt（不提交）每行一个敏感词，不区分大小写。
+#   作为 pre-commit 钩子：扫描暂存内容和暂存文件名，命中就拒绝提交。
+#   --msg 文件：扫描提交说明和作者、提交者身份（commit-msg 钩子就是这样调用的）。
+#   --all：扫描工作区全部已跟踪文件、全部 git 历史的文件内容，以及每个提交的作者、提交者、标题和正文。
+# 用 git config core.hooksPath tools/hooks 安装后，pre-commit 和 commit-msg 都会生效。
 root=$(git rev-parse --show-toplevel) || exit 1
 words="$root/.privacy-words.txt"
 [ -f "$words" ] || exit 0
 
 patterns=$(mktemp)
-trap 'rm -f "$patterns"' EXIT
+meta=$(mktemp)
+trap 'rm -f "$patterns" "$meta"' EXIT
 # 去掉空行和 # 开头的注释
-grep -v -e '^[[:space:]]*$' -e '^#' "$words" > "$patterns"
+grep -v -e '^[[:space:]]*$' -e '^[[:space:]]*#' "$words" > "$patterns"
 [ -s "$patterns" ] || exit 0
 
+# 在一个文件里查敏感词：固定字符串、不区分大小写
+hit() { grep -n -i -F -f "$patterns" "$1"; }
+
 found=0
-if [ "$1" = "--all" ]; then
-  if git -C "$root" grep -n -I -F -f "$patterns" -- . ':!.privacy-words.txt'; then found=1; fi
-  revs=$(git -C "$root" rev-list --all 2>/dev/null)
-  if [ -n "$revs" ] && git -C "$root" grep -I -l -F -f "$patterns" $revs -- . 2>/dev/null; then found=1; fi
-else
-  if git -C "$root" diff --cached -U0 --no-color | grep '^+' | grep -v '^+++' | grep -n -F -f "$patterns"; then
-    found=1
-  fi
-  if git -C "$root" diff --cached --name-only | grep -F -f "$patterns"; then found=1; fi
-fi
+mode=${1:-}
+
+case "$mode" in
+  --all)
+    if git -C "$root" grep -n -I -i -F -f "$patterns" -- . ':!.privacy-words.txt'; then found=1; fi
+    revs=$(git -C "$root" rev-list --all 2>/dev/null)
+    if [ -n "$revs" ]; then
+      # shellcheck disable=SC2086
+      if git -C "$root" grep -I -l -i -F -f "$patterns" $revs -- . ':!.privacy-words.txt' 2>/dev/null; then found=1; fi
+      # 文件名
+      for r in $revs; do
+        git -C "$root" ls-tree -r --name-only "$r"
+      done | sort -u > "$meta"
+      if hit "$meta"; then found=1; fi
+      # 提交元数据：作者、提交者、标题、正文
+      git -C "$root" log --all --format='%h %an <%ae> | %cn <%ce>%n%B' > "$meta"
+      if hit "$meta"; then found=1; fi
+    fi
+    ;;
+  --msg)
+    msg=${2:-}
+    if [ -n "$msg" ] && [ -f "$msg" ]; then
+      # 去掉 git 自动加的 # 注释行再查
+      grep -v '^#' "$msg" > "$meta"
+      if hit "$meta"; then found=1; fi
+    fi
+    # 作者和提交者身份也会写进历史
+    { git -C "$root" var GIT_AUTHOR_IDENT; git -C "$root" var GIT_COMMITTER_IDENT; } 2>/dev/null > "$meta"
+    if hit "$meta"; then found=1; fi
+    ;;
+  *)
+    git -C "$root" diff --cached -U0 --no-color | grep '^+' | grep -v '^+++' > "$meta"
+    if hit "$meta"; then found=1; fi
+    git -C "$root" diff --cached --name-only > "$meta"
+    if hit "$meta"; then found=1; fi
+    ;;
+esac
 
 if [ "$found" -ne 0 ]; then
-  echo "隐私检查未通过：上面的内容包含 .privacy-words.txt 里的词。" >&2
+  echo "隐私检查未通过：上面的内容包含 .privacy-words.txt 里的词（不区分大小写）。" >&2
   exit 1
 fi
 exit 0

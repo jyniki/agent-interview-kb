@@ -4,19 +4,15 @@
 
 ## 先跑校验
 
-```bash
-python3 tools/validate.py
-```
+提交前在仓库根目录跑：
 
 ```bash
-python3 -m unittest discover -s tests
+tools/check_all.sh
 ```
 
-```bash
-python3 tools/run_snippets.py
-```
+它依次跑题目格式与站内链接、共用数字、文档一致性、术语、配图一致性、单元测试和全部代码示例，最后汇总哪一步没过。代码示例要几分钟；改文字时可以先加 `--fast` 跳过，或加 `--changed` 只跑改过的文件，提交前再完整跑一遍。需要 Python 3.9 以上，代码示例还要装 numpy。
 
-CI 会跑同样的三步，不通过不合并。另外每周会跑一次 `python3 tools/check_links.py` 检查外部链接。
+CI 跑的是同一个脚本，另外在 Python 3.9、3.11、3.12 上跑单元测试，不通过不合并。每周还会检查一次外部链接，失败时自动开 issue。
 
 ## 目录与章节
 
@@ -67,6 +63,8 @@ CI 会跑同样的三步，不通过不合并。另外每周会跑一次 `python
 - level: 2
 - tags: [core, harness]
 
+<details><summary>答案</summary>
+
 **一句话答案**：……
 
 **要点**：
@@ -77,7 +75,11 @@ CI 会跑同样的三步，不通过不合并。另外每周会跑一次 `python
 
 **易错点**：
 - ……
+
+</details>
 ```
+
+- **答案折叠在 `<details>` 里**，在 GitHub 上读题时可以先闭卷作答，点开再对答案。`<summary>` 后和 `</details>` 前各空一行，否则里面的 Markdown 不会渲染。`validate.py` 会检查。
 
 - **题号**：`<前缀>-<主题>-<三位序号>`。前缀按位置固定：core 为 `core-`，training 为 `train-`，harness 为 `harness-`，evaluation 为 `eval-`，inference 为 `infer-`，手撕题为 `code-`。
 - **题号和章节 ID 发布后都不能改，也不要复用**。用户的复习记录靠题号关联，学习计划和“已学完”记录靠章节 ID（例如 `core/07-rag-search`）关联。要删题就直接删，不要把编号挪给别的题；章节要拆分或合并时，在 CHANGELOG 里写明旧 ID 对应到哪里。
@@ -124,7 +126,7 @@ CI 会跑同样的三步，不通过不合并。另外每周会跑一次 `python
 git config core.hooksPath tools/hooks
 ```
 
-然后在仓库根目录建 `.privacy-words.txt`（已被 `.gitignore` 忽略，不会提交），每行一个不想出现在仓库里的词，例如你的姓名、公司名、项目代号。提交时钩子会扫描暂存内容，命中就拒绝提交。手动扫描整个仓库和历史：
+然后在仓库根目录建 `.privacy-words.txt`（已被 `.gitignore` 忽略，不会提交），每行一个不想出现在仓库里的词，例如你的姓名、公司名、项目代号；`#` 开头的行是注释。匹配不区分大小写。装好后有两个钩子：`pre-commit` 扫描暂存内容和文件名，`commit-msg` 扫描提交说明和作者、提交者信息，命中就拒绝提交。手动扫描整个仓库和历史（文件内容、文件名、每个提交的作者、标题和正文）：
 
 ```bash
 tools/hooks/pre-commit --all
@@ -132,4 +134,4 @@ tools/hooks/pre-commit --all
 
 ## 许可
 
-提交即表示你同意：`kb/` 下的内容以 CC BY-SA 4.0 发布，代码以 MIT 发布。
+提交即表示你同意：`kb/` 下的正文和配图（含根目录 `assets/` 下的图）以 CC BY-SA 4.0 发布；代码以 MIT 发布，包括 `kb/` 正文里的代码块和 `kb/coding/solutions/*.py`。细则见 [LICENSE-content](LICENSE-content)。

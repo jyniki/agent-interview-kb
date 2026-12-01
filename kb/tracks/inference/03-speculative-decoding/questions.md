@@ -6,6 +6,8 @@
 - level: 1
 - tags: [inference]
 
+<details><summary>答案</summary>
+
 **一句话答案**：Decode 受显存带宽限制，验证几个 token 和生成一个 token 读的权重一样多、耗时接近；让便宜的草稿先猜 γ 个，目标模型一次前向并行验证，一轮就可能产出多个 token。
 
 **要点**：
@@ -21,9 +23,13 @@
 **易错点**：
 - 说“投机解码减少了计算量”。总计算量反而增加，省的是串行的目标模型前向次数。
 
+</details>
+
 ## infer-spec-002 推导：为什么投机采样不改变输出分布
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：以 min(1, p/q) 接受草稿 token，拒绝后从 norm(max(0, p − q)) 重采；接受部分贡献 min(p, q)，拒绝部分贡献 p − min(p, q)，相加正好是 p。
 
@@ -46,9 +52,13 @@
 **易错点**：
 - 把接受概率写成 p(x)，或者写成 min(1, q(x)/p(x))。
 
+</details>
+
 ## infer-spec-003 现场计算：接受率 α = 0.8、每轮猜 γ = 4 个、草稿每步耗时是目标模型的 5%，投机解码加速比是多少
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：期望产出 (1 − 0.8⁵) / (1 − 0.8) ≈ 3.36 个 token；草稿成本系数 c = 0.05 时一轮耗时 1 + 4c = 1.2，加速比约 2.8 倍。
 
@@ -68,9 +78,13 @@
 **易错点**：
 - 忘记全部接受时还能多采 1 个 token，把期望写成 (1 − α^γ) / (1 − α)。
 
+</details>
+
 ## infer-spec-004 草稿模型、Medusa、EAGLE、MTP 有什么区别
 - level: 2
 - tags: [inference, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：草稿模型是独立小模型；Medusa 在主干最后的隐状态上挂多个头一次猜多个位置，用树形注意力验证；EAGLE 在特征层自回归预测下一步特征；MTP 是预训练自带的多 token 预测模块，可当草稿。
 
@@ -89,9 +103,13 @@
 **易错点**：
 - 把 DeepSeek-V3 的 MTP 说成“推理必须用”。报告说推理时可以直接丢掉，主模型独立工作。
 
+</details>
+
 ## infer-spec-005 为什么大 batch 时投机解码收益变小甚至变负
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：投机解码借的是 Decode 闲置的算力；batch 为 B 时一步要验证 B × (γ+1) 个 token，强度超过算力带宽比后验证不再免费，被拒的 token 成了浪费，草稿还占显存和算力。
 
@@ -110,9 +128,13 @@
 **易错点**：
 - 说“投机解码同时提升延迟和吞吐”。它主要换的是延迟。
 
+</details>
+
 ## infer-spec-006 Agent 场景什么时候值得开投机解码
 - level: 2
 - tags: [inference, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：低并发交互式 Agent 和输出大量复述输入的任务（改代码、引用工具结果）最值得，n-gram 草稿就很有效；输出很短的工具调用和高并发批量 rollout 收益有限，要按真实流量压测再决定。
 
@@ -129,9 +151,13 @@
 **易错点**：
 - 用公开 benchmark 上的加速比直接估自己的 Agent 流量。接受率和任务强相关。
 
+</details>
+
 ## infer-spec-007 推导：投机解码的最优猜测长度 γ 满足什么条件，随接受率和草稿成本怎么变
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：γ 加 1 多产出 α^(γ+1)、多花 c；继续加的条件是 α^(γ+1)/E(γ) > c/(1+γc)，第一个不满足的 γ 最优。α 越高最优 γ 越大，c 越大越小。
 
@@ -150,9 +176,13 @@
 **易错点**：
 - 以为 γ 越大越好。多猜的边际产出按 α^(γ+1) 指数递减，草稿时间线性增加。
 
+</details>
+
 ## infer-spec-008 估算：Qwen3-8B（BF16）在 H100 SXM 上、上下文 256、每轮猜 4 个，batch 多大时投机验证不再免费
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：验证一步算 B×5 个 token，只读一遍权重和 KV；算力项追上带宽项的拐点约 B×5 ≈ 295，即 B 约 59，计入 KV 读取后约 68。超过后验证耗时随 B 线性涨。
 
@@ -170,9 +200,13 @@
 **易错点**：
 - 只用 B·(γ+1) 和 295 比，忽略长上下文时 KV 读取会让验证重新变免费。
 
+</details>
+
 ## infer-spec-009 用“接受数除以草稿提出数”估计投机解码的接受率有什么问题
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：第一次拒绝后的草稿没被检验，算进分母会低估 α。应按位置算条件接受率（接受数 / 被检验数），或直接用每轮平均产出对公式 E(N)。
 
@@ -189,9 +223,13 @@
 **易错点**：
 - 拿低估的 α 代公式，得出“投机不划算”的错误结论；或者比较两个引擎时没对齐口径。
 
+</details>
+
 ## infer-spec-010 Medusa 的 typical acceptance 和 Leviathan 的宽容度参数为什么不保持输出分布
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：两者都放松了验证。typical acceptance 只要候选概率高于 min(ε, δ·e^(−H)) 就接受，首 token 用贪心；宽容度把 q 乘 l<1 再比，只保证概率不超过 p/l。
 
@@ -207,3 +245,5 @@
 
 **易错点**：
 - 以为“用了投机解码框架”就一定无损。是否无损取决于验证规则和主干是否改动。
+
+</details>

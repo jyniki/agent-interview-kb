@@ -6,6 +6,8 @@
 - level: 3
 - tags: [training, core]
 
+<details><summary>答案</summary>
+
 **一句话答案**：PI 全乘 1/s，不外推但高频变模糊；NTK-aware 的 κ_i = s^(−2i/(d_h−2))，高频不动，低频只有最后一对压够、其余轻微外推；YaRN 按 r 分段，低频全插值、高频不动。
 
 **要点**：
@@ -23,9 +25,13 @@
 - 说 NTK-aware“所有维度都只插值不外推”：只有最低频那一对恰好压到 1/s。
 - 把 YaRN 的温度当成只在长序列上生效：静态缩放下短序列也被乘了。
 
+</details>
+
 ## train-long-002 长上下文续训要多少 token、数据怎么配，为什么续训后短任务会退化
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：只为扩长度时 1B 到 5B token 级别即可（Fu 等），兼顾知识积累时到几百 B；按来源上采样，保持域配比只提高各域内长文档占比；退化来自域配比被改、PI 压高频、跨文档注意力和学习率过大。
 
@@ -44,9 +50,13 @@
 - 直接拿 5B 和 400B 比“哪个好”：两者目标不同，后者也在继续学知识。
 - 以为长度变长就该加大每步 token 数或学习率。
 
+</details>
+
 ## train-long-003 现场估算：7B 模型（32 层、hidden 4096、32 头）序列 128K、BF16、开 FlashAttention，每层激活按 34·sbh 字节，激活要多少显存，上下文并行比 Megatron 序列并行多切了什么
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：约 584 GB，是 4K 的 32 倍；Megatron 序列并行只切 LayerNorm、dropout，注意力仍要整条序列；上下文并行把全部激活按序列切，代价是 K、V 跨卡通信。
 
@@ -66,9 +76,13 @@
 - 以为 FlashAttention 后激活和长度无关：只是去掉了平方项，线性项还在。
 - 把 Megatron 序列并行和上下文并行当成同一个东西。
 
+</details>
+
 ## train-long-004 Ring Attention 的通信能被计算完全盖住的条件是什么，H100 机内和跨机各要多大的块
 - level: 3
 - tags: [training, inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每块算 4dc² FLOPs、传 4cd 字节，需 c ≥ F/B，与 d 无关；H100 按 990 TFLOPS，NVLink 450 GB/s 约 2200 token，IB 约 19800。
 
@@ -87,9 +101,13 @@
 - 用 NVLink 900 GB/s 双向合计代入：环形传递每个方向各用一半。
 - 以为卡越多每卡通信越少：Ring 的每卡 KV 通信量几乎不随 P 变。
 
+</details>
+
 ## train-long-005 DeepSpeed-Ulysses 和 Ring Attention 都是按序列切分，两者的通信模式、通信量和约束有什么不同
 - level: 2
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：Ulysses 在注意力前后各做一次 all-to-all 换成按头切，通信约 4Nh/P、随 P 下降，但 P 受头数限制；Ring 让 KV 沿环传，可与计算重叠、不限头数，但通信不随 P 降。
 
@@ -108,9 +126,13 @@
 - 说 Ulysses 不需要通信：每层两次 all-to-all。
 - 忘了 Ulysses 的 P 要整除头数。
 
+</details>
+
 ## train-long-006 长序列 packing 时文档内因果掩码怎么实现，用 RoPE 时还要不要在每篇文档开头重置 position_ids
 - level: 2
 - tags: [training, core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：不生成 T×T 掩码，给 varlen 内核传文档累计边界 cu_seqlens，只在文档内做因果注意力；RoPE 打分只依赖位置差，有文档掩码时不重置也相同，重置主要用来推出边界。
 
@@ -129,9 +151,13 @@
 - 以为 RoPE 下不重置位置就一定错：有文档掩码时打分完全相同。
 - 只改了 position_ids，没确认后端真的按边界算注意力。
 
+</details>
+
 ## train-long-007 长上下文训练时 loss 怎么平均、长度分桶解决什么问题，各有什么副作用
 - level: 1
 - tags: [training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：packing 后多按 token 平均，长文档权重大，利于学长依赖，但 SFT 里短指令被稀释；分桶按长度组 batch，padding 从约七成降到个位数，副作用是长度相关，要在桶间打乱。
 
@@ -147,9 +173,13 @@
 **易错点**：
 - 切换 packing 时没意识到平均方式变了。
 
+</details>
+
 ## train-long-008 大海捞针测试全部通过，为什么还不能说明模型能用好长上下文，RULER 多测了哪些能力
 - level: 1
 - tags: [evaluation, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：大海捞针只测单针、字面匹配的检索，干扰少、不要求召回全、也没有推理和聚合；RULER 用 13 个合成任务扩展到多键、多值、多查询检索，多跳变量追踪，常见词和高频词聚合，以及带干扰的问答。
 
@@ -167,9 +197,13 @@
 **易错点**：
 - 把“支持 128K”“大海捞针全绿”和“能有效利用 128K”混为一谈。
 
+</details>
+
 ## train-long-009 Agent 多轮轨迹超过训练长度时有哪些截断方案，按轮拆样本对显存和计算有什么影响
 - level: 3
 - tags: [training, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：训练时截尾最省事，但奖励和动作错位；rollout 时截断工具结果能保持训练推理一致；有上下文管理时按轮拆样本，每条只在本轮策略 token 上算 loss，显存看最长一条，代价是前缀重复算。
 
@@ -187,3 +221,5 @@
 **易错点**：
 - 以为工具结果 mask 为 0 就不占资源：不产生梯度，但占上下文和激活。
 - 按轮拆样本后每条各自平均 loss。
+
+</details>

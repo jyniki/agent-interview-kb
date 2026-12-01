@@ -603,7 +603,7 @@ assert sorted(side_effects) == ["A:write", "B:write", "C/C1:write", "C/C2:write"
 **跨进程：取消是请求，不是保证**。
 
 - MCP 的 `notifications/cancelled`（规范 2025-11-25 版，2026-11-30 查阅）：任一方都可以发；接收方应当停止处理、释放资源、不再发响应；但如果请求已完成、未知或不能取消，接收方可以忽略。规范专门说明取消通知可能在处理完成甚至响应发出之后才到，双方必须处理这种竞争。
-- MCP Tasks（同一版本引入，标为实验性）：用 `tasks/cancel` 取消，接收方必须在响应前把任务置为 `cancelled`，即使执行仍在继续直到完成或失败，任务也必须保持 `cancelled`；对已是终止态的任务，取消请求以 `-32602` 拒绝。
+- MCP Tasks（同一版本引入，标为实验性）：用 `tasks/cancel` 取消，接收方必须在响应前把任务置为 `cancelled`，即使执行仍在继续直到完成或失败，任务也必须保持 `cancelled`；对已是终止态的任务，取消请求以 `-32602` 拒绝。2026-07-28 版把 Tasks 移出核心协议，改成官方扩展 `io.modelcontextprotocol/tasks`：去掉阻塞式的 `tasks/result`，改为用 `tasks/get` 轮询，新增 `tasks/update` 让客户端补输入，去掉 `tasks/list`（[changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog)，2026-12 查阅）。本节按 2025-11-25 版写，接新版服务端时把 `tasks/result` 换成轮询 `tasks/get`。
 - A2A 的 `CancelTask`（规范 1.0，2026-11-30 查阅）：服务端尝试取消，规范写明不保证成功；对已完成、失败或已取消的任务返回 `TaskNotCancelableError`。
 
 三份规范共同的含义：发出取消之后，主 Agent 不能假设子任务已经停了。在途的模型调用可能照样计费，已经发出的写操作可能已经生效。所以取消之后还要做三件事：等待取消确认或者等到截止时间；把在途调用按 [harness/01 第 6.4 节](../01-loop-and-harness/README.md#64-预算用完时还有调用在途) 记为“已取消”或“结果未知”；对可能已生效的写操作走第 6.2 节的补偿。

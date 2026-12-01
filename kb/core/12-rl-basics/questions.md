@@ -6,6 +6,8 @@
 - level: 1
 - tags: [core, training]
 
+<details><summary>答案</summary>
+
 **一句话答案**：状态是 prompt 加已生成的 token，动作是下一个 token，转移是把 token 拼到末尾，奖励通常只在序列结尾给一次。
 
 **要点**：
@@ -20,9 +22,13 @@
 **易错点**：
 - 把整个对话历史当成“动作”，说不清 token 级和序列级两种视角。
 
+</details>
+
 ## core-rl-002 策略梯度为什么可以减去基线，基线有什么要求
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：只依赖状态的基线乘以得分函数后期望为 0，所以减去它不改变梯度期望，只降低方差；基线不能依赖当前动作。
 
@@ -39,9 +45,13 @@
 **易错点**：
 - 只说“减基线降方差”，证明不出为什么无偏。
 
+</details>
+
 ## core-rl-003 GAE 是什么，λ 怎么影响偏差和方差
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：GAE 是各步 TD 残差的指数加权和 `Σ (γλ)^l δ_{t+l}`；λ = 0 只看一步 TD，方差低但 V 不准时有偏，λ = 1 是蒙特卡洛回报减基线，无偏但方差高。
 
@@ -58,9 +68,13 @@
 **易错点**：
 - 把 λ 说成折扣因子。
 
+</details>
+
 ## core-rl-004 PPO 的 clip 目标是什么，为什么要取 min
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：目标是比率乘优势与 clip 后比率乘优势取 min；clip 让比率超出 [1−ε, 1+ε] 后不再获益，min 让目标成为未 clip 目标的下界，只拦有利方向走太远的更新，不拦纠错的更新。
 
@@ -79,9 +93,13 @@
 **易错点**：
 - 以为 clip 是把比率硬截断、两个方向都拦。min 的作用是让变坏的方向不被拦。
 
+</details>
+
 ## core-rl-005 PPO 的 clip、KL 惩罚和对参考模型的 KL 有什么区别
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：clip 和 KL 惩罚都是相对本轮的旧策略，控制单次更新的步长；对参考模型的 KL 相对 SFT 模型，控制整个训练过程不跑出奖励模型可信的区域。
 
@@ -98,9 +116,13 @@
 **易错点**：
 - 把 PPO 的 clip 和 RLHF 的 KL 当成同一个东西。
 
+</details>
+
 ## core-rl-006 LLM 场景的 RL 和经典 RL 有哪些不同，这些不同怎样影响算法设计
 - level: 3
 - tags: [core, training, harness]
+
+<details><summary>答案</summary>
 
 **一句话答案**：动作空间是整个词表、轨迹长、奖励稀疏、从 SFT 模型出发、rollout 贵、价值模型和策略同规模；所以有去掉价值模型的组内基线、对参考模型的 KL、序列级比率和非生成 token 的 mask。
 
@@ -119,9 +141,13 @@
 **易错点**：
 - 只列差异，不说每条差异导致了哪个设计选择。
 
+</details>
+
 ## core-rl-007 口述 GAE 的从后往前递推，done 和截断分别怎么处理
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：先算每步 TD 残差 δ_t，再从最后一步往前递推 `A_t = δ_t + γλ·(1 − done_t)·A_{t+1}`，回报目标是 `A_t + V(s_t)`。
 
@@ -150,9 +176,13 @@ def gae(rewards, values, dones, gamma, lam):
 **易错点**：
 - 忘了处理 done，把下一条轨迹的价值传进当前轨迹。
 
+</details>
+
 ## core-rl-008 从期望回报出发推导策略梯度，环境转移为什么不需要可导
 - level: 2
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：用 ∇p = p·∇log p 把梯度写成 E[f·∇log p]；轨迹对数概率里环境转移项与 θ 无关，求导后消失，只剩各步 ∇log π；再按因果性只留 reward-to-go。
 
@@ -171,9 +201,13 @@ def gae(rewards, values, dones, gamma, lam):
 - 以为需要对奖励函数或环境求导。
 - 说不清为什么可以去掉动作之前的奖励。
 
+</details>
+
 ## core-rl-009 为什么 PPO 的 clip 目标被叫做悲观下界，clip 能严格限制新旧策略的差距吗
 - level: 3
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：min 的一项就是未截断目标 ρÂ，clip 目标逐项不大于它，ρ=1 处一阶相同；但 clip 只去掉继续推的梯度，不把比率拉回，多 epoch 后仍会超出，要靠 KL 早停补救。
 
@@ -193,9 +227,13 @@ def gae(rewards, values, dones, gamma, lam):
 - 把 clip 当成硬信任域。
 - 说“下界”却说不出是谁的下界（是未截断代理目标 L^CPI 的下界）。
 
+</details>
+
 ## core-rl-010 奖励只在末尾、200 个 token 的回答、γ=1、λ=0.95 时，GAE 会出什么问题
 - level: 3
 - tags: [core, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：末尾奖励传到第 t 个 token 只剩 λ^(T−1−t) 倍，首个 token 约 4e-5，优势主要由有偏的 V 决定；可让 critic 目标用 λ=1，或预训练、去掉 critic。
 
@@ -213,3 +251,5 @@ def gae(rewards, values, dones, gamma, lam):
 **易错点**：
 - 以为 λ 和 γ 一样会改变优化目标。
 - 忽略 critic 准确度，只说“λ 越大方差越大”。
+
+</details>

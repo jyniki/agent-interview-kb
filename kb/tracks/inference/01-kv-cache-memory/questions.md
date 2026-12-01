@@ -6,6 +6,8 @@
 - level: 1
 - tags: [inference, core]
 
+<details><summary>答案</summary>
+
 **一句话答案**：Prefill 一次并行处理整段 prompt，矩阵乘很大，每读一字节权重做很多计算，受算力限制；Decode 每步只算一个 token，却要读全部权重和全部 KV，受显存带宽限制。
 
 **要点**：
@@ -23,9 +25,13 @@
 - 说“KV Cache 减少了注意力的计算复杂度”。注意力本身仍要和全部历史做点积，省的是重算历史 K、V 的投影和前面各层的计算。
 - 把两个阶段都按 FLOPs 估时间，算出的 Decode 速度远高于实际。
 
+</details>
+
 ## infer-kv-002 现场估算：一个 36 层、8 个 KV 头、head_dim 128、参数 8.2B 的 BF16 模型，在一张 80 GB 卡上能放几条 32K 会话
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每 token KV = 2×36×8×128×2 B = 144 KiB，32K 约 4.8 GB；72 GB 可用扣掉 16.4 GB 权重和 4 GB 预留，剩约 51.6 GB，约 10 条。
 
@@ -48,9 +54,13 @@
 - 忘了 K 和 V 的 2 倍，或者用 Q 头数 32 代替 KV 头数 8。
 - 把 GB 和 GiB 混着用，结果差 7% 左右。面试时说清用哪个即可。
 
+</details>
+
 ## infer-kv-003 MHA、MQA、GQA、MLA 的 KV 大小怎么比
 - level: 2
 - tags: [inference, core]
+
+<details><summary>答案</summary>
 
 **一句话答案**：每 token 每层缓存元素数：MHA 是 2·n_h·d_h，MQA 是 2·d_h，GQA 是 2·n_g·d_h，MLA 是 d_c + d_h^R。MLA 的缓存比 GQA 还小。
 
@@ -68,9 +78,13 @@
 **易错点**：
 - 说“GQA 减少了注意力头数”。Q 头数不变，减少的是 KV 头数。
 
+</details>
+
 ## infer-kv-004 PagedAttention 解决了什么问题，没解决什么
 - level: 2
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：它解决的是 KV 显存的预留、内部碎片和外部碎片三类浪费，以及跨序列共享 KV 的问题；它不减小每个 token 的 KV 大小。
 
@@ -89,9 +103,13 @@
 **易错点**：
 - 说“PagedAttention 压缩了 KV Cache”。要压缩得靠 GQA/MLA 或 KV 量化。
 
+</details>
+
 ## infer-kv-005 用带宽估算 Decode 的速度上限：8B 模型 BF16、H100 SXM 显存带宽 3.35 TB/s，batch = 1
 - level: 3
 - tags: [inference]
+
+<details><summary>答案</summary>
 
 **一句话答案**：batch=1 时每步至少读一遍全部权重，单步下界 ≈ 权重字节 / 带宽：16.4 GB / 3.35 TB/s ≈ 4.9 ms，上限约 200 token/s；长上下文还要加读 KV 的时间。
 
@@ -110,9 +128,13 @@
 **易错点**：
 - 用 NVIDIA 产品页上标注“with sparsity”的 TFLOPS 估 Decode 速度。Decode 首先看带宽，而且稀疏算力不是稠密模型能拿到的数。
 
+</details>
+
 ## infer-kv-006 推理显存和训练显存差在哪
 - level: 1
 - tags: [inference, training]
+
+<details><summary>答案</summary>
 
 **一句话答案**：推理只要权重、KV Cache 和少量临时激活；混合精度 Adam 训练每参数要存 FP16 权重和梯度加 FP32 的权重副本和两个动量，ZeRO 论文给出每参数 16 字节，还不含激活。
 
@@ -128,3 +150,5 @@
 
 **易错点**：
 - 把推理显存也按“参数量 × 16”估，严重高估。
+
+</details>

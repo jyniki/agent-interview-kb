@@ -1,5 +1,9 @@
-kb/ 目录下的全部内容（知识章、题目、设计题、论文精读、手撕题清单）
-采用 Creative Commons Attribution-ShareAlike 4.0 International（CC BY-SA 4.0）许可。
+本仓库采用双许可：正文用 CC BY-SA 4.0，代码用 MIT。
+
+一、正文：CC BY-SA 4.0
+
+kb/ 目录下的文字内容（知识章正文、题目、设计题、论文精读、面试方法、手撕题清单），
+以及 kb/ 和仓库根目录 assets/ 下的配图，采用 Creative Commons Attribution-ShareAlike 4.0 International（CC BY-SA 4.0）许可。
 
 你可以复制、修改、再分发，包括商业用途，条件是：
 - 署名：注明来源为 agent-interview-kb 及其贡献者，并给出本仓库链接；
@@ -7,4 +11,11 @@ kb/ 目录下的全部内容（知识章、题目、设计题、论文精读、�
 
 完整法律文本：https://creativecommons.org/licenses/by-sa/4.0/legalcode
 
-仓库中的代码（skills/、tools/、tests/ 下的脚本）采用 MIT 许可，见 LICENSE。
+二、代码：MIT（例外）
+
+以下代码不适用 CC BY-SA 4.0，采用 MIT 许可，见 LICENSE：
+- kb/ 下 Markdown 文件里的代码块（```python、```text 等围栏内的内容）；
+- kb/coding/solutions/ 下的 .py 文件；
+- skills/、tools/、tests/ 下的脚本，以及 install.sh。
+
+这样你可以把示例代码直接用进自己的项目，只需保留 MIT 许可声明，不受相同方式共享的约束。
