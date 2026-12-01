@@ -18,6 +18,8 @@ jobs:
         run: python3 tools/check_docs.py
       - name: 校验术语
         run: python3 tools/check_terms.py
+      - name: 校验配图与生成脚本一致
+        run: python3 tools/diagrams/build.py --check
       - name: 安装 numpy（代码示例用）
         run: python3 -m pip install numpy
       - name: 运行知识库里的代码示例

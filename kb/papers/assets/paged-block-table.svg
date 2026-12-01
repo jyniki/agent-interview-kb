@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fbbf24"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker></defs>
+<rect width="960" height="400" rx="14" fill="#020617"/>
+<rect width="960" height="400" rx="14" fill="url(#grid)"/>
+<rect x="30" y="112" width="300" height="236" rx="12" fill="rgba(8,51,68,0.06)" stroke="#22d3ee" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="42" y="129" fill="#22d3ee" font-size="10" font-weight="600" text-anchor="start">逻辑块（按顺序填）</text>
+<path d="M 330 230 L 378 230" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah0)"/>
+<rect x="630" y="112" width="300" height="236" rx="12" fill="rgba(76,29,149,0.06)" stroke="#a78bfa" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="642" y="129" fill="#a78bfa" font-size="10" font-weight="600" text-anchor="start">GPU 显存里的物理块（不连续）</text>
+<path d="M 580 205 L 612 205 L 612 166 L 648 166" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 580 255 L 612 255 L 612 298 L 648 298" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah1)"/>
+<text x="24" y="34" fill="white" font-size="15" font-weight="700" text-anchor="start">PagedAttention 的块表</text>
+<text x="24" y="54" fill="#94a3b8" font-size="10" font-weight="400" text-anchor="start">逻辑块连续、物理块不必连续；第 p 个 token 在 (块表[p // B], p % B)，B = 4</text>
+<text x="40" y="98" fill="white" font-size="10" font-weight="400" text-anchor="start">序列：Four score and seven years ago our （7 个 token）</text>
+<text x="46" y="160" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">逻辑块 0</text>
+<rect x="46" y="168" width="60" height="40" rx="6" fill="#0f172a"/>
+<rect x="46" y="168" width="60" height="40" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="76.0" y="191.5" fill="white" font-size="9" font-weight="600" text-anchor="middle">Four</text>
+<rect x="114" y="168" width="60" height="40" rx="6" fill="#0f172a"/>
+<rect x="114" y="168" width="60" height="40" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="144.0" y="191.5" fill="white" font-size="9" font-weight="600" text-anchor="middle">score</text>
+<rect x="182" y="168" width="60" height="40" rx="6" fill="#0f172a"/>
+<rect x="182" y="168" width="60" height="40" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="212.0" y="191.5" fill="white" font-size="9" font-weight="600" text-anchor="middle">and</text>
+<rect x="250" y="168" width="60" height="40" rx="6" fill="#0f172a"/>
+<rect x="250" y="168" width="60" height="40" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="280.0" y="191.5" fill="white" font-size="9" font-weight="600" text-anchor="middle">seven</text>
+<text x="46" y="260" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="start">逻辑块 1</text>
+<rect x="46" y="268" width="60" height="40" rx="6" fill="#0f172a"/>
+<rect x="46" y="268" width="60" height="40" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="76.0" y="291.5" fill="white" font-size="9" font-weight="600" text-anchor="middle">years</text>
+<rect x="114" y="268" width="60" height="40" rx="6" fill="#0f172a"/>
+<rect x="114" y="268" width="60" height="40" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="144.0" y="291.5" fill="white" font-size="9" font-weight="600" text-anchor="middle">ago</text>
+<rect x="182" y="268" width="60" height="40" rx="6" fill="#0f172a"/>
+<rect x="182" y="268" width="60" height="40" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="212.0" y="291.5" fill="white" font-size="9" font-weight="600" text-anchor="middle">our</text>
+<rect x="250" y="268" width="60" height="40" rx="6" fill="#0f172a"/>
+<rect x="250" y="268" width="60" height="40" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="280.0" y="291.5" fill="white" font-size="9" font-weight="600" text-anchor="middle">空</text>
+<rect x="380" y="170" width="200" height="120" rx="6" fill="#0f172a"/>
+<rect x="380" y="170" width="200" height="120" rx="6" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="480.0" y="207.0" fill="white" font-size="12" font-weight="600" text-anchor="middle">块表</text>
+<text x="480.0" y="222.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">逻辑 0 → 物理 7（4/4）</text>
+<text x="480.0" y="236.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">逻辑 1 → 物理 1（3/4）</text>
+<text x="480.0" y="250.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle"></text>
+<text x="480.0" y="264.0" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">#filled 记每块已用槽位</text>
+<rect x="650" y="142" width="124" height="48" rx="6" fill="#0f172a"/>
+<rect x="650" y="142" width="124" height="48" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="712.0" y="163.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">物理块 7</text>
+<text x="712.0" y="177.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">Four … seven</text>
+<rect x="650" y="208" width="124" height="48" rx="6" fill="#0f172a"/>
+<rect x="650" y="208" width="124" height="48" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="712.0" y="229.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">物理块 0</text>
+<text x="712.0" y="243.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">其他序列 / 空闲</text>
+<rect x="650" y="274" width="124" height="48" rx="6" fill="#0f172a"/>
+<rect x="650" y="274" width="124" height="48" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="712.0" y="295.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">物理块 1</text>
+<text x="712.0" y="309.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">years ago our</text>
+<rect x="790" y="142" width="124" height="48" rx="6" fill="#0f172a"/>
+<rect x="790" y="142" width="124" height="48" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="852.0" y="163.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">物理块 2</text>
+<text x="852.0" y="177.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">其他序列 / 空闲</text>
+<rect x="790" y="208" width="124" height="48" rx="6" fill="#0f172a"/>
+<rect x="790" y="208" width="124" height="48" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="852.0" y="229.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">物理块 3</text>
+<text x="852.0" y="243.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">其他序列 / 空闲</text>
+<rect x="790" y="274" width="124" height="48" rx="6" fill="#0f172a"/>
+<rect x="790" y="274" width="124" height="48" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="852.0" y="295.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">物理块 4</text>
+<text x="852.0" y="309.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">其他序列 / 空闲</text>
+<text x="480" y="378" fill="#94a3b8" font-size="9" font-weight="400" text-anchor="middle">尾块最多空 B − 1 个槽位，期望 (B − 1) / 2；共享前缀时多个块表指向同一物理块，写时复制</text>
+</svg>

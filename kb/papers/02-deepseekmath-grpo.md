@@ -38,6 +38,8 @@ PPO 是 LLM 的 RL 微调阶段最常用的算法，论文指出它有两个问�
 
 ### 2.1 从 PPO 到 GRPO（4.1.1 节，式 1 到式 3）
 
+![PPO 用奖励模型、价值模型和 GAE 算逐 token 优势；GRPO 对同一问题采 G 个回答，用组内均值和标准差归一化，KL 直接加在 loss 里](assets/ppo-vs-grpo.svg)
+
 PPO 的代理目标和逐 token 的 KL 奖励：
 
 ```text

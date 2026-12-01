@@ -139,9 +139,45 @@ def check_skills() -> list[str]:
     return errs
 
 
+SVG_BANNED = re.compile(r"<script|<foreignObject|\bon[a-z]+\s*=|(?:href|src)\s*=\s*[\"'](?:https?:|//|data:)", re.I)
+IMG_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+\.svg)\)")
+
+
+def check_svgs() -> list[str]:
+    """SVG 图：合法 XML、不含脚本和外部资源、被至少一篇文档引用、引用处有替代文字。"""
+    import xml.etree.ElementTree as ET
+    errs, used = [], set()
+    for md in ROOT.rglob("*.md"):
+        if any(p.startswith(".") for p in md.relative_to(ROOT).parts):
+            continue
+        for no, line in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
+            for alt, target in IMG_RE.findall(line):
+                path = (md.parent / target).resolve()
+                used.add(path)
+                if len(alt.strip()) < 8:
+                    errs.append(f"{md.relative_to(ROOT)}:{no} 图片的替代文字太短，写一句完整说明：{target}")
+    for svg in sorted(ROOT.rglob("*.svg")):
+        rel = svg.relative_to(ROOT)
+        if any(p.startswith(".") for p in rel.parts):
+            continue
+        text = svg.read_text(encoding="utf-8")
+        try:
+            root = ET.fromstring(text)
+        except ET.ParseError as e:
+            errs.append(f"{rel} 不是合法的 SVG：{e}")
+            continue
+        if not root.tag.endswith("svg") or not root.get("viewBox"):
+            errs.append(f"{rel} 根元素要是带 viewBox 的 <svg>")
+        if SVG_BANNED.search(text):
+            errs.append(f"{rel} 含脚本、事件属性或外部资源，GitHub 不会显示，也有安全风险")
+        if svg.resolve() not in used:
+            errs.append(f"{rel} 没有被任何文档引用")
+    return errs
+
+
 def main() -> int:
     kb = KB(ROOT)
-    errs = kb.errors + check_questions(kb) + check_links() + check_scores() + check_skills()
+    errs = kb.errors + check_questions(kb) + check_links() + check_scores() + check_skills() + check_svgs()
     ready = sum(1 for c in kb.chapters.values() if c.ready)
     n = sum(1 for _ in kb.all_questions())
     for e in errs:

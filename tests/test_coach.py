@@ -134,7 +134,7 @@ class ParseTest(unittest.TestCase):
 class RepoTest(unittest.TestCase):
     def test_repo_validates(self):
         kb = KB(ROOT)
-        errs = kb.errors + validate.check_questions(kb) + validate.check_links() + validate.check_scores() + validate.check_skills()
+        errs = kb.errors + validate.check_questions(kb) + validate.check_links() + validate.check_scores() + validate.check_skills() + validate.check_svgs()
         self.assertEqual(errs, [])
 
 

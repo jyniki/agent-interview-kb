@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb7185"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb7185"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah4" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker><marker id="ah4s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb923c"/></marker></defs>
+<rect width="960" height="440" rx="14" fill="#020617"/>
+<rect width="960" height="440" rx="14" fill="url(#grid)"/>
+<rect x="20" y="78" width="450" height="342" rx="12" fill="rgba(8,51,68,0.06)" stroke="#22d3ee" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="32" y="95" fill="#22d3ee" font-size="10" font-weight="600" text-anchor="start">PPO：逐 token 奖励 + 价值模型 + GAE</text>
+<path d="M 138 154 L 138 176" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 352 154 L 352 176" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 138 238 L 138 260" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 352 238 L 352 260" fill="none" stroke="#fb7185" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 245 314 L 245 336" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah3)"/>
+<rect x="490" y="78" width="450" height="342" rx="12" fill="rgba(6,78,59,0.06)" stroke="#34d399" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="502" y="95" fill="#34d399" font-size="10" font-weight="600" text-anchor="start">GRPO：组内归一化，不要价值模型</text>
+<path d="M 558 154 L 558 176" fill="none" stroke="#34d399" stroke-width="1.2" marker-end="url(#ah0)"/>
+<path d="M 662 154 L 662 176" fill="none" stroke="#34d399" stroke-width="1.2" marker-end="url(#ah0)"/>
+<path d="M 766 154 L 766 176" fill="none" stroke="#34d399" stroke-width="1.2" marker-end="url(#ah0)"/>
+<path d="M 870 154 L 870 176" fill="none" stroke="#34d399" stroke-width="1.2" marker-end="url(#ah0)"/>
+<path d="M 558 218 L 558 234" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah4)"/>
+<path d="M 662 218 L 662 234" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah4)"/>
+<path d="M 766 218 L 766 234" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah4)"/>
+<path d="M 870 218 L 870 234" fill="none" stroke="#fb923c" stroke-width="1.2" marker-end="url(#ah4)"/>
+<path d="M 715 260 L 715 278" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah4)"/>
+<text x="24" y="34" fill="white" font-size="15" font-weight="700" text-anchor="start">PPO 和 GRPO 的优势从哪来</text>
+<text x="24" y="54" fill="#94a3b8" font-size="10" font-weight="400" text-anchor="start">PPO 用价值模型估每个 token 的基线；GRPO 对同一问题采 G 个回答，用组内均值和标准差当基线</text>
+<rect x="40" y="108" width="410" height="46" rx="6" fill="#0f172a"/>
+<rect x="40" y="108" width="410" height="46" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="245.0" y="129.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">策略模型 π_θ</text>
+<text x="245.0" y="143.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">对问题 q 采 1 个回答 o</text>
+<rect x="40" y="178" width="196" height="60" rx="6" fill="#0f172a"/>
+<rect x="40" y="178" width="196" height="60" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="138.0" y="199.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">奖励模型 r_φ</text>
+<text x="138.0" y="213.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">最后一个 token 给分</text>
+<text x="138.0" y="226.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">每个 token 减 β·KL</text>
+<rect x="254" y="178" width="196" height="60" rx="6" fill="#0f172a"/>
+<rect x="254" y="178" width="196" height="60" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="352.0" y="199.0" fill="white" font-size="10" font-weight="600" text-anchor="middle">价值模型 V_ψ</text>
+<text x="352.0" y="213.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">和策略同等规模</text>
+<text x="352.0" y="226.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">要单独训练</text>
+<rect x="40" y="262" width="410" height="52" rx="6" fill="#0f172a"/>
+<rect x="40" y="262" width="410" height="52" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="245.0" y="286.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">GAE</text>
+<text x="245.0" y="300.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">A_t 由 {r_≥t} 和 V_ψ 从后往前递推</text>
+<rect x="40" y="338" width="410" height="60" rx="6" fill="#0f172a"/>
+<rect x="40" y="338" width="410" height="60" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="245.0" y="359.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">clip 目标（式 1）</text>
+<text x="245.0" y="373.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">min(ρ_t·A_t, clip(ρ_t, 1−ε, 1+ε)·A_t)</text>
+<text x="245.0" y="386.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">KL 在奖励里（式 2）</text>
+<rect x="510" y="108" width="410" height="46" rx="6" fill="#0f172a"/>
+<rect x="510" y="108" width="410" height="46" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="715.0" y="129.0" fill="white" font-size="11" font-weight="600" text-anchor="middle">策略模型 π_θold</text>
+<text x="715.0" y="143.0" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">对同一问题 q 采 G 个回答 o_1 … o_G</text>
+<rect x="510" y="178" width="96" height="40" rx="6" fill="#0f172a"/>
+<rect x="510" y="178" width="96" height="40" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="558.0" y="202.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">r_1</text>
+<rect x="614" y="178" width="96" height="40" rx="6" fill="#0f172a"/>
+<rect x="614" y="178" width="96" height="40" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="662.0" y="202.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">r_2</text>
+<rect x="718" y="178" width="96" height="40" rx="6" fill="#0f172a"/>
+<rect x="718" y="178" width="96" height="40" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="766.0" y="202.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">…</text>
+<rect x="822" y="178" width="96" height="40" rx="6" fill="#0f172a"/>
+<rect x="822" y="178" width="96" height="40" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="870.0" y="202.5" fill="white" font-size="11" font-weight="600" text-anchor="middle">r_G</text>
+<rect x="510" y="236" width="410" height="24" rx="12.0" fill="#0f172a"/>
+<rect x="510" y="236" width="410" height="24" rx="12.0" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1"/>
+<text x="715.0" y="251.0" fill="#fb923c" font-size="8" font-weight="600" text-anchor="middle">Â_i = (r_i − mean(r)) / std(r)：整条回答的每个 token 用同一个 Â_i</text>
+<rect x="510" y="280" width="410" height="52" rx="6" fill="#0f172a"/>
+<rect x="510" y="280" width="410" height="52" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="715.0" y="303.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">KL 直接加在 loss 里（式 3、式 4）</text>
+<text x="715.0" y="317.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">β · D_KL[π_θ ‖ π_ref]，用无偏非负的 k3 估计</text>
+<rect x="510" y="350" width="410" height="48" rx="6" fill="#0f172a"/>
+<rect x="510" y="350" width="410" height="48" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="715.0" y="371.5" fill="white" font-size="10" font-weight="600" text-anchor="middle">省掉的</text>
+<text x="715.0" y="385.5" fill="#94a3b8" font-size="8" font-weight="400" text-anchor="middle">价值模型的显存和训练；组内全对或全错时 Â 全为 0，这一组没有梯度</text>
+</svg>
