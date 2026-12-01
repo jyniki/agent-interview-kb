@@ -7,7 +7,8 @@ permissions:
 jobs:
   # 单元测试和学习教练在每个支持的 Python 版本上跑（README 承诺 3.9+）
   unit:
-    runs-on: ubuntu-latest
+    # ubuntu-latest 已是 26.04，setup-python 没有给它预编译 3.9；24.04 是还带 3.9 的最新镜像
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:

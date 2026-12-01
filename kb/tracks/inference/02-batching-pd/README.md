@@ -418,8 +418,9 @@ extra_kv = sum(c[1] - W for c in chunks) - 8192 * E_KV
 assert extra_kv == 512 * sum(range(16)) * E_KV           # 第 i 块重读前 i 块：共 120 块次
 assert 9.0e9 < extra_kv < 9.1e9                          # 约 9 GB 额外读取
 assert sum(c[0] for c in chunks) == prefill_step(8192)[0]  # 总计算量一个 FLOP 不差
-t_chunked = sum(t_lower(*c) for c in chunks)             # 但每块都要再读一遍权重
-assert 1.0 < t_chunked / t_lower(*prefill_step(8192)) < 1.05   # 在这组参数下只慢几个百分点
+t_chunked = sum(t_lower(*c) for c in chunks)             # 每块都要再读一遍权重
+assert all(I(c) > RIDGE for c in chunks)                 # 每块 512 token 仍受算力限制
+assert abs(t_chunked / t_lower(*prefill_step(8192)) - 1) < 1e-9   # 所以 roofline 下界和整段一样
 ```
 
 运行结果：
@@ -430,7 +431,7 @@ assert 1.0 < t_chunked / t_lower(*prefill_step(8192)) < 1.05   # 在这组参数
 | Decode + 512 token 的块 | 9.6 ms | 1.3 倍；分开跑要 16.2 ms |
 | Decode + 整段 8K Prefill | 156.8 ms | 20.4 倍 |
 
-最后三个 assert 是 Chunked Prefill 代价的定量版：8K 切成 16 块，后面的块要重读前面块的 KV，共多读约 9 GB；总计算量一个 FLOP 不差；每块还要多读一遍权重。在这组参数下，切块后的 Prefill 总时间只比整段慢几个百分点，因为每块仍受算力限制。
+最后三个 assert 是 Chunked Prefill 代价的定量版：8K 切成 16 块，后面的块要重读前面块的 KV，共多读约 9 GB；总计算量一个 FLOP 不差；每块还要多读一遍权重。在这组参数下，每块 512 token 仍受算力限制，多读的权重和 KV 被计算时间盖住，按 roofline 下界算，切块后的 Prefill 总时间和整段相同。实际实现里每块还有调度和 kernel 启动开销，所以会略慢一点，这部分 roofline 算不出来。
 
 ## 5 干扰从哪来
 
@@ -546,7 +547,7 @@ assert math.ceil(P / (512 - B)) == 19                       # 预算 512 时这�
 
 Sarathi 和 Sarathi-Serve 论文还列了几条：
 
-- **重读 KV。** 切成 n 块时，第一块的 KV 被读 n − 1 次，第二块 n − 2 次，以此类推。计算量不变，读取量增加。论文发现块不太小时注意力仍受算力限制，这部分开销不大。第 4.2 节代码算出，8K 切 16 块多读约 9 GB，总时间只多几个百分点。
+- **重读 KV。** 切成 n 块时，第一块的 KV 被读 n − 1 次，第二块 n − 2 次，以此类推。计算量不变，读取量增加。论文发现块不太小时注意力仍受算力限制，这部分开销不大。第 4.2 节代码算出，8K 切 16 块多读约 9 GB，但每块仍受算力限制，按 roofline 下界算总时间不变；实际的额外开销来自每块的调度和 kernel 启动。
 - **tile 量化。** GPU 把矩阵乘切成 tile 并行算，矩阵维度不是 tile 的整数倍时，有的线程块做无用功。Sarathi 报告（LLaMA-13B，A6000，tile 128）：序列长度从 128 到 256，一次迭代从 55 ms 到 69.8 ms；再加 1 个 token 到 257，跳到 92.33 ms，多了 32%。所以论文建议让“块大小 + Decode token 数”是 tile 的整数倍。例如块 256、最大 batch B 时，块取 256 − (B − 1)。
 - **P:D 比。** Sarathi 定义 P:D 为一个 batch 里 Prefill token 和 Decode token 的比值。块越小，同一条 prompt 能带的 Decode 越多。论文的例子：batch 4（1 条 Prefill、3 条 Decode）、块 128 时，一条 P token 的 prompt 能带 P/128 × 3 ≈ P/42 个 Decode，所以 P:D > 42 时所有 Decode 都能搭便车。
 - **流水线并行的气泡。** 每步的计算量不一致时，流水线各级等待，出现气泡。Sarathi-Serve 指出块大会加大步间差异，导致气泡；块太小又有固定开销。预算封顶让每步的计算量接近，这是它在流水线并行上收益大的原因。
