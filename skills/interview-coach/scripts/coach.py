@@ -2202,7 +2202,7 @@ def scan_clues(repo: dict | None, resume: dict | None) -> list[dict]:
             clues.append({"field": "我的部分", "from": "repo",
                           "text": f"共 {g['commits']} 次提交，{g['email']} 的 {g['mine']} 次，其他人 {g['others']} 次"})
     if repo and (repo.get("readme") or repo.get("tree")):
-        clues.append({"field": "架构", "from": "repo", "text": "看 README 开头和顶层目录，请用户用一句话说结构和关键设计"})
+        clues.append({"field": "架构", "from": "repo", "text": "看 README 开头和目录结构，请用户用一句话说结构和关键设计"})
     if repo and repo.get("deps"):
         names = sorted({n for v in repo["deps"].values() for n in v})[:30]
         clues.append({"field": "工具与数据", "from": "repo", "text": "依赖：" + "、".join(names)})
@@ -2237,7 +2237,7 @@ def cmd_project_scan(a, kb: KB):
             L.append("")
         if d["repo"]:
             r = d["repo"]
-            L += [f"## 仓库 {r['path']}", f"- 顶层：{'、'.join(r['tree'][:30]) or '空'}",
+            L += [f"## 仓库 {r['path']}", f"- 目录结构（前 {REPO_TREE_DEPTH} 层，最多 {REPO_TREE_MAX} 项）：{'、'.join(r['tree'][:30]) or '空'}",
                   f"- README：{(r['readme'] or {}).get('file') or '没有'}",
                   f"- 依赖：{'；'.join(f'{k}: {len(v)} 个' for k, v in r['deps'].items()) or '没找到依赖文件'}",
                   f"- 测试：{len(r['tests'])} 处；评测：{len(r['evals'])} 处；CI：{'、'.join(r['ci']) or '没有'}",

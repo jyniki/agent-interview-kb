@@ -86,7 +86,7 @@ Agent 算法工程师面试知识库，附带一个学习教练 Agent Skill。
 
 **前提**
 
-- 学习教练脚本 `coach.py` 需要 Python 3.9 及以上，只用标准库。
+- 学习教练脚本 `coach.py` 需要 Python 3.10 及以上，只用标准库。
 - 运行知识库里的代码块需要 numpy（`pip install numpy`）。不跑代码只读正文，什么都不用装。
 - 已测试的 agent：Claude Code、Codex CLI、dsh（DeepSeek Harness CLI，一个命令行 Agent 工具）都走查过计划、每日任务、闭卷练习、模拟面试和复盘；项目深挖（`project` 模式）目前只在 dsh 上完整走查过。其他支持 Agent Skills 的工具也可以用，见下文。
 

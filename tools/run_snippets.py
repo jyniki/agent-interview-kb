@@ -39,7 +39,7 @@ PYLIKE = {"py", "py3", "python3", "python2", "pycon", "ipython", "pyi"}
 
 # 子进程的启动代码：不读 PYTHON* 环境变量（-E），保留用户 site-packages（pip install --user 的 numpy），
 # 把空串和临时目录从 sys.path 里去掉，再用 runpy 以 __main__ 身份运行代码块。
-# Python 3.11 起可以用 -P 达到同样效果，这里为了兼容 3.9 自己做。
+# Python 3.11 起可以用 -P 达到同样效果，这里为了兼容 3.10 自己做。
 BOOT = ("import os, runpy, sys\n"
         "f = sys.argv[1]\n"
         "d = os.path.dirname(os.path.abspath(f))\n"

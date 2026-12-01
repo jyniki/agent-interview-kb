@@ -18,7 +18,7 @@ C project scan <名字> --json
 `scan` 只读，不写事实表。它返回：
 
 - `resume`：`sections` 是简历里的段落标题。没给 `--section` 时，拿这个列表问用户项目在哪一段，再用 `project set` 补上。给了段落时 `section_text` 是这一段的原文，只用来和用户逐行核对，不要整段转贴回去。`.pdf` 脚本不解析：你直接读这个 PDF，或请用户导出成 `.md`、`.txt`、`.docx`。
-- `repo`：顶层目录、README 开头几行、依赖包名、测试和评测文件、CI 配置、`git` 里的 HEAD 和提交数（`mine` 是配置的 `user.email` 的提交数，`others` 是其他人的）。`skipped_secrets` 是按规则跳过没读的敏感文件，告诉用户有这些文件即可，不要打开。
+- `repo`：`tree` 是前两层的目录结构（子目录里的文件也会列出来，最多 200 项）、README 开头几行、依赖包名、测试和评测文件、CI 配置、`git` 里的 HEAD 和提交数（`mine` 是配置的 `user.email` 的提交数，`others` 是其他人的）。`skipped_secrets` 是按规则跳过没读的敏感文件，告诉用户有这些文件即可，不要打开。
 - `clues`：每条线索对应哪个字段。
 
 然后按字段逐项问用户，一次问一个字段。用户确认后再写：
