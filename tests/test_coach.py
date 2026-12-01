@@ -176,6 +176,63 @@ class FlowTest(unittest.TestCase):
             "--start", D.isoformat(), "--interview", "2026-12-20")
         res = run_json("plan", "--date", D.isoformat())
         self.assertTrue(res["warnings"])
+        self.assertEqual(res["order"], "priority")
+
+    def test_plan_puts_high_weight_primary_before_interview(self):
+        # 每天 90 分钟、面试 6 周后，默认顺序会把 training 全排到面试之后
+        run("init", "--tracks", "training,evaluation", "--daily-minutes", "90", "--start", D.isoformat(),
+            "--interview", "2027-01-15", "--weak", "core/12-rl-basics")
+        res = run_json("plan", "--date", D.isoformat())
+        self.assertEqual(res["order"], "priority")
+        before = [p["chapter"] for p in res["plan"] if p["end"] < "2027-01-15"]
+        kb = KB(ROOT)
+        top = [c for c in kb.tracks["training"]["chapter_ids"] if kb.chapters[c].weight >= 3]
+        self.assertIn(top[0], before)                       # 主方向最高频的章节排进了面试前
+        for c in kb.tracks["training"]["prerequisites"]:
+            self.assertIn(c, before)                        # 方向前置仍在最前
+        self.assertEqual(set(res["after_interview"]),
+                         {p["chapter"] for p in res["plan"]} - set(before))
+        self.assertIn("面试日 2027-01-15 前能学", res["warnings"][0])
+        # 排得完时保持默认顺序
+        run("init", "--tracks", "training", "--daily-minutes", "600", "--start", D.isoformat(),
+            "--interview", "2027-06-01", "--force")
+        self.assertEqual(run_json("plan", "--date", D.isoformat())["order"], "default")
+
+    def test_plan_what_if_does_not_save(self):
+        self.init()
+        run("plan", "--date", D.isoformat())
+        saved = json.loads((Path(os.environ["AIKB_HOME"]) / "plan.json").read_text(encoding="utf-8"))
+        base = run_json("plan", "--date", D.isoformat(), "--dry-run")["plan"]
+        fast = run_json("plan", "--date", D.isoformat(), "--dry-run", "--daily-minutes", "600")["plan"]
+        self.assertLess(fast[-1]["end"], base[-1]["end"])
+        skipped = run_json("plan", "--date", D.isoformat(), "--dry-run", "--skip", "core/01-llm-foundations")["plan"]
+        self.assertNotIn("core/01-llm-foundations", [x["chapter"] for x in skipped])
+        # 画像和已保存的计划都没变
+        self.assertEqual(run_json("profile")["daily_minutes"], 180)
+        self.assertEqual(json.loads((Path(os.environ["AIKB_HOME"]) / "plan.json").read_text(encoding="utf-8")), saved)
+        with self.assertRaises(SystemExit):
+            run("plan", "--daily-minutes", "600")          # 不加 --dry-run 不允许
+        with self.assertRaises(SystemExit):
+            run("plan", "--dry-run", "--skip", "core/99-nope")
+
+    def test_paths_are_absolute(self):
+        self.init()
+        run("plan", "--date", D.isoformat())
+        n = run_json("today", "--date", D.isoformat())["new"][0]
+        self.assertTrue(Path(n["readme"]).is_absolute() and Path(n["readme"]).exists())
+        where = run_json("show", "core-agent-001")["where"]
+        f, line = where.rsplit(":", 1)
+        self.assertTrue(Path(f).is_absolute() and Path(f).exists() and line.isdigit())
+
+    def test_today_shows_daily_share(self):
+        self.init()  # 每天 180 分钟 → 新学 108 分钟
+        run("plan", "--date", D.isoformat())
+        first = run_json("plan", "--date", D.isoformat(), "--dry-run")["plan"][0]
+        n = run_json("today", "--date", D.isoformat())["new"][0]
+        self.assertEqual(n["chapter"], first["chapter"])
+        self.assertEqual(n["today_minutes"], min(108, first["minutes"]))
+        self.assertEqual(n["day_of"][0], 1)
+        self.assertIn(f"今天约 {n['today_minutes']} 分钟", run("today", "--date", D.isoformat()))
 
     def test_full_flow(self):
         self.init()
@@ -344,21 +401,31 @@ class ReportTest(unittest.TestCase):
     def rec(self, qid, score, date, *extra):
         run("record", qid, str(score), "--date", date, *extra)
 
+    def mock(self, date):
+        return run_json("mock", "-n", "3", "--date", date)["session"]
+
     def test_mock_report_sessions_and_compare(self):
         self.assertIsNone(run_json("mock-report", "--date", D.isoformat())["report"])
+        s1 = self.mock("2026-12-01")
+        self.assertEqual(s1, "2026-12-01")
         # 第一场：同一题记两次取最后一次
-        self.rec("core-agent-002", 0, "2026-12-01", "--mock", "2026-12-01", "--note", "没讲代价")
-        self.rec("core-agent-002", 1, "2026-12-01", "--mock", "2026-12-01", "--note", "讲了一半")
-        self.rec("core-rl-002", 0, "2026-12-01", "--mock", "2026-12-01")
+        self.rec("core-agent-002", 0, "2026-12-01", "--mock", s1, "--note", "没讲代价")
+        self.rec("core-agent-002", 1, "2026-12-01", "--mock", s1, "--note", "讲了一半")
+        self.rec("core-rl-002", 0, "2026-12-01", "--mock", s1)
         self.rec("core-agent-001", 2, "2026-12-01")  # 日常练习不算进模拟
-        # mock 给出的场次标识：同一天第二场带后缀
-        self.assertEqual(run_json("mock", "-n", "2", "--date", "2026-12-01")["session"], "2026-12-01-2")
-        self.assertEqual(run_json("mock", "-n", "2", "--date", "2026-12-06")["session"], "2026-12-06")
-        self.rec("core-agent-002", 2, "2026-12-06", "--mock", "s2")
-        self.rec("core-rl-002", 1, "2026-12-06", "--mock", "s2", "--note", "推导卡住")
-        self.rec("core-rl-003", 0, "2026-12-06", "--mock", "s2")
+        # 同一天第二场带后缀；组卷时就占用场次，不用等记分
+        self.assertEqual(self.mock("2026-12-01"), "2026-12-01-2")
+        self.assertEqual(self.mock("2026-12-01"), "2026-12-01-3")
+        s2 = self.mock("2026-12-06")
+        self.assertEqual(s2, "2026-12-06")
+        self.rec("core-agent-002", 2, "2026-12-06", "--mock", s2)
+        self.rec("core-rl-002", 1, "2026-12-06", "--mock", s2, "--note", "推导卡住")
+        self.rec("core-rl-003", 0, "2026-12-06", "--mock", s2)
+        # 不存在的场次直接报错，不会凭空多出一场
+        with self.assertRaises(SystemExit):
+            self.rec("core-rl-003", 0, "2026-12-06", "--mock", "2099-01-01")
 
-        first = run_json("mock-report", "--session", "2026-12-01")
+        first = run_json("mock-report", "--session", s1)
         r = first["report"]
         self.assertEqual([q["id"] for q in r["questions"]], ["core-agent-002", "core-rl-002"])
         self.assertEqual(r["questions"][0]["score"], 1)
@@ -367,7 +434,7 @@ class ReportTest(unittest.TestCase):
 
         res = run_json("mock-report", "--date", "2026-12-07")  # 默认取最近一场
         r = res["report"]
-        self.assertEqual(r["session"], "s2")
+        self.assertEqual(r["session"], s2)
         self.assertEqual((r["total"], r["max"], r["avg"]), (3, 6, 1.0))
         self.assertEqual(r["questions"][1]["chapter"], "core/12-rl-basics")
         self.assertEqual(r["questions"][1]["note"], "推导卡住")
@@ -375,16 +442,24 @@ class ReportTest(unittest.TestCase):
         self.assertEqual((ch["core/12-rl-basics"]["n"], ch["core/12-rl-basics"]["avg"]), (2, 0.5))
         self.assertEqual(sum(x["n"] for x in r["by_level"]), 3)
         prev = res["previous"]
-        self.assertEqual(prev["session"], "2026-12-01")
+        self.assertEqual(prev["session"], s1)
         self.assertEqual(prev["avg_delta"], 0.5)
         self.assertIn({"id": "core-agent-002", "before": 1, "after": 2}, prev["same_questions"])
 
-        text = run("mock-report", "--session", "s2")
+        text = run("mock-report", "--session", s2)
         self.assertIn("| 1 | core-agent-002 |", text)
-        self.assertIn("和上一场 2026-12-01", text)
-        self.assertEqual(len(run_json("mock-report", "--list")["sessions"]), 2)
+        self.assertIn(f"和上一场 {s1}", text)
+        self.assertEqual(len(run_json("mock-report", "--list")["sessions"]), 2)  # 没记分的场次不列
         with self.assertRaises(SystemExit):
             run("mock-report", "--session", "nope")
+
+    def test_mock_report_lists_unscored(self):
+        res = run_json("mock", "-n", "3", "--date", "2026-12-01")
+        qids = [q["id"] for q in res["questions"]]
+        self.rec(qids[0], 2, "2026-12-01", "--mock", res["session"])
+        rep = run_json("mock-report", "--session", res["session"])["report"]
+        self.assertEqual([q["id"] for q in rep["unscored"]], qids[1:])
+        self.assertIn("还没记分的题", run("mock-report", "--session", res["session"]))
 
     def test_stats_weak_chapters(self):
         # agent 章：3 题全 0 分；rl 章：练了 2 题，都 2 分
@@ -424,7 +499,8 @@ class ReportTest(unittest.TestCase):
 
     def test_export_week(self):
         self.rec("core-agent-001", 0, "2026-12-01")
-        self.rec("core-agent-002", 2, "2026-12-02", "--mock", "s1")
+        s1 = run_json("mock", "-n", "2", "--date", "2026-12-02")["session"]
+        self.rec("core-agent-002", 2, "2026-12-02", "--mock", s1)
         self.rec("core-agent-003", 1, "2026-12-06")
         self.rec("core-agent-004", 2, "2026-12-08")  # 下一周，不算
         run("debrief", "--text", "讲讲 MoE", "--score", "0", "--date", "2026-12-03")
@@ -451,6 +527,7 @@ class ReportTest(unittest.TestCase):
         dest.parent.mkdir()
         self.assertIn("周报已写入", run("export", "--week", "2026-12-03", "--out", str(dest)))
         self.assertIn("## 薄弱章节", dest.read_text(encoding="utf-8"))
+        self.assertIn("新到期", dest.read_text(encoding="utf-8"))
         with self.assertRaises(SystemExit):
             run("export", "--out", str(ROOT / "weekly.md"))
         self.assertFalse((ROOT / "weekly.md").exists())

@@ -188,3 +188,7 @@ class KB:
 
     def rel(self, path: Path) -> str:
         return str(path.relative_to(self.root))
+
+    def abspath(self, path: Path) -> str:
+        """给 agent 看的文件路径：绝对路径，在任何工作目录下都能直接打开。"""
+        return str(path.resolve())

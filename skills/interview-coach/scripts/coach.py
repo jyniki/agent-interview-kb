@@ -45,7 +45,7 @@ from kb import KB, TRACKS, Question  # noqa: E402
 PROFILE = "profile.json"
 PLAN = "plan.json"
 EVENTS = "events.jsonl"
-EVENT_TYPES = ("learned", "attempt", "custom")
+EVENT_TYPES = ("learned", "attempt", "custom", "mock")
 SOURCES = ("drill", "mock", "interview")
 
 REVIEW_MINUTES = 5          # 每道复习题按 5 分钟估
@@ -179,6 +179,7 @@ class State:
     attempts: list[dict] = field(default_factory=list)   # 每条带有效得分 score 和 counted
     learned: dict[str, str] = field(default_factory=dict)  # 章节 → 第一次学完的日期
     custom: dict[str, dict] = field(default_factory=dict)  # custom-NNN → 题目原文
+    mocks: dict[str, dict] = field(default_factory=dict)   # 场次 → 组卷事件（日期、方向、题号）
 
 
 def apply_attempt(it: Item, e: dict, interview: dt.date | None) -> tuple[int, bool]:
@@ -235,6 +236,8 @@ def replay(kb: KB, events: list[dict], interview: dt.date | None) -> State:
                 st.items.setdefault(q.id, Item(q.id, due=day))
         elif e["type"] == "custom":
             st.custom[e["qid"]] = e
+        elif e["type"] == "mock":
+            st.mocks[e["session"]] = e
         else:
             it = st.items.setdefault(e["qid"], Item(e["qid"], due=day))
             score, counted = apply_attempt(it, e, interview)
@@ -321,6 +324,28 @@ def chapter_sequence(profile: dict, kb: KB) -> list[str]:
     return core + tracks_seq + design
 
 
+def priority_sequence(profile: dict, kb: KB) -> list[str]:
+    """面试前排不完时用的顺序：方向前置的通用章节 → 各方向 weight 3 的章节（主方向在前）
+    → 其余通用章节 → 其余方向章节 → 设计题。weight 是 track.json 里的面试出现频率。"""
+    full = chapter_sequence(profile, kb)
+    prereq = {c for t in profile["tracks"] for c in kb.tracks[t].get("prerequisites", [])}
+    order = [profile["primary"]] + [t for t in profile["tracks"] if t != profile["primary"]]
+    rank_track = {t: i for i, t in enumerate(order)}
+
+    def key(cid: str):
+        group = cid.split("/", 1)[0]
+        ch = kb.chapters[cid]
+        if group == "core":
+            tier = 0 if cid in prereq else 2
+        elif group == "design":
+            tier = 4
+        else:
+            tier = 1 if ch.weight >= 3 else 3
+        return (tier, rank_track.get(group, 0) if tier in (1, 3) else 0, full.index(cid))
+
+    return sorted(full, key=key)
+
+
 def chapter_minutes(profile: dict, kb: KB, cid: str) -> int:
     m = kb.chapters[cid].minutes
     lv = level_of(profile, cid)
@@ -331,17 +356,23 @@ def is_rest(profile: dict, day: dt.date) -> bool:
     return day.weekday() in profile["rest_weekdays"]
 
 
+def study_days(profile: dict, a: dt.date, b: dt.date) -> int:
+    """a 到 b（含两端）之间的学习日天数，复习日不算。b 早于 a 时为 0。"""
+    return sum(1 for i in range((b - a).days + 1) if not is_rest(profile, a + dt.timedelta(days=i)))
+
+
 def next_study_day(profile: dict, day: dt.date) -> dt.date:
     while is_rest(profile, day):
         day += dt.timedelta(days=1)
     return day
 
 
-def build_plan(profile: dict, kb: KB, start: dt.date, learned: dict) -> tuple[list[dict], list[str]]:
+def schedule_chapters(profile: dict, kb: KB, start: dt.date, seq: list[str]) -> list[dict]:
+    """按每天新学预算把章节排到日期上。一章跨多天时 start/end 是首尾两天，daily 是每天分到的分钟。"""
     budget = max(15, int(profile["daily_minutes"] * NEW_SHARE))
-    plan, warnings = [], []
+    plan = []
     day, left = next_study_day(profile, start), budget
-    for cid in [c for c in chapter_sequence(profile, kb) if c not in learned]:
+    for cid in seq:
         need = total = chapter_minutes(profile, kb, cid)
         first = day
         while True:
@@ -355,18 +386,35 @@ def build_plan(profile: dict, kb: KB, start: dt.date, learned: dict) -> tuple[li
                      "minutes": total, "level": level_of(profile, cid), "ready": ch.ready})
         if left <= 10:
             day, left = next_study_day(profile, day + dt.timedelta(days=1)), budget
-    if profile["interview"] and plan:
-        iv = dt.date.fromisoformat(profile["interview"])
-        last = dt.date.fromisoformat(plan[-1]["end"])
-        if last >= iv:
-            late = [p["chapter"] for p in plan if dt.date.fromisoformat(p["end"]) >= iv]
-            warnings.append(
-                f"按每天 {profile['daily_minutes']} 分钟，新学要排到 {last}，晚于面试日 {iv}。"
-                f"有 {len(late)} 章排不进：{', '.join(late)}。"
-                "可以增加每天时长、把已掌握的章节加入 --skip，或把非主方向章节放到面试后。")
-        elif (iv - last).days < 7:
-            warnings.append(f"新学在 {last} 结束，离面试只剩 {(iv - last).days} 天做全量复习和模拟，偏紧。")
-    return plan, warnings
+    return plan
+
+
+def build_plan(profile: dict, kb: KB, start: dt.date, learned: dict) -> tuple[list[dict], dict]:
+    """排新学计划。返回 (计划, 说明)。
+
+    设了面试日期、按默认顺序排不完时，改用 priority_sequence：先排面试最常考的，
+    排到面试日之后的章节列在说明的 after_interview 里，留给用户决定怎么调整。
+    """
+    todo = [c for c in chapter_sequence(profile, kb) if c not in learned]
+    plan = schedule_chapters(profile, kb, start, todo)
+    info = {"order": "default", "after_interview": [], "warnings": []}
+    if not (profile["interview"] and plan):
+        return plan, info
+    iv = dt.date.fromisoformat(profile["interview"])
+    last = dt.date.fromisoformat(plan[-1]["end"])
+    if last >= iv:
+        plan = schedule_chapters(profile, kb, start, [c for c in priority_sequence(profile, kb) if c not in learned])
+        info["order"] = "priority"
+        info["after_interview"] = [p["chapter"] for p in plan if dt.date.fromisoformat(p["end"]) >= iv]
+        before = len(plan) - len(info["after_interview"])
+        info["warnings"].append(
+            f"按每天 {profile['daily_minutes']} 分钟排不完：面试日 {iv} 前能学 {before} 章，"
+            f"另有 {len(info['after_interview'])} 章排到面试之后。已改成先学面试最常考的章节"
+            "（方向前置的通用章节 → 各方向高频章节，主方向在前 → 其余）。"
+            "要排进更多，可以增加每天时长，或把已掌握的章节加入 --skip。")
+    elif (iv - last).days < 7:
+        info["warnings"].append(f"新学在 {last} 结束，离面试只剩 {(iv - last).days} 天做全量复习和模拟，偏紧。")
+    return plan, info
 
 
 def cmd_plan(a, kb: KB):
@@ -376,10 +424,23 @@ def cmd_plan(a, kb: KB):
         return
     profile = load_profile()
     state = load_state(kb, profile)
+    if a.daily_minutes or a.skip is not None:
+        # 试算：临时换掉每天时长或跳过的章节，只显示结果，不保存，也不改画像
+        if not a.dry_run:
+            die("--daily-minutes 和 --skip 只用于试算，要和 --dry-run 一起用；确定后用 init --force 改画像。")
+        profile = dict(profile)
+        if a.daily_minutes:
+            profile["daily_minutes"] = a.daily_minutes
+        if a.skip is not None:
+            bad = [x for x in csv(a.skip) if x not in kb.chapters]
+            if bad:
+                die(f"--skip 里的 {', '.join(bad)} 不是章节 ID。")
+            profile["skip"] = csv(a.skip)
     start = parse_date(a.start) if a.start else max(parse_date(profile["start"]), parse_date(a.date))
-    plan, warnings = build_plan(profile, kb, start, state.learned)
+    plan, info = build_plan(profile, kb, start, state.learned)
+    warnings = info["warnings"]
     if not a.dry_run:
-        write_json(PLAN, {"chapters": plan})
+        write_json(PLAN, {"chapters": plan, "order": info["order"]})
 
     def render(d):
         lines = [f"# 学习计划（{len(d['plan'])} 章，{d['plan'][0]['start'] if d['plan'] else '-'} 起）", "",
@@ -388,10 +449,13 @@ def cmd_plan(a, kb: KB):
             lv = {"weak": "弱项", "strong": "强项", "normal": "一般"}[p["level"]]
             lines.append(f"| {p['start']} | {p['end']} | {p['chapter']} {p['title']} | {p['minutes']} | "
                          f"{lv} | {'有题' if p['ready'] else '待补'} |")
+        if d["after_interview"]:
+            lines.append(f"\n排到面试之后的章节：{', '.join(d['after_interview'])}")
         lines += [f"\n> 注意：{w}" for w in d["warnings"]]
         return "\n".join(lines)
 
-    out({"plan": plan, "warnings": warnings}, a.json, render)
+    out({"plan": plan, "order": info["order"], "after_interview": info["after_interview"], "warnings": warnings},
+        a.json, render)
 
 
 # ---------- 复习队列 ----------
@@ -423,7 +487,7 @@ def due_reason(it: Item, day: dt.date) -> str:
 def describe(kb: KB, state: State, qid: str) -> dict:
     q = kb.questions.get(qid)
     if q is not None:
-        return {"id": qid, "title": q.title, "where": f"{kb.rel(q.file)}:{q.line}",
+        return {"id": qid, "title": q.title, "where": f"{kb.abspath(q.file)}:{q.line}",
                 "chapter": q.chapter, "level": q.level}
     c = state.custom.get(qid)
     title = c["text"] if c else "（题目已从知识库删除）"
@@ -441,7 +505,7 @@ def pick_coding(kb: KB, state: State, day: dt.date) -> dict | None:
     q = kb.questions[due[0].qid] if due else next((q for q in kb.coding if q.id not in state.items), None)
     if q is None:
         return None
-    return {"id": q.id, "title": q.title, "where": f"{kb.rel(q.file)}:{q.line}", "new": q.id not in state.items}
+    return {"id": q.id, "title": q.title, "where": f"{kb.abspath(q.file)}:{q.line}", "new": q.id not in state.items}
 
 
 def lowest_score(kb: KB, state: State, cid: str) -> int:
@@ -459,7 +523,7 @@ def pick_design(kb: KB, profile: dict, state: State) -> dict | None:
         return None
     cid = min(cands, key=lambda c: (lowest_score(kb, state, c), state.learned[c]))
     ch = kb.chapters[cid]
-    return {"chapter": cid, "title": ch.title, "readme": kb.rel(ch.path / "README.md"), "minutes": ch.minutes}
+    return {"chapter": cid, "title": ch.title, "readme": kb.abspath(ch.path / "README.md"), "minutes": ch.minutes}
 
 
 # ---------- 每日任务 ----------
@@ -480,17 +544,22 @@ def cmd_today(a, kb: KB):
     elif not pending:
         result["notes"].append("计划里的章节都学完了，进入全量复习和模拟阶段。")
     elif not rest:
-        budget = int(daily * NEW_SHARE)
+        budget = left = max(15, int(daily * NEW_SHARE))
         mode_of = {"weak": "先看本章示例和推导，再合书作答",
                    "strong": "快速过一遍，直接闭卷做题",
                    "normal": "精读后合书口述要点，再做题"}
         for p in pending:
             if dt.date.fromisoformat(p["start"]) > day and result["new"]:
                 break
-            result["new"].append({**p, "mode": mode_of[p["level"]],
-                                  "readme": kb.rel(kb.chapters[p["chapter"]].path / "README.md")})
-            budget -= p["minutes"]
-            if budget <= 0 or dt.date.fromisoformat(p["end"]) > day:
+            days = study_days(profile, dt.date.fromisoformat(p["start"]), dt.date.fromisoformat(p["end"]))
+            # 第几天：按计划日期算；落后时计划开始日已过，从今天算第 1 天
+            nth = max(1, min(days, study_days(profile, dt.date.fromisoformat(p["start"]), day)))
+            today_min = min(left, p["minutes"])
+            result["new"].append({**p, "mode": mode_of[p["level"]], "today_minutes": today_min,
+                                  "day_of": [nth, days],
+                                  "readme": kb.abspath(kb.chapters[p["chapter"]].path / "README.md")})
+            left -= today_min
+            if left <= 0 or dt.date.fromisoformat(p["end"]) > day:
                 break
         result["behind_days"] = max(0, (day - dt.date.fromisoformat(pending[0]["start"])).days)
         if result["behind_days"] > 3:
@@ -518,7 +587,9 @@ def cmd_today(a, kb: KB):
             L.append("## 新学")
             for n in d["new"]:
                 tag = "" if n["ready"] else "（本章题目待补：读 README 里的资料，学完口述要点）"
-                L += [f"- {n['chapter']} {n['title']}，约 {n['minutes']} 分钟。{n['mode']}。{tag}",
+                nth, days = n["day_of"]
+                span = f"，本章共 {n['minutes']} 分钟，第 {nth}/{days} 天" if days > 1 else ""
+                L += [f"- {n['chapter']} {n['title']}：今天约 {n['today_minutes']} 分钟{span}。{n['mode']}。{tag}",
                       f"  - 原文：{n['readme']}"]
             L += ["- 学完运行 `learned <章节ID>`，本章题目会进入复习队列，当天先练一轮。", ""]
         L.append(f"## 复习（{len(d['reviews'])} 题）")
@@ -582,7 +653,7 @@ def cmd_show(a, kb: KB):
     if q is None:
         die(f"没有题目 {a.qid}")
     data = {"id": q.id, "title": q.title, "level": q.level, "tags": q.tags,
-            "where": f"{kb.rel(q.file)}:{q.line}", "chapter": q.chapter}
+            "where": f"{kb.abspath(q.file)}:{q.line}", "chapter": q.chapter}
     if a.answer:
         data.update(answer=q.answer, followups=q.followups, body=q.body)
     out(data, a.json, lambda d: f"{d['id']} {d['title']}\n难度：{d['level']}  位置：{d['where']}"
@@ -628,6 +699,9 @@ def cmd_record(a, kb: KB):
     if a.assisted:
         e["assisted"] = True
     if a.mock:
+        if a.mock not in state.mocks:
+            known = "、".join(sorted(state.mocks)[-3:]) or "无"
+            die(f"没有模拟面试场次 {a.mock}。场次由 mock 组卷时给出（最近的：{known}）；先运行 mock。")
         e["session"] = a.mock
     if a.note:
         e["note"] = a.note
@@ -696,7 +770,7 @@ def mock_sessions(attempts: list[dict]) -> list[tuple[str, list[dict]]]:
 
 def suggest_session(state: State, day: dt.date) -> str:
     """给新一场模拟面试起场次标识：当天第一场用日期，之后是 日期-2、日期-3 ……"""
-    used = {sid for sid, _ in mock_sessions(state.attempts)}
+    used = set(state.mocks)
     base, n = day.isoformat(), 2
     if base not in used:
         return base
@@ -718,7 +792,7 @@ def cmd_mock(a, kb: KB):
         cid = min(cands, key=lambda c: lowest_score(kb, state, c))
         ch = kb.chapters[cid]
         data = {"track": track, "design": {"chapter": cid, "title": ch.title, "minutes": ch.minutes,
-                                           "readme": kb.rel(ch.path / "README.md"),
+                                           "readme": kb.abspath(ch.path / "README.md"),
                                            "questions": [describe(kb, state, q.id) for q in ch.questions]}}
         out(data, a.json, lambda d: f"# 设计题模拟：{d['design']['title']}（限时 {d['design']['minutes']} 分钟）\n"
                                     f"题目与评分参考：{d['design']['readme']}\n流程见 references/design.md。")
@@ -741,7 +815,11 @@ def cmd_mock(a, kb: KB):
             if q not in picked:
                 picked.append(q)
                 k -= 1
-    data = {"track": track, "session": suggest_session(state, parse_date(a.date)),
+    day = parse_date(a.date)
+    session = suggest_session(state, day)
+    append_event({"type": "mock", "date": day.isoformat(), "session": session, "track": track,
+                  "qids": [q.id for q in picked]})
+    data = {"track": track, "session": session,
             "questions": [describe(kb, state, q.id) for q in picked], "note": None}
     notes = []
     if not pool_track:
@@ -773,7 +851,11 @@ def summarize_mock(kb: KB, state: State, sid: str, entries: list[dict]) -> dict:
                      "chapter_title": kb.chapters[ch].title if ch in kb.chapters else "",
                      "level": d["level"], "score": e["score"], "note": e.get("note", ""), "date": e["date"]})
     total = sum(r["score"] for r in rows)
-    return {"session": sid, "date": rows[0]["date"], "questions": rows, "total": total, "max": 2 * len(rows),
+    planned = state.mocks.get(sid, {}).get("qids", [])
+    done = {r["id"] for r in rows}
+    unscored = [describe(kb, state, q) for q in planned if q not in done]
+    return {"session": sid, "date": rows[0]["date"], "questions": rows, "unscored": unscored,
+            "total": total, "max": 2 * len(rows),
             "avg": round(total / len(rows), 2),
             "by_chapter": _dist([{**r, "chapter": r["chapter"] or "（知识库外）"} for r in rows], "chapter"),
             "by_level": sorted(_dist([{**r, "level": r["level"] or 0} for r in rows], "level"),
@@ -826,6 +908,8 @@ def cmd_mock_report(a, kb: KB):
             L += ["", f"{name}：", "", f"| {'章节' if k == 'chapter' else '难度'} | 题数 | 平均 | 0/1/2 分 |",
                   "|---|---|---|---|"]
             L += [f"| {c[k] or '-'} | {c['n']} | {c['avg']} | {c['zeros']}/{c['ones']}/{c['twos']} |" for c in rows]
+        if r["unscored"]:
+            L += ["", "组卷时出了、但还没记分的题：" + "、".join(f"{q['id']} {q['title']}" for q in r["unscored"])]
         p_ = d["previous"]
         L.append("")
         if not p_:
@@ -1005,9 +1089,9 @@ def render_week(d: dict) -> str:
     L += ["", "## 薄弱章节", ""]
     L += [render_weak(w) for w in d["weak_chapters"]] or ["- 还没有可评估的章节。"]
     nw = d["next_week"]
-    L += ["", "## 下周", "", f"- {nw['start']} 至 {nw['end']} 到期 {nw['due']} 题。"]
+    L += ["", "## 下周", "", f"- {nw['start']} 至 {nw['end']} 新到期 {nw['due']} 题。"]
     if nw["overdue_now"]:
-        L.append(f"- 另有 {nw['overdue_now']} 题在下周一之前就已到期，先清掉这些。")
+        L.append(f"- 另外，截至 {nw['start']} 之前到期、还没复习的有 {nw['overdue_now']} 题，下周先清掉。")
     return "\n".join(L) + "\n"
 
 
@@ -1064,6 +1148,8 @@ def main(argv=None):
     sp = add("plan", cmd_plan, "排新学计划")
     sp.add_argument("--start", help="从这天开始排，默认今天和画像开始日期中较晚的")
     sp.add_argument("--dry-run", action="store_true", help="只显示，不保存")
+    sp.add_argument("--daily-minutes", type=int, help="试算：临时换成这个每天分钟数（要加 --dry-run）")
+    sp.add_argument("--skip", help="试算：临时换成这些跳过的章节，逗号分隔（要加 --dry-run）")
     sp.add_argument("--list", action="store_true", help="列出全部章节 ID")
 
     add("today", cmd_today, "生成当天任务")
