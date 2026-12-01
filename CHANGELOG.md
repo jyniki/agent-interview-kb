@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-01
+
+只改知识库内容，学习教练 skill 和用户数据格式没有变化（skill 仍是 0.4.0）。
+
 补面试高频但知识库里缺题的内容，以及 6 道手撕题。每条都回到原始出处核对（论文节号，或官方文档加查阅日期）。
 
 ### 内容
@@ -145,6 +149,7 @@
 - `tools/check_links.py`：检查外部链接，CI 每周运行一次。
 - 单元测试、CI、隐私检查钩子、安装脚本、issue 与 PR 模板。
 
-[Unreleased]: https://github.com/jyniki/agent-interview-kb/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/jyniki/agent-interview-kb/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/jyniki/agent-interview-kb/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/jyniki/agent-interview-kb/compare/v0.2.0...v0.4.0
 [0.2.0]: https://github.com/jyniki/agent-interview-kb/releases/tag/v0.2.0
