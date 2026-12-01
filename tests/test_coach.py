@@ -936,3 +936,448 @@ class FixesTest(unittest.TestCase):
         self.assertEqual(coach.track_order(prof), ["training", "harness"])
         self.assertEqual(coach.new_budget(prof), 60)
         self.assertEqual(coach.new_budget({"daily_minutes": 20}), 15)
+
+
+# ---------- 项目模式 ----------
+
+CHAIN_LEVEL = """{n}. 第 {n} 层问题？
+   - 看什么：看点 {n}
+   - 过关：过关 {n}
+   - 卡点：卡点 {n}
+   - 对应：[core-agent-001](../core/02-agent-architecture/questions.md)
+"""
+
+
+def chain_md(cid, group, needs, levels=3, kind="normal", title="起点问题"):
+    body = "".join(CHAIN_LEVEL.format(n=i) for i in range(1, levels + 1))
+    return (f"## {cid} {title}\n- group: {group}\n- kind: {kind}          # normal 或 counter\n"
+            f"- needs: [{', '.join(needs)}]\n- dims: [取舍, 复盘]\n\n{body}\n")
+
+
+GOOD_CHAINS = ("# 项目追问链\n\n说明。\n\n| 链号 | 组 |\n|---|---|\n| chain-serve-01 | serve |\n\n"
+               + chain_md("chain-serve-01", "serve", ["架构", "并发与状态"])
+               + chain_md("chain-serve-02", "serve", ["架构"], levels=4)
+               + chain_md("chain-serve-90", "serve", ["架构"], kind="counter")
+               + chain_md("chain-rag-01", "rag", ["工具与数据"])
+               + chain_md("chain-exec-01", "exec", ["目标"], levels=5))
+
+
+def make_docx(path: Path, paras):
+    """paras: [(样式或 None, 文本)]。只写 word/document.xml，够解析用。"""
+    import zipfile
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    style = '<w:pPr><w:pStyle w:val="{}"/></w:pPr>'
+    ps = "".join("<w:p>" + (style.format(st) if st else "") + f"<w:r><w:t>{tx}</w:t></w:r></w:p>"
+                 for st, tx in paras)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("word/document.xml", f'<?xml version="1.0"?><w:document xmlns:w="{w}"><w:body>{ps}</w:body></w:document>')
+
+
+class ChainParseTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        os.environ.pop("AIKB_CHAINS", None)
+
+    def parse(self, text):
+        from kb import parse_chains
+        f = self.dir / "chains.md"
+        f.write_text(text, encoding="utf-8")
+        return parse_chains(f)
+
+    def test_good_fixture(self):
+        chains, errs = self.parse(GOOD_CHAINS)
+        self.assertEqual(errs, [])
+        self.assertEqual([c.id for c in chains],
+                         ["chain-serve-01", "chain-serve-02", "chain-serve-90", "chain-rag-01", "chain-exec-01"])
+        c = chains[0]
+        self.assertEqual((c.group, c.kind, c.needs, c.dims), ("serve", "normal", ["架构", "并发与状态"], ["取舍", "复盘"]))
+        d = c.to_dict()
+        self.assertEqual(len(d["levels"]), 3)
+        self.assertEqual(d["levels"][1]["pass"], "过关 2")
+        self.assertIn("](", d["levels"][0]["refs"])
+
+    def test_malformed_errors_have_file_line(self):
+        bad = (chain_md("chain-serve-01", "serve", ["架构"], levels=2)                 # 层数不够
+               + chain_md("chain-foo-01", "foo", ["架构"])                              # 组不认识
+               + chain_md("chain-rag-02", "serve", ["不存在的字段"])                     # group 不一致、needs 不认识
+               + chain_md("chain-rag-03", "rag", ["架构"], kind="counter")              # 反方链序号
+               + "## chain-exec-02 缺子项\n- group: exec\n- kind: normal\n- needs: [目标]\n- dims: [口径]\n\n"
+                 "1. 问\n   - 看什么：a\n   - 过关：b\n   - 对应：无\n2. 问\n   - 看什么：a\n   - 过关：b\n"
+                 "   - 卡点：c\n   - 对应：[x](y.md)\n4. 问\n   - 看什么：a\n   - 过关：b\n   - 卡点：c\n   - 对应：纯文字\n"
+               + "## chain-exec-01 正常\n" + chain_md("chain-exec-01", "exec", ["目标"]).split("\n", 1)[1]
+               + chain_md("chain-exec-01", "exec", ["目标"]))                          # 重复链号
+        chains, errs = self.parse(bad)
+        text = "\n".join(errs)
+        self.assertEqual([c.id for c in chains], ["chain-exec-01"])
+        for want in ("应有 3 到 5 层", "链号格式不对", "和链号里的组 rag 不一致", "needs", "反方链", "缺少子项：卡点",
+                     "层号应从 1 起连续", "对应应至少有一个", "缺口", "链号重复"):
+            self.assertIn(want, text)
+        self.assertTrue(all("chains.md:" in e for e in errs))
+
+    def test_kb_exposes_chains_and_errors(self):
+        os.environ["AIKB_CHAINS"] = str(self.dir / "none.md")
+        self.assertEqual(KB(ROOT).chains, [])
+        self.parse(GOOD_CHAINS.replace("   - 卡点：卡点 1\n", "", 1))
+        os.environ["AIKB_CHAINS"] = str(self.dir / "chains.md")
+        kb = KB(ROOT)
+        self.assertEqual(len(kb.chains), 4)
+        self.assertTrue(any("缺少子项：卡点" in e for e in kb.errors))
+
+
+class ProjectTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.home = self.dir / "home"
+        os.environ["AIKB_HOME"] = str(self.home)
+        os.environ["AIKB_TODAY"] = TODAY
+        os.environ.pop("AIKB_KB", None)
+        (self.dir / "chains.md").write_text(GOOD_CHAINS, encoding="utf-8")
+        os.environ["AIKB_CHAINS"] = str(self.dir / "chains.md")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        for k in ("AIKB_HOME", "AIKB_TODAY", "AIKB_CHAINS"):
+            os.environ.pop(k, None)
+
+    def fails(self, *argv):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+            run(*argv)
+        self.assertNotIn("Traceback", err.getvalue())
+        return cm.exception.code, err.getvalue()
+
+    def pfile(self, name="p1"):
+        return json.loads((self.home / "projects" / f"{name}.json").read_text(encoding="utf-8"))
+
+    def fill(self, name="p1", fields=("目标", "架构", "并发与状态", "工具与数据")):
+        for f in fields:
+            run("project", "set", name, "--field", f, "--value", f"{f}的内容", "--source", "interview", "--confirmed")
+
+    def git(self, d, *args):
+        import subprocess
+        subprocess.run(["git", "-C", str(d), "-c", "user.name=t", *args], check=True, capture_output=True)
+
+    def test_name_validation(self):
+        for bad in ("../x", "a/b", "a\\b", "", "a b", "x" * 65, ".hidden"):
+            self.assertEqual(self.fails("project", "add", bad)[0], 2)
+        run("project", "add", "工单助手_v2-1")
+        self.assertTrue((self.home / "projects" / "工单助手_v2-1.json").exists())
+        self.assertIn("已存在", self.fails("project", "add", "工单助手_v2-1")[1])
+
+    def test_review_fixes(self):
+        # 名字末尾带换行、只差大小写的名字都拒绝
+        self.assertEqual(self.fails("project", "add", "evil\n")[0], 2)
+        run("project", "add", "Foo")
+        self.assertIn("不区分大小写", self.fails("project", "add", "foo")[1])
+        # 值变了，旧的冲突解释要清掉
+        run("project", "add", "p1")
+        run("project", "set", "p1", "--field", "主指标", "--value", "30%", "--source", "resume")
+        run("project", "set", "p1", "--field", "主指标", "--value", "12%", "--source", "interview", "--basis", "b")
+        run("project", "set", "p1", "--field", "主指标", "--explain", "简历写的是峰值")
+        run("project", "set", "p1", "--field", "主指标", "--value", "99%", "--source", "repo", "--basis", "b")
+        chk = run_json("project", "check", "p1")
+        c = [x for x in chk["problems"] if x["kind"] == "conflict"][0]
+        self.assertFalse(c["explained"])
+        self.assertEqual(chk["unresolved_conflicts"], 1)
+        # 重新读简历时不给 --section，保留原来的段落名
+        r = self.dir / "cv.md"
+        r.write_text("# 简历\n## 项目一\n- a\n", encoding="utf-8")
+        run("project", "set", "p1", "--resume", str(r), "--section", "项目一")
+        r.write_text("# 简历\n## 项目一\n- b\n", encoding="utf-8")
+        run("project", "set", "p1", "--resume", str(r))
+        self.assertEqual(self.pfile()["resume"]["section"], "项目一")
+
+    def test_scan_redacts_and_skips_more_secrets(self):
+        repo = self.dir / "repo"
+        (repo / "keys").mkdir(parents=True)
+        (repo / "README.md").write_text("# demo\nOPENAI_API_KEY=sk-abcdefghijklmnop\n", encoding="utf-8")
+        for name in ("id_ed25519", ".netrc", "keys/service-account-prod.json", ".aws_credentials"):
+            (repo / name).write_text("secret-value", encoding="utf-8")
+        run("project", "add", "p1", "--repo", str(repo))
+        out = run("project", "scan", "p1", "--json")
+        self.assertNotIn("sk-abcdefghijklmnop", out)
+        self.assertNotIn("secret-value", out)
+        skipped = json.loads(out)["repo"]["skipped_secrets"]
+        for name in ("id_ed25519", ".netrc", ".aws_credentials"):
+            self.assertIn(name, skipped)
+
+    def test_docx_with_doctype_rejected(self):
+        import zipfile
+        f = self.dir / "cv.docx"
+        with zipfile.ZipFile(f, "w") as z:
+            z.writestr("word/document.xml", '<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><x>&a;</x>')
+        run("project", "add", "p1", "--resume", str(f))
+        res = json.loads(run("project", "scan", "p1", "--json"))
+        self.assertIn("DOCTYPE", json.dumps(res["resume"], ensure_ascii=False))
+
+    def test_add_set_show_rm(self):
+        run("project", "add", "p1")
+        self.assertIn("--source", self.fails("project", "set", "p1", "--field", "架构", "--value", "x")[1])
+        self.assertIn("字段之一", self.fails("project", "set", "p1", "--field", "瞎写", "--value", "x", "--source", "repo")[1])
+        self.assertIn("不能标为已确认", self.fails("project", "set", "p1", "--field", "架构", "--confirmed")[1])
+        res = run_json("project", "set", "p1", "--field", "主指标", "--value", "约 31%", "--source", "resume")
+        self.assertFalse(res["confirmed"])
+        self.assertTrue(res["notes"])
+        run("project", "set", "p1", "--field", "主指标", "--basis", "关闭工单 ÷ 全部工单，三个月", "--confirmed")
+        f = run_json("project", "show", "p1")["fields"]["主指标"]
+        self.assertEqual((f["value"], f["source"], f["confirmed"]), ("约 31%", "resume", True))
+        self.assertEqual(set(run_json("project", "show", "p1")["fields"]), set(coach.FACT_FIELDS))
+        # 改了值，旧口径清空
+        res = run_json("project", "set", "p1", "--field", "主指标", "--value", "约 30%", "--source", "repo")
+        self.assertEqual(res["basis"], "")
+        self.assertEqual(run_json("project", "list")["projects"][0]["name"], "p1")
+        self.assertIn("--yes", self.fails("project", "rm", "p1")[1])
+        run("project", "rm", "p1", "--yes")
+        self.assertEqual(run_json("project", "list")["projects"], [])
+
+    def test_resume_md_and_docx_metadata_only(self):
+        cv = self.dir / "cv.md"
+        cv.write_text("# 某人\n\n## 项目经历\n\n### 智能工单助手\n- 负责工具层\n- 独特句子甲乙丙\n\n### 别的项目\n- 无关\n",
+                      encoding="utf-8")
+        run("project", "add", "p1", "--resume", str(cv))
+        r = run_json("project", "scan", "p1")["resume"]
+        self.assertIn("智能工单助手", [s["title"] for s in r["sections"]])
+        self.assertIn("还没指定", r["note"])
+        run("project", "set", "p1", "--resume", str(cv), "--section", "工单")
+        r = run_json("project", "scan", "p1")["resume"]
+        self.assertIn("独特句子甲乙丙", r["section_text"])
+        self.assertNotIn("无关", r["section_text"])
+        raw = (self.home / "projects" / "p1.json").read_text(encoding="utf-8")
+        self.assertNotIn("独特句子甲乙丙", raw)
+        meta = self.pfile()["resume"]
+        self.assertEqual(set(meta), {"path", "sha256", "read_at", "section"})
+        self.assertEqual(len(meta["sha256"]), 64)
+        # docx
+        dx = self.dir / "cv.docx"
+        make_docx(dx, [("Heading1", "项目经历"), ("Heading2", "推荐系统"), (None, "docx里的独特句子"),
+                       ("Heading2", "其他"), (None, "别的")])
+        run("project", "add", "p2", "--resume", str(dx), "--section", "推荐系统")
+        r = run_json("project", "scan", "p2")["resume"]
+        self.assertEqual(r["section_text"], "docx里的独特句子")
+        self.assertNotIn("docx里的独特句子", (self.home / "projects" / "p2.json").read_text(encoding="utf-8"))
+        # pdf：不解析，提示
+        pdf = self.dir / "cv.pdf"
+        pdf.write_bytes(b"%PDF-1.4 fake")
+        run("project", "add", "p3", "--resume", str(pdf))
+        r = run_json("project", "scan", "p3")["resume"]
+        self.assertIsNone(r["section_text"])
+        self.assertIn("不解析 PDF", r["note"])
+
+    def test_resume_refused_inside_repo_or_missing(self):
+        self.assertIn("知识库仓库", self.fails("project", "add", "p1", "--resume", str(ROOT / "README.md"))[1])
+        self.assertIn("不存在", self.fails("project", "add", "p1", "--resume", str(self.dir / "nope.md"))[1])
+        bad = self.dir / "cv.exe"
+        bad.write_text("x", encoding="utf-8")
+        self.assertIn("只支持", self.fails("project", "add", "p1", "--resume", str(bad))[1])
+        self.assertIn("不存在", self.fails("project", "add", "p1", "--repo", str(self.dir / "nope"))[1])
+        self.assertFalse((self.home / "projects" / "p1.json").exists())
+
+    def test_repo_scan_readonly(self):
+        repo = self.dir / "repo"
+        for sub in ("src", "tests", "evals", ".github/workflows", "node_modules/pkg"):
+            (repo / sub).mkdir(parents=True)
+        marker = self.dir / "executed"
+        (repo / "src" / "main.py").write_text(f"open({str(marker)!r}, 'w')\n", encoding="utf-8")
+        (repo / "setup.py").write_text(f"open({str(marker)!r}, 'w')\n", encoding="utf-8")
+        (repo / ".env").write_text("TOKEN=秘密值\n", encoding="utf-8")
+        (repo / "deploy.pem").write_text("秘密值\n", encoding="utf-8")
+        (repo / "README.md").write_text("# Demo\n\n一个演示仓库。\n", encoding="utf-8")
+        (repo / "requirements.txt").write_text("requests==2.31\n# 注释\nhttpx>=0.27\n", encoding="utf-8")
+        (repo / "package.json").write_text('{"dependencies": {"react": "18"}, "devDependencies": {"vite": "5"}}',
+                                           encoding="utf-8")
+        (repo / ".github/workflows/ci.yml").write_text("on: push\n", encoding="utf-8")
+        (repo / "tests" / "test_a.py").write_text("", encoding="utf-8")
+        (repo / "evals" / "run_eval.py").write_text("", encoding="utf-8")
+        (repo / "node_modules/pkg/test_x.py").write_text("", encoding="utf-8")
+        hook = repo / ".git" / "hooks"
+        self.git(repo, "init", "-q")
+        hook.mkdir(parents=True, exist_ok=True)
+        (hook / "post-checkout").write_text(f"#!/bin/sh\ntouch {marker}\n", encoding="utf-8")
+        self.git(repo, "config", "user.email", "me@example.com")
+        self.git(repo, "add", "-A")
+        self.git(repo, "commit", "-qm", "mine")
+        (repo / "x.txt").write_text("x", encoding="utf-8")
+        self.git(repo, "add", "x.txt")
+        self.git(repo, "-c", "user.email=other@example.com", "commit", "-qm", "other")
+        run("project", "add", "p1", "--repo", str(repo))
+        meta = self.pfile()["repo"]
+        self.assertEqual(set(meta), {"path", "head", "read_at"})
+        self.assertEqual(len(meta["head"]), 40)
+        out_text = run("project", "scan", "p1", "--json")
+        r = json.loads(out_text)["repo"]
+        self.assertFalse(marker.exists())
+        self.assertNotIn("秘密值", out_text)
+        self.assertEqual(sorted(r["skipped_secrets"]), [".env", "deploy.pem"])
+        self.assertNotIn(".env", r["tree"])
+        self.assertFalse(any("node_modules" in x for x in r["tree"] + r["tests"]))
+        self.assertEqual(r["deps"]["requirements.txt"], ["requests", "httpx"])
+        self.assertEqual(r["deps"]["package.json"], ["react", "vite"])
+        self.assertIn("tests/test_a.py", r["tests"])
+        self.assertIn("evals/run_eval.py", r["evals"])
+        self.assertEqual(r["ci"], [".github/workflows/ci.yml"])
+        self.assertEqual(r["readme"]["file"], "README.md")
+        g = r["git"]
+        self.assertEqual((g["commits"], g["mine"], g["others"], g["changed"]), (2, 1, 1, False))
+        self.assertLessEqual(r["bytes_read"], coach.REPO_TOTAL_CAP)
+        # 不是 git 仓库
+        plain = self.dir / "plain"
+        plain.mkdir()
+        run("project", "add", "p2", "--repo", str(plain))
+        g = run_json("project", "scan", "p2")["repo"]["git"]
+        self.assertFalse(g["is_repo"])
+        self.assertIn("不是 git 仓库", g["note"])
+
+    def test_check(self):
+        cv = self.dir / "cv.md"
+        cv.write_text("## 项目\n- a\n", encoding="utf-8")
+        repo = self.dir / "repo"
+        repo.mkdir()
+        self.git(repo, "init", "-q")
+        (repo / "a.txt").write_text("a", encoding="utf-8")
+        self.git(repo, "add", "-A")
+        self.git(repo, "-c", "user.email=me@example.com", "commit", "-qm", "a")
+        run("project", "add", "p1", "--resume", str(cv), "--repo", str(repo))
+        run("project", "set", "p1", "--field", "架构", "--value", "多 Agent 协作", "--source", "resume")
+        run("project", "set", "p1", "--field", "架构", "--value", "单 Agent 加路由", "--source", "repo", "--confirmed")
+        run("project", "set", "p1", "--field", "主指标", "--value", "31%", "--source", "repo", "--confirmed")
+        run("project", "set", "p1", "--field", "目标", "--value", "处理工单", "--source", "interview")
+        res = run_json("project", "check", "p1")
+        kinds = {(x["kind"], x["field"]) for x in res["problems"]}
+        self.assertIn(("conflict", "架构"), kinds)
+        self.assertIn(("no_basis", "主指标"), kinds)
+        self.assertIn(("unconfirmed", "目标"), kinds)
+        self.assertIn(("empty", "成本"), kinds)
+        self.assertNotIn(("unconfirmed", "架构"), kinds)
+        self.assertEqual(res["unresolved_conflicts"], 1)
+        self.assertFalse(any(k in ("resume_changed", "repo_changed") for k, _ in kinds))
+        # 写了解释仍列出，但算已解释
+        run("project", "set", "p1", "--field", "架构", "--explain", "简历篇幅有限，面试里主动说明")
+        self.assertEqual(run_json("project", "check", "p1")["unresolved_conflicts"], 0)
+        # 简历和仓库变了
+        cv.write_text("## 项目\n- b\n", encoding="utf-8")
+        (repo / "b.txt").write_text("b", encoding="utf-8")
+        self.git(repo, "add", "-A")
+        self.git(repo, "-c", "user.email=me@example.com", "commit", "-qm", "b")
+        kinds = {x["kind"] for x in run_json("project", "check", "p1")["problems"]}
+        self.assertTrue({"resume_changed", "repo_changed"} <= kinds)
+        run("project", "set", "p1", "--resume", str(cv))
+        run("project", "set", "p1", "--repo", str(repo))
+        kinds = {x["kind"] for x in run_json("project", "check", "p1")["problems"]}
+        self.assertFalse({"resume_changed", "repo_changed"} & kinds)
+        run("project", "check", "p1")      # 有问题时退出码仍是 0，不抛 SystemExit
+
+    def test_drill_selection(self):
+        run("project", "add", "p1")
+        res = run_json("project", "drill", "p1")
+        self.assertIsNone(res["chain"])
+        self.assertEqual(res["missing"][0]["field"], "架构")
+        self.fill(fields=("架构",))
+        # 只有 needs 全部确认的链可选；没有问题时按最久没练的顺序
+        ids = set()
+        for _ in range(3):
+            c = run_json("project", "drill", "p1")["chain"]
+            ids.add(c["id"])
+            run("project", "record", "p1", "--chain", c["id"], "--depth", str(len(c["levels"])),
+                "--scores", "取舍=2")
+        self.assertEqual(ids, {"chain-serve-02", "chain-serve-90"})   # 两条轮换，serve-01 还缺并发与状态
+        self.fill()
+        # 事实表问题最多的组优先：给 rag 组的字段（工具与数据）制造冲突
+        run("project", "set", "p1", "--field", "工具与数据", "--value", "别的说法", "--source", "resume", "--confirmed")
+        self.assertEqual(run_json("project", "drill", "p1")["chain"]["group"], "rag")
+        # 上次停在半路：换同组另一条链
+        run("project", "record", "p1", "--chain", "chain-serve-01", "--depth", "1", "--scores", "口径=0")
+        res = run_json("project", "drill", "p1")
+        self.assertEqual(res["chain"]["group"], "serve")
+        self.assertNotEqual(res["chain"]["id"], "chain-serve-01")
+        self.assertIn("停在第 2 层", res["reason"])
+        self.assertIn("架构", res["facts"])
+        self.assertEqual(set(res["chain"]["levels"][0]), {"no", "question", "look", "pass", "stuck", "refs"})
+        # 同组没有别的可选链：再练同一条
+        run("project", "record", "p1", "--chain", "chain-rag-01", "--depth", "0", "--scores", "复盘=0")
+        self.assertEqual(run_json("project", "drill", "p1")["chain"]["id"], "chain-rag-01")
+        # --group
+        self.assertEqual(run_json("project", "drill", "p1", "--group", "exec")["chain"]["id"], "chain-exec-01")
+        self.assertEqual(self.fails("project", "drill", "p1", "--group", "nope")[0], 2)
+
+    def test_record_validation_schema_and_undo(self):
+        run("project", "add", "p1")
+        self.assertIn("没有追问链", self.fails("project", "record", "p1", "--chain", "chain-serve-77",
+                                              "--depth", "1", "--scores", "口径=1")[1])
+        self.assertIn("0 到 3", self.fails("project", "record", "p1", "--chain", "chain-serve-01",
+                                            "--depth", "4", "--scores", "口径=1")[1])
+        for bad in ("口径=3", "颜值=1", "口径", "口径=1,口径=2"):
+            self.assertEqual(self.fails("project", "record", "p1", "--chain", "chain-serve-01",
+                                        "--depth", "1", "--scores", bad)[0], 2)
+        self.assertEqual(self.fails("project", "record", "nobody", "--chain", "chain-serve-01",
+                                    "--depth", "1", "--scores", "口径=1")[0], 2)
+        self.assertEqual(self.fails("project", "record", "p1", "--chain", "chain-serve-01", "--depth", "1",
+                                    "--scores", "口径=1", "--date", "2027-06-01")[0], 2)
+        run("record", "core-agent-001", "2", "--date", "2026-12-01")
+        e = run_json("project", "record", "p1", "--chain", "chain-serve-01", "--depth", "2",
+                     "--scores", "口径=1,取舍=2,贡献=0,复盘=1", "--note", "说不出分母")
+        self.assertEqual({k: e[k] for k in ("type", "name", "chain", "depth", "levels")},
+                         {"type": "project", "name": "p1", "chain": "chain-serve-01", "depth": 2, "levels": 3})
+        self.assertEqual(e["scores"], {"口径": 1, "取舍": 2, "贡献": 0, "复盘": 1})
+        rows = coach.read_events()
+        self.assertEqual(coach.event_problems(rows[-1]), [])
+        # 项目追问不进复习排期
+        st = coach.load_state(KB(ROOT), None, coach.today())
+        self.assertEqual(set(st.items), {"core-agent-001"})
+        self.assertEqual(len(st.projects), 1)
+        # undo 不带 --project 只撤作答；--project 撤项目记录
+        self.assertIn("已撤销 2026-12-31 p1 chain-serve-01", run("undo", "--project"))
+        self.assertEqual([x["type"] for x in coach.read_events()], ["attempt"])
+        self.assertIn("没有可以撤销的项目追问记录", self.fails("undo", "--project")[1])
+        self.assertEqual(self.fails("undo", "core-agent-001", "--project")[0], 2)
+
+    def test_doctor_accepts_project_events_and_flags_bad(self):
+        run("project", "add", "p1")
+        run("project", "record", "p1", "--chain", "chain-serve-01", "--depth", "3", "--scores", "口径=2")
+        self.assertIn("没有发现问题", run("doctor"))
+        with open(self.home / "events.jsonl", "a", encoding="utf-8") as f:
+            for bad in ({"type": "project", "date": "2026-12-02", "name": "../x", "chain": "chain-serve-01",
+                         "depth": 1, "scores": {"口径": 1}},
+                        {"type": "project", "date": "2026-12-02", "name": "p1", "chain": "serve-1",
+                         "depth": -1, "scores": {"口径": 5}},
+                        {"type": "project", "date": "2026-12-02", "name": "p1", "chain": "chain-serve-01",
+                         "depth": 9, "levels": 3, "scores": {}},
+                        {"type": "project", "date": "2026-12-02", "name": "p1", "chain": "chain-serve-55",
+                         "depth": 1, "scores": {"复盘": 1}}):
+                f.write(json.dumps(bad, ensure_ascii=False) + "\n")
+        (self.home / "projects" / "p2.json").write_text('{"name": "别的", "fields": {"瞎写": {}}}', encoding="utf-8")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), self.assertRaises(SystemExit) as cm:
+            coach.main(["doctor", "--json"])
+        self.assertEqual(cm.exception.code, 1)
+        text = "\n".join(json.loads(buf.getvalue())["problems"])
+        for want in ("第 2 行", "第 3 行", "第 4 行", "chain-serve-55", "p2.json", "name", "depth", "scores"):
+            self.assertIn(want, text)
+        self.assertNotIn("第 5 行", text)          # 链号格式对、只是找不到，单独报
+        self.assertEqual(self.fails("stats")[0], 2)  # 坏行让其他命令停下
+
+    def test_week_and_stats_project_section(self):
+        run("project", "add", "p1")
+        rec = lambda chain, depth, scores, date: run("project", "record", "p1", "--chain", chain, "--depth", depth,
+                                                     "--scores", scores, "--date", date)
+        rec("chain-serve-01", "1", "口径=0,取舍=1", "2026-12-01")
+        rec("chain-serve-02", "1", "口径=2", "2026-12-02")
+        rec("chain-serve-01", "3", "取舍=2,复盘=1", "2026-12-03")
+        rec("chain-rag-01", "0", "复盘=0", "2026-11-25")     # 上一周，不算
+        res = run_json("export", "--week", "2026-12-03", "--date", "2026-12-10")
+        p = res["projects"]
+        self.assertEqual(len(p), 1)
+        x = p[0]
+        self.assertEqual((x["name"], x["attempts"], x["full"], x["stopped"], x["common_stop_level"]),
+                         ("p1", 3, 1, 2, 2))
+        self.assertEqual(x["avg"], {"口径": 1.0, "取舍": 1.5, "复盘": 1.0})
+        self.assertIn("## 项目追问", res["markdown"])
+        self.assertIn("最常停在第 2 层", res["markdown"])
+        empty = run_json("export", "--week", "2026-11-10", "--date", "2026-12-10")
+        self.assertIn("本周没有项目追问记录", empty["markdown"])
+        self.assertEqual(run_json("stats")["projects"][0]["attempts"], 4)

@@ -5,7 +5,8 @@
 
   profile.json   学习画像
   plan.json      新学计划
-  events.jsonl   事件日志：学完章节、每次作答、自己记下的面试题。唯一的事实来源
+  events.jsonl   事件日志：学完章节、每次作答、自己记下的面试题、项目追问记录。唯一的事实来源
+  projects/      项目事实表，每个项目一个 <名字>.json（只存事实和简历、仓库的元数据，不存原文）
 
 每道题的复习状态不落盘，每次运行都从事件日志按日期重放算出（见 replay）。所以排期规则改了，
 历史记录按新规则重算；补记更早日期的作答，会插到正确的位置；记错了用 undo 删掉，排期随之还原。
@@ -27,7 +28,8 @@
   mock-report  汇总一场模拟面试，并和上一场对比
   stats        掌握情况与薄弱章节
   export       导出 Markdown 周报，或用 --all 导出全部数据的 JSON 备份
-  doctor       检查 events.jsonl、profile.json、plan.json，列出全部问题
+  doctor       检查 events.jsonl、profile.json、plan.json、projects/，列出全部问题
+  project      项目模式：事实表（add/list/show/set/scan/check/rm）和项目追问（drill/record）
 
 """
 from __future__ import annotations
@@ -39,7 +41,12 @@ import json
 import math
 import os
 import re
+import subprocess
 import sys
+import zipfile
+from collections import Counter
+from fnmatch import fnmatch
+from xml.etree import ElementTree
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -53,13 +60,14 @@ except ImportError:
     msvcrt = None
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kb import KB, TRACKS, Question  # noqa: E402
+from kb import (CHAIN_GROUPS, CHAIN_ID_RE, DIMS, FACT_FIELDS, KB, NUMERIC_FIELDS, TRACKS,  # noqa: E402
+                Question)
 
 PROFILE = "profile.json"
 PLAN = "plan.json"
 EVENTS = "events.jsonl"
 LOCK = ".lock"
-EVENT_TYPES = ("learned", "attempt", "custom", "mock")
+EVENT_TYPES = ("learned", "attempt", "custom", "mock", "project")
 SOURCES = ("drill", "mock", "interview")
 GROUPS = ("core", "design") + TRACKS   # --weak/--strong/--skip 可以写的整组名
 
@@ -228,6 +236,8 @@ def event_problems(e) -> list[str]:
         if not isinstance(e.get(k), str) or not e[k].strip():
             errs.append(f"{t} 事件缺少 {k}")
 
+    if t == "project":
+        return errs + project_event_problems(e)
     if t == "learned":
         need_str("chapter")
     elif t == "custom":
@@ -342,6 +352,7 @@ class State:
     learned: dict[str, str] = field(default_factory=dict)  # 章节 → 第一次学完的日期
     custom: dict[str, dict] = field(default_factory=dict)  # custom-NNN → 题目原文
     mocks: dict[str, dict] = field(default_factory=dict)   # 场次 → 组卷事件（日期、方向、题号）
+    projects: list[dict] = field(default_factory=list)     # 项目追问记录，不进复习排期
 
 
 def apply_attempt(it: Item, e: dict, interview: dt.date | None, learning_day: bool = False) -> tuple[int, bool]:
@@ -412,6 +423,8 @@ def replay(kb: KB, events: list[dict], interview: dt.date | None, day: dt.date |
             st.custom[e["qid"]] = e
         elif e["type"] == "mock":
             st.mocks[e["session"]] = {**e, "index": i}
+        elif e["type"] == "project":
+            st.projects.append({**e, "index": i})
         else:
             it = st.items.setdefault(e["qid"], Item(e["qid"], due=d))
             q = kb.questions.get(e["qid"])
@@ -1153,7 +1166,21 @@ def cmd_debrief(a, kb: KB):
 
 
 def cmd_undo(a, kb: KB):
-    """删掉最后写入的一条作答（可限定题号）。自记题的题面事件保留，题号不会被后来的题复用。"""
+    """删掉最后写入的一条作答（可限定题号）。自记题的题面事件保留，题号不会被后来的题复用。
+    加 --project 时改为删掉最后一条项目追问记录（可限定项目名）。"""
+    if a.project is not None:
+        if a.qid:
+            die("题号和 --project 不能一起用：撤销作答写题号，撤销项目追问记录写 --project [名字]。")
+        with locked():
+            events = read_events()
+            idx = next((i for i in range(len(events) - 1, -1, -1) if events[i]["type"] == "project"
+                        and (not a.project or events[i]["name"] == a.project)), None)
+            if idx is None:
+                die(f"没有可以撤销的项目追问记录{'：' + a.project if a.project else ''}。")
+            e = events.pop(idx)
+            write_events(events)
+        print(f"已撤销 {e['date']} {e['name']} {e['chain']} 答到第 {e['depth']} 层的记录。")
+        return
     with locked():
         events = read_events()
         idx = next((i for i in range(len(events) - 1, -1, -1) if events[i]["type"] == "attempt"
@@ -1525,7 +1552,7 @@ def cmd_stats(a, kb: KB):
             "practiced_today": day.isoformat() in days,
             "due_today": len(due_rows(state, day)),
             "weakest": [{**describe(kb, state, it.qid), "last_score": it.last_score} for it in worst],
-            "weak_chapters": weak[:WEAK_TOP]}
+            "weak_chapters": weak[:WEAK_TOP], "projects": project_summary(kb, state.projects)}
 
     def render(d):
         tail = "" if d["practiced_today"] or not d["streak"] else "（今天还没练）"
@@ -1537,6 +1564,8 @@ def cmd_stats(a, kb: KB):
             L += ["", "最需要补的题："] + [f"- {w['id']} {w['title']}（上次 {w['last_score']} 分）" for w in d["weakest"]]
         if d["weak_chapters"]:
             L += ["", "最该补的章节（薄弱度 0-100，越高越该补）："] + [render_weak(w) for w in d["weak_chapters"]]
+        if d["projects"]:
+            L += ["", "项目追问（全部记录）："] + [render_project_summary(x) for x in d["projects"]]
         return "\n".join(L)
 
     out(data, a.json, render)
@@ -1563,6 +1592,7 @@ def week_report(kb: KB, profile: dict | None, anchor: dt.date, today: dt.date) -
         "learned": [{"chapter": c, "title": kb.chapters[c].title if c in kb.chapters else "", "date": d}
                     for c, d in sorted(state.learned.items(), key=lambda x: x[1]) if d >= mon.isoformat()],
         "weak_chapters": chapter_weakness(kb, state, profile, as_of)[:WEAK_TOP],
+        "projects": project_summary(kb, [e for e in state.projects if mon.isoformat() <= e["date"]]),
         "next_week": {"start": nmon.isoformat(), "end": nsun.isoformat(),
                       "due": sum(1 for it in live if nmon <= it.due <= nsun),
                       "overdue_now": sum(1 for it in live if it.due < nmon)},
@@ -1580,6 +1610,8 @@ def render_week(d: dict) -> str:
     L += [f"- {x['date']} {x['chapter']} {x['title']}" for x in d["learned"]] or ["- 本周没有新学章节。"]
     L += ["", "## 薄弱章节", ""]
     L += [render_weak(w) for w in d["weak_chapters"]] or ["- 还没有可评估的章节。"]
+    L += ["", "## 项目追问", ""]
+    L += [render_project_summary(x) for x in d.get("projects", [])] or ["- 本周没有项目追问记录。"]
     nw = d["next_week"]
     L += ["", "## 下周", "", f"- {nw['start']} 至 {nw['end']} 新到期 {nw['due']} 题。"]
     if nw["overdue_now"]:
@@ -1620,6 +1652,909 @@ def cmd_export(a, kb: KB):
         print(json.dumps({**data, "markdown": md}, ensure_ascii=False, indent=2))
     else:
         print(f"周报已写入 {data['out']}" if a.out else md, end="\n" if a.out else "")
+
+
+# ---------- 项目模式：事实表与项目追问 ----------
+#
+# 事实表每个项目一个文件 $AIKB_HOME/projects/<名字>.json：
+#   {"name", "created", "updated",
+#    "fields": {字段: {"value", "source", "confirmed", "basis", "explain", "history": [{"source", "value", "date"}]}},
+#    "resume": {"path", "sha256", "read_at", "section"} 或 null,
+#    "repo": {"path", "head", "read_at"} 或 null}
+# 只存用户确认过的事实和简历、仓库的元数据，不存简历原文，也不存仓库内容。
+# history 是这个字段在各来源下写过的值（最多 HISTORY_MAX 条），project check 用它找来源冲突。
+# 项目追问记录写进 events.jsonl（type = project），不进题目的复习排期。
+
+PROJECTS = "projects"
+FACT_SOURCES = ("repo", "resume", "interview")
+NAME_RE = re.compile(r"^[A-Za-z0-9_\-㐀-䶿一-鿿]{1,64}$")
+HISTORY_MAX = 20
+RESUME_TYPES = (".md", ".markdown", ".txt", ".docx", ".pdf")
+RESUME_MAX_BYTES = 2 * 1024 * 1024          # 简历文件最大 2 MB
+DOCX_XML_MAX = 8 * 1024 * 1024               # docx 里 document.xml 解压后最大 8 MB
+SECTION_TEXT_MAX = 8000                      # scan 输出里简历段落最多返回的字符数
+REPO_FILE_CAP = 64 * 1024                    # 扫仓库时每个文件最多读 64 KB
+REPO_TOTAL_CAP = 1024 * 1024                 # 一次扫描总共最多读 1 MB
+REPO_WALK_MAX = 5000                         # 最多遍历的文件和目录数
+REPO_TREE_DEPTH = 2
+REPO_TREE_MAX = 200
+GIT_TIMEOUT = 10
+SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "env", ".env", "build", "dist", "target", "out",
+             "__pycache__", ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".next",
+             ".gradle", ".idea", "site-packages", ".eggs", "vendor", "coverage", ".cache"}
+SECRET_PATTERNS = (".env*", "*.pem", "*.key", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*",
+                   "*credentials*", "*secret*", "*.p12", "*.pfx", "*.keystore", "*.jks",
+                   "service-account*.json", ".npmrc", ".pypirc", ".netrc", ".git-credentials",
+                   ".htpasswd", "*.kdbx")
+TEST_DIRS = {"test", "tests", "__tests__", "spec", "specs", "testing"}
+EVAL_DIRS = {"eval", "evals", "evaluation", "evaluations", "benchmark", "benchmarks", "bench"}
+TEST_FILE_RE = re.compile(r"^(test_.+\.py|.+_test\.(py|go|rs)|.+\.(test|spec)\.[jt]sx?)$")
+CI_FILES = (".gitlab-ci.yml", "Jenkinsfile", ".travis.yml", "azure-pipelines.yml", "bitbucket-pipelines.yml",
+            ".drone.yml")
+CI_DIRS = (".github/workflows", ".circleci", ".buildkite")
+W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+
+def check_name(name: str) -> str:
+    if not isinstance(name, str) or not NAME_RE.fullmatch(name):
+        die(f"项目名只能用字母、数字、汉字、- 和 _，最长 64 个字符，不能带路径分隔符：{name!r}")
+    return name
+
+
+def projects_dir() -> Path:
+    d = home() / PROJECTS
+    d.mkdir(exist_ok=True)
+    return d
+
+
+def project_path(name: str) -> Path:
+    return projects_dir() / f"{check_name(name)}.json"
+
+
+def empty_field() -> dict:
+    return {"value": "", "source": "", "confirmed": False, "basis": "", "explain": "", "history": []}
+
+
+def load_project(name: str) -> dict:
+    f = project_path(name)
+    if not f.exists():
+        known = "、".join(project_names()) or "无"
+        die(f"没有项目 {name}（已有：{known}）。先运行 `project add {name}`。")
+    try:
+        p = json.loads(f.read_text(encoding="utf-8"))
+    except ValueError as e:
+        die(f"{f} 不是合法的 JSON（{e}）。运行 `doctor` 查看。")
+    errs = project_problems(p, f.stem)
+    if errs:
+        die(f"{f}：{errs[0]}。运行 `doctor` 查看全部问题。")
+    for k in FACT_FIELDS:
+        p["fields"].setdefault(k, empty_field())
+    return p
+
+
+def save_project(p: dict) -> None:
+    p["updated"] = today().isoformat()
+    write_text(project_path(p["name"]), json.dumps(p, ensure_ascii=False, indent=2) + "\n")
+
+
+def project_names() -> list[str]:
+    d = home() / PROJECTS
+    return sorted(f.stem for f in d.glob("*.json")) if d.is_dir() else []
+
+
+def inside_kb(kb: KB, path: Path) -> bool:
+    root = kb.root.resolve()
+    return path == root or root in path.parents
+
+
+def resume_meta(kb: KB, s: str, section: str | None) -> dict:
+    f = Path(s).expanduser().resolve()
+    if inside_kb(kb, f):
+        die(f"简历是个人资料，不要放进知识库仓库：{f}")
+    if not f.is_file():
+        die(f"简历文件不存在：{f}")
+    if f.suffix.lower() not in RESUME_TYPES:
+        die(f"简历只支持 {'、'.join(RESUME_TYPES)}，收到 {f.suffix or '无扩展名'}。其他格式先导出成文本。")
+    if f.stat().st_size > RESUME_MAX_BYTES:
+        die(f"简历文件超过 {RESUME_MAX_BYTES // 1024 // 1024} MB：{f}")
+    return {"path": str(f), "sha256": file_sha256(f), "read_at": today().isoformat(), "section": section or ""}
+
+
+def file_sha256(f: Path) -> str:
+    import hashlib
+    return hashlib.sha256(f.read_bytes()).hexdigest()
+
+
+def repo_meta(s: str) -> dict:
+    d = Path(s).expanduser().resolve()
+    if not d.is_dir():
+        die(f"代码仓库目录不存在：{d}")
+    return {"path": str(d), "head": git_info(d, summary=False).get("head"), "read_at": today().isoformat()}
+
+
+def cmd_project_add(a, kb: KB):
+    check_name(a.name)
+    p = {"name": a.name, "created": today().isoformat(), "updated": today().isoformat(),
+         "fields": {k: empty_field() for k in FACT_FIELDS}, "resume": None, "repo": None}
+    if a.section and not a.resume:
+        die("--section 要和 --resume 一起用。")
+    if a.resume:
+        p["resume"] = resume_meta(kb, a.resume, a.section)
+    if a.repo:
+        p["repo"] = repo_meta(a.repo)
+    with locked():
+        clash = [n for n in project_names() if n.lower() == a.name.lower()]
+        if clash:
+            same = clash[0] == a.name
+            die(f"项目 {clash[0]} 已存在。" + ("" if same else "项目名不区分大小写（有的系统上文件名不区分）。")
+                + "改字段用 `project set`，看内容用 `project show`。")
+        save_project(p)
+    out({"name": a.name, "path": str(project_path(a.name)), "resume": p["resume"], "repo": p["repo"]}, a.json,
+        lambda d: f"已建项目 {d['name']}（{d['path']}）。下一步运行 `project scan {d['name']}` 找线索，"
+                  "再逐项和用户确认后 `project set`。")
+
+
+def field_view(p: dict, k: str) -> dict:
+    f = p["fields"][k]
+    return {"value": f["value"], "source": f["source"], "confirmed": f["confirmed"], "basis": f["basis"],
+            "explain": f.get("explain", "")}
+
+
+def cmd_project_list(a, kb: KB):
+    rows = []
+    for n in project_names():
+        p = load_project(n)
+        fs = p["fields"].values()
+        rows.append({"name": n, "updated": p.get("updated"), "filled": sum(1 for f in fs if f["value"].strip()),
+                     "confirmed": sum(1 for f in fs if f["value"].strip() and f["confirmed"]),
+                     "total": len(FACT_FIELDS), "resume": bool(p.get("resume")), "repo": bool(p.get("repo"))})
+    out({"projects": rows}, a.json, lambda d: "\n".join(
+        f"- {r['name']}：已填 {r['filled']}/{r['total']}，已确认 {r['confirmed']}，更新于 {r['updated']}"
+        for r in d["projects"]) or "还没有项目。用 `project add <名字>` 新建。")
+
+
+def cmd_project_show(a, kb: KB):
+    p = load_project(a.name)
+    data = {"name": p["name"], "created": p.get("created"), "updated": p.get("updated"),
+            "fields": {k: field_view(p, k) for k in FACT_FIELDS}, "resume": p.get("resume"), "repo": p.get("repo")}
+
+    def render(d):
+        L = [f"# 项目 {d['name']} 的事实表", "", "| 字段 | 内容 | 来源 | 已确认 | 口径或依据 |", "|---|---|---|---|---|"]
+        for k, f in d["fields"].items():
+            L.append(f"| {k} | {f['value'] or '-'} | {f['source'] or '-'} | {'是' if f['confirmed'] else '否'} | "
+                     f"{f['basis'] or '-'} |")
+        if d["resume"]:
+            r = d["resume"]
+            L.append(f"\n简历：{r['path']}（段落 {r['section'] or '未指定'}，读取于 {r['read_at']}）")
+        if d["repo"]:
+            r = d["repo"]
+            L.append(f"仓库：{r['path']}（HEAD {r['head'] or '不是 git 仓库'}，读取于 {r['read_at']}）")
+        return "\n".join(L)
+
+    out(data, a.json, render)
+
+
+def cmd_project_set(a, kb: KB):
+    meta_mode = a.resume is not None or a.repo is not None or a.section is not None
+    field_mode = any(x is not None for x in (a.field, a.value, a.source, a.basis, a.explain)) or a.confirmed
+    if meta_mode and field_mode:
+        die("一次只做一件事：改字段用 --field/--value/--source/--basis/--confirmed，"
+            "换简历或仓库用 --resume [--section] 或 --repo。")
+    if not meta_mode and not field_mode:
+        die("project set 要给 --field 和要改的内容，或者 --resume / --repo。")
+    with locked():
+        p = load_project(a.name)
+        if meta_mode:
+            msg = []
+            if a.resume is not None:
+                old_section = (p.get("resume") or {}).get("section", "")
+                p["resume"] = resume_meta(kb, a.resume, a.section if a.section is not None else old_section)
+                msg.append(f"简历已记为 {p['resume']['path']}（只存路径、sha256 和段落名）")
+            elif a.section is not None:
+                if not p.get("resume"):
+                    die("还没有简历：用 --resume <文件> --section <段名>。")
+                p["resume"]["section"] = a.section
+                msg.append(f"简历段落改为 {a.section}")
+            if a.repo is not None:
+                p["repo"] = repo_meta(a.repo)
+                msg.append(f"仓库已记为 {p['repo']['path']}（只存路径和 HEAD）")
+            save_project(p)
+            res = {"name": a.name, "resume": p.get("resume"), "repo": p.get("repo")}
+            out(res, a.json, lambda d: "；".join(msg) + "。")
+            return
+        if a.field not in FACT_FIELDS:
+            die(f"--field 应为事实表字段之一：{'、'.join(FACT_FIELDS)}；收到 {a.field!r}")
+        f = p["fields"][a.field]
+        notes = []
+        if a.value is not None:
+            if a.source not in FACT_SOURCES:
+                die(f"改值时要写 --source，取 {'/'.join(FACT_SOURCES)} 之一（从仓库核对的写 repo，"
+                    "从简历抄的写 resume，用户口述的写 interview）。")
+            changed = a.value.strip() != f["value"].strip()
+            f["value"], f["source"], f["confirmed"] = a.value.strip(), a.source, bool(a.confirmed)
+            if a.value.strip():
+                f["history"] = (f["history"] + [{"source": a.source, "value": a.value.strip(),
+                                                 "date": today().isoformat()}])[-HISTORY_MAX:]
+            if changed and a.basis is None and f["basis"]:
+                f["basis"] = ""
+                notes.append("值变了，旧的口径已清空，请重新写 --basis")
+            if changed and a.explain is None and f.get("explain"):
+                f["explain"] = ""
+                notes.append("值变了，之前对冲突写的解释已清空；还有冲突的话要重新解释")
+        elif a.source is not None:
+            die("--source 只在改值时用，要和 --value 一起给。")
+        if a.basis is not None:
+            f["basis"] = a.basis.strip()
+        if a.explain is not None:
+            f["explain"] = a.explain.strip()
+        if a.confirmed and a.value is None:
+            if not f["value"]:
+                die(f"{a.field} 还是空的，不能标为已确认。")
+            f["confirmed"] = True
+        if a.field in NUMERIC_FIELDS and f["value"] and not f["basis"]:
+            notes.append(f"{a.field} 是数字字段，还缺口径（分子、分母、时间范围、来源）")
+        save_project(p)
+    res = {"name": a.name, "field": a.field, **field_view(p, a.field), "notes": notes}
+    out(res, a.json, lambda d: f"{d['field']} 已更新（来源 {d['source'] or '-'}，"
+                               f"{'已确认' if d['confirmed'] else '未确认'}）。" + "".join(f"\n> {n}" for n in d["notes"]))
+
+
+def cmd_project_rm(a, kb: KB):
+    f = project_path(a.name)
+    if not f.exists():
+        die(f"没有项目 {a.name}。")
+    if not a.yes:
+        die(f"删除项目 {a.name} 的事实表不能撤销。确认要删就加 --yes；events.jsonl 里的追问记录会保留。")
+    with locked():
+        f.unlink()
+    out({"removed": a.name}, a.json, lambda d: f"已删除项目 {d['removed']} 的事实表；追问记录仍在事件日志里。")
+
+
+# ---- scan：简历 ----
+
+SECRET_TEXT_RE = re.compile(
+    r"(sk-[A-Za-z0-9_\-]{8,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9\-]{10,}"
+    r"|(?i:(?:api[_-]?key|secret|token|password|passwd)\s*[:=]\s*)\S+)")
+
+
+def redact(line: str) -> str:
+    """回给 agent 的文本里，把看起来像密钥的片段换成 [已隐去]。只是兜底，不保证认出所有密钥。"""
+    return SECRET_TEXT_RE.sub("[已隐去]", line)
+
+
+def docx_lines(f: Path) -> list[str]:
+    """从 .docx 取段落文本。标题样式的段落转成 Markdown 标题行，方便按段落名找项目。"""
+    try:
+        with zipfile.ZipFile(f) as z:
+            info = z.getinfo("word/document.xml")
+            if info.file_size > DOCX_XML_MAX:
+                raise ValueError("document.xml 太大")
+            raw = z.read(info)
+            if b"<!DOCTYPE" in raw[:4096].upper() or b"<!ENTITY" in raw.upper():
+                raise ValueError("document.xml 里有 DOCTYPE 或实体声明，正常的 Word 文件不会有")
+            root = ElementTree.fromstring(raw)
+    except (zipfile.BadZipFile, KeyError, ValueError, ElementTree.ParseError) as e:
+        raise ValueError(f"读不了这个 .docx（{e}）") from None
+    lines = []
+    for para in root.iter(W_NS + "p"):
+        text = "".join(t.text or "" for t in para.iter(W_NS + "t")).strip()
+        if not text:
+            continue
+        style = para.find(f"{W_NS}pPr/{W_NS}pStyle")
+        sv = style.get(W_NS + "val", "") if style is not None else ""
+        m = re.search(r"(?:heading|标题)\s*(\d)", sv, re.I)
+        if m or sv.lower() == "title":
+            lines.append("#" * (int(m.group(1)) if m else 1) + " " + text)
+        else:
+            lines.append(text)
+    return lines
+
+
+def resume_sections(lines: list[str]) -> list[dict]:
+    """标题行：Markdown 标题，或整行加粗的短行（按三级标题算）。"""
+    res = []
+    for i, ln in enumerate(lines):
+        m = re.match(r"^(#{1,6})\s+(.+?)\s*#*\s*$", ln)
+        b = re.match(r"^\*\*(.{1,60}?)\*\*[:：]?\s*$", ln.strip())
+        if m:
+            res.append({"title": m.group(2).strip(), "level": len(m.group(1)), "line": i + 1})
+        elif b:
+            res.append({"title": b.group(1).strip(), "level": 3, "line": i + 1})
+    return res
+
+
+def section_text(lines: list[str], secs: list[dict], want: str) -> tuple[dict | None, str]:
+    key = want.casefold().strip()
+    hit = next((s for s in secs if s["title"].casefold() == key), None) or \
+        next((s for s in secs if key in s["title"].casefold()), None)
+    if hit is None:
+        return None, ""
+    end = next((s["line"] - 1 for s in secs if s["line"] > hit["line"] and s["level"] <= hit["level"]), len(lines))
+    return hit, "\n".join(lines[hit["line"]:end]).strip()[:SECTION_TEXT_MAX]
+
+
+def scan_resume(meta: dict) -> dict:
+    f = Path(meta["path"])
+    res = {"path": str(f), "type": f.suffix.lower(), "section": meta.get("section") or None,
+           "stored_sha256": meta.get("sha256"), "sha256": None, "changed": None, "sections": [],
+           "section_found": None, "section_text": None, "note": None}
+    if not f.is_file():
+        res["note"] = "简历文件已不在原位置。用 `project set <名字> --resume <新路径>` 重新指定。"
+        return res
+    res["sha256"] = file_sha256(f)
+    res["changed"] = res["sha256"] != meta.get("sha256")
+    if res["type"] == ".pdf":
+        res["note"] = ("脚本不解析 PDF。请直接读这个 PDF 文件取项目段落，或请用户导出成 .txt / .md / .docx 后用 "
+                       "`project set <名字> --resume <文件>` 换掉。")
+        return res
+    try:
+        lines = docx_lines(f) if res["type"] == ".docx" else \
+            f.read_bytes()[:RESUME_MAX_BYTES].decode("utf-8", errors="replace").splitlines()
+    except ValueError as e:
+        res["note"] = str(e)
+        return res
+    secs = resume_sections(lines)
+    res["sections"] = [{"title": s["title"], "level": s["level"]} for s in secs]
+    if res["section"]:
+        hit, text = section_text(lines, secs, res["section"])
+        res["section_found"] = hit is not None
+        res["section_text"] = text if hit else None
+        if hit is None:
+            res["note"] = f"简历里没找到段落 {res['section']}，候选见 sections；用 `project set --section` 改。"
+    else:
+        res["note"] = ("还没指定项目段落：从 sections 里和用户确认是哪一段，再用 "
+                       "`project set <名字> --resume <文件> --section <段名>`。")
+        if not secs:
+            res["section_text"] = "\n".join(lines)[:SECTION_TEXT_MAX]
+            res["note"] = "简历里没有可识别的标题，section_text 是全文开头，请和用户确认项目在哪一段。"
+    if res["changed"]:
+        res["note"] = ((res["note"] or "") + " 简历在上次读取后改过：和用户核对受影响的字段，确认后用 "
+                       "`project set <名字> --resume <文件>` 记下新版本。").strip()
+    return res
+
+
+# ---- scan：代码仓库（只读） ----
+
+def is_secret(name: str) -> bool:
+    low = name.lower()
+    return any(fnmatch(low, pat) for pat in SECRET_PATTERNS)
+
+
+def git(d: Path, *args: str) -> str | None:
+    """只读地跑一条 git 命令。关掉 hooks、fsmonitor、签名校验和分页，避免执行仓库里的配置或代码。"""
+    cmd = ["git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
+           "-c", "log.showSignature=false", "-c", "core.untrackedCache=false", "-C", str(d), *args]
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_PAGER": "cat"}
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=GIT_TIMEOUT, env=env, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def git_info(d: Path, summary: bool = True) -> dict:
+    if git(d, "rev-parse", "--is-inside-work-tree") != "true":
+        return {"is_repo": False, "head": None, "note": "这个目录不是 git 仓库（或没装 git），没有提交记录可看。"}
+    head = git(d, "rev-parse", "HEAD")
+    top = git(d, "rev-parse", "--show-toplevel")
+    info = {"is_repo": True, "head": head, "toplevel": top, "note": None}
+    if top and Path(top).resolve() != d.resolve():
+        info["note"] = (f"这个目录本身不是仓库根，git 信息来自上层仓库 {top}；"
+                        "提交统计是整个上层仓库的，不一定都和这个项目有关。")
+    if not summary:
+        return info
+    if head is None:
+        info.update(commits=0, mine=None, others=None, email=None, note="仓库还没有提交。")
+        return info
+    email = (git(d, "config", "user.email") or "").strip()
+    authors = (git(d, "log", "--format=%ae", "HEAD") or "").splitlines()
+    info.update(commits=len(authors), email=email or None)
+    if email:
+        mine = sum(1 for x in authors if x.strip().lower() == email.lower())
+        info.update(mine=mine, others=len(authors) - mine)
+    else:
+        info.update(mine=None, others=None, note="没配置 user.email，分不出哪些提交是自己的。")
+    return info
+
+
+class ReadBudget:
+    def __init__(self):
+        self.used = 0
+        self.truncated = False
+
+    def read(self, f: Path) -> str:
+        left = REPO_TOTAL_CAP - self.used
+        if left <= 0:
+            self.truncated = True
+            return ""
+        with open(f, "rb") as fh:
+            data = fh.read(min(REPO_FILE_CAP, left))
+        self.used += len(data)
+        if len(data) == REPO_FILE_CAP:
+            self.truncated = True
+        return data.decode("utf-8", errors="replace")
+
+
+def dep_names(name: str, text: str) -> list[str]:
+    """依赖文件里只取包名，不取版本和其他内容。"""
+    names: list[str] = []
+    if name == "package.json":
+        try:
+            j = json.loads(text)
+        except ValueError:
+            return []
+        for k in ("dependencies", "devDependencies", "peerDependencies"):
+            if isinstance(j.get(k), dict):
+                names += list(j[k])
+    elif name == "pyproject.toml":
+        sect, in_list = "", False
+        for ln in text.splitlines():
+            s = ln.strip()
+            if s.startswith("["):
+                sect, in_list = s.strip("[]").strip(), False
+                continue
+            if sect == "project" and re.match(r"^(dependencies|optional-dependencies)\s*=", s):
+                in_list = "[" in s and "]" not in s.split("=", 1)[1]
+                names += re.findall(r"[\"']([A-Za-z0-9_.\-]+)", s.split("=", 1)[1])
+                continue
+            if in_list:
+                if s.startswith("]"):
+                    in_list = False
+                else:
+                    names += re.findall(r"^[\"']([A-Za-z0-9_.\-]+)", s)
+            elif re.search(r"dependencies", sect) and "=" in s and not s.startswith("#"):
+                k = s.split("=", 1)[0].strip().strip("\"'")
+                if k and k.lower() != "python":
+                    names.append(k)
+    else:                                            # requirements*.txt
+        for ln in text.splitlines():
+            m = re.match(r"^\s*([A-Za-z0-9][A-Za-z0-9_.\-]*)", ln)
+            if m and not ln.strip().startswith(("#", "-")):
+                names.append(m.group(1))
+    return list(dict.fromkeys(names))
+
+
+def scan_repo(meta: dict) -> dict:
+    d = Path(meta["path"])
+    res = {"path": str(d), "tree": [], "readme": None, "deps": {}, "tests": [], "evals": [], "ci": [],
+           "skipped_secrets": [], "git": None, "truncated": False, "bytes_read": 0, "note": None}
+    if not d.is_dir():
+        res["note"] = "仓库目录已不在原位置。用 `project set <名字> --repo <新路径>` 重新指定。"
+        return res
+    budget, seen = ReadBudget(), 0
+    for cur, dirs, files in os.walk(d, followlinks=False):
+        rel_dir = Path(cur).relative_to(d)
+        depth = 0 if str(rel_dir) == "." else len(rel_dir.parts)
+        dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS and not x.endswith(".egg-info")
+                         and not (Path(cur) / x).is_symlink())
+        for x in dirs:
+            rp = (rel_dir / x).as_posix()
+            if depth < REPO_TREE_DEPTH and len(res["tree"]) < REPO_TREE_MAX:
+                res["tree"].append(rp + "/")
+            if x.lower() in TEST_DIRS:
+                res["tests"].append(rp + "/")
+            if x.lower() in EVAL_DIRS:
+                res["evals"].append(rp + "/")
+        for x in sorted(files):
+            seen += 1
+            rp = (rel_dir / x).as_posix()
+            if is_secret(x):
+                res["skipped_secrets"].append(rp)
+                continue
+            if depth < REPO_TREE_DEPTH and len(res["tree"]) < REPO_TREE_MAX:
+                res["tree"].append(rp)
+            if TEST_FILE_RE.match(x):
+                res["tests"].append(rp)
+            elif "eval" in x.lower() and x.lower().endswith((".py", ".ts", ".js", ".json", ".jsonl", ".yaml", ".yml")):
+                res["evals"].append(rp)
+            if rel_dir.as_posix() in CI_DIRS or rp in CI_FILES:
+                res["ci"].append(rp)
+        seen += len(dirs)
+        if seen >= REPO_WALK_MAX:
+            res["truncated"] = True
+            dirs[:] = []
+            break
+    top = sorted(p.name for p in d.iterdir() if p.is_file() and not p.is_symlink())
+    readme = next((x for x in top if x.lower().startswith("readme")), None)
+    if readme:
+        lines = [redact(ln) for ln in budget.read(d / readme).splitlines() if ln.strip()][:10]
+        res["readme"] = {"file": readme, "first_lines": lines}
+    for x in top:
+        if x in ("pyproject.toml", "package.json") or re.match(r"^requirements.*\.txt$", x):
+            res["deps"][x] = dep_names(x if not x.startswith("requirements") else "requirements", budget.read(d / x))
+    for k in ("tests", "evals", "ci"):
+        res[k] = res[k][:50]
+    res["git"] = git_info(d)
+    res["git"]["stored_head"] = meta.get("head")
+    res["git"]["changed"] = res["git"]["head"] != meta.get("head")
+    res["truncated"] = res["truncated"] or budget.truncated
+    res["bytes_read"] = budget.used
+    return res
+
+
+def scan_clues(repo: dict | None, resume: dict | None) -> list[dict]:
+    """把扫描结果对到事实表字段上，给 agent 一个和用户逐项确认的清单。只是线索，不是事实。"""
+    clues = []
+    if repo and repo.get("git"):
+        g = repo["git"]
+        if g.get("mine") is not None:
+            clues.append({"field": "我的部分", "from": "repo",
+                          "text": f"共 {g['commits']} 次提交，{g['email']} 的 {g['mine']} 次，其他人 {g['others']} 次"})
+    if repo and (repo.get("readme") or repo.get("tree")):
+        clues.append({"field": "架构", "from": "repo", "text": "看 README 开头和顶层目录，请用户用一句话说结构和关键设计"})
+    if repo and repo.get("deps"):
+        names = sorted({n for v in repo["deps"].values() for n in v})[:30]
+        clues.append({"field": "工具与数据", "from": "repo", "text": "依赖：" + "、".join(names)})
+    if repo and repo.get("evals"):
+        clues.append({"field": "离线评测", "from": "repo", "text": "评测相关：" + "、".join(repo["evals"][:10])})
+    if repo and repo.get("tests"):
+        clues.append({"field": "出过的问题", "from": "repo", "text": f"有 {len(repo['tests'])} 处测试，可以问哪次问题补了回归测试"})
+    if resume and resume.get("section_text"):
+        clues.append({"field": "*", "from": "resume", "text": "section_text 里的每一行都对一个字段，抄进来时来源写 resume、先不确认"})
+    return clues
+
+
+def cmd_project_scan(a, kb: KB):
+    p = load_project(a.name)
+    if not p.get("resume") and not p.get("repo"):
+        die(f"项目 {a.name} 还没有简历或仓库。用 `project set {a.name} --resume <文件>` 或 `--repo <目录>` 指定；"
+            "都没有就直接访谈填表。")
+    resume = scan_resume(p["resume"]) if p.get("resume") else None
+    repo = scan_repo(p["repo"]) if p.get("repo") else None
+    data = {"name": a.name, "resume": resume, "repo": repo, "clues": scan_clues(repo, resume),
+            "note": "这些只是线索：逐项和用户确认后再 `project set`，访谈不能省。scan 不写事实表。"}
+
+    def render(d):
+        L = [f"# 项目 {d['name']} 的扫描线索", ""]
+        if d["resume"]:
+            r = d["resume"]
+            L += [f"## 简历 {r['path']}", f"- 段落候选：{'、'.join(s['title'] for s in r['sections']) or '无'}"]
+            if r["section_text"]:
+                L += ["- 项目段落：", "", r["section_text"], ""]
+            if r["note"]:
+                L.append(f"> {r['note']}")
+            L.append("")
+        if d["repo"]:
+            r = d["repo"]
+            L += [f"## 仓库 {r['path']}", f"- 顶层：{'、'.join(r['tree'][:30]) or '空'}",
+                  f"- README：{(r['readme'] or {}).get('file') or '没有'}",
+                  f"- 依赖：{'；'.join(f'{k}: {len(v)} 个' for k, v in r['deps'].items()) or '没找到依赖文件'}",
+                  f"- 测试：{len(r['tests'])} 处；评测：{len(r['evals'])} 处；CI：{'、'.join(r['ci']) or '没有'}",
+                  f"- 跳过的敏感文件：{'、'.join(r['skipped_secrets']) or '无'}"]
+            g = r["git"] or {}
+            if g.get("is_repo"):
+                L.append(f"- git：HEAD {g.get('head')}，共 {g.get('commits')} 次提交，"
+                         f"自己 {g.get('mine') if g.get('mine') is not None else '-'}、"
+                         f"其他人 {g.get('others') if g.get('others') is not None else '-'}")
+            if g.get("note") or r["note"]:
+                L.append(f"> {g.get('note') or r['note']}")
+            L.append("")
+        L += ["## 线索"] + [f"- {c['field']}（{c['from']}）：{c['text']}" for c in d["clues"]] + ["", f"> {d['note']}"]
+        return "\n".join(L)
+
+    out(data, a.json, render)
+
+
+# ---- check ----
+
+def field_conflict(f: dict) -> dict | None:
+    """各来源最近一次写的值不一样就是冲突。"""
+    latest: dict[str, str] = {}
+    for h in f.get("history", []):
+        latest[h["source"]] = h["value"]
+    if len({re.sub(r"\s+", "", v) for v in latest.values()}) > 1:
+        return latest
+    return None
+
+
+def project_issues(kb: KB, p: dict, live: bool = True) -> list[dict]:
+    """事实表的问题清单。live 为真时重新算简历的 sha256 和仓库的 HEAD，和上次读取时比。"""
+    res = []
+    for k in FACT_FIELDS:
+        f = p["fields"][k]
+        if not f["value"].strip():
+            res.append({"kind": "empty", "field": k, "message": f"{k} 还空着"})
+            continue
+        if not f["confirmed"]:
+            res.append({"kind": "unconfirmed", "field": k, "message": f"{k} 还没确认（来源 {f['source']}）"})
+        if k in NUMERIC_FIELDS and not f["basis"].strip():
+            res.append({"kind": "no_basis", "field": k, "message": f"{k} 是数字字段，缺口径（分子、分母、时间范围、来源）"})
+        c = field_conflict(f)
+        if c:
+            ex = f.get("explain", "")
+            res.append({"kind": "conflict", "field": k, "values": c, "explained": bool(ex),
+                        "message": f"{k} 各来源说法不一样：" + "；".join(f"{s}：{v}" for s, v in c.items())
+                                   + (f"（已写解释：{ex}）" if ex else "")})
+    if live and p.get("resume"):
+        r = p["resume"]
+        f = Path(r["path"])
+        if not f.is_file():
+            res.append({"kind": "resume_missing", "field": None, "message": f"简历文件不见了：{r['path']}"})
+        elif file_sha256(f) != r["sha256"]:
+            res.append({"kind": "resume_changed", "field": None,
+                        "message": f"简历在 {r['read_at']} 读取后改过，受影响的字段要重新核对"})
+    if live and p.get("repo"):
+        r = p["repo"]
+        d = Path(r["path"])
+        if not d.is_dir():
+            res.append({"kind": "repo_missing", "field": None, "message": f"仓库目录不见了：{r['path']}"})
+        else:
+            head = git_info(d, summary=False).get("head")
+            if head != r.get("head"):
+                res.append({"kind": "repo_changed", "field": None,
+                            "message": f"仓库 HEAD 在 {r['read_at']} 读取后变了（{(r.get('head') or '无')[:12]} → "
+                                       f"{(head or '无')[:12]}），受影响的字段要重新核对"})
+    return res
+
+
+def cmd_project_check(a, kb: KB):
+    p = load_project(a.name)
+    issues = project_issues(kb, p)
+    counts = dict(Counter(x["kind"] for x in issues))
+    data = {"name": a.name, "problems": issues, "counts": counts,
+            "unresolved_conflicts": sum(1 for x in issues if x["kind"] == "conflict" and not x["explained"]),
+            "ok": not issues}
+    out(data, a.json, lambda d: f"项目 {d['name']} 的事实表没有问题。" if d["ok"] else
+        f"项目 {d['name']} 的事实表有 {len(d['problems'])} 个问题：\n" + "\n".join(f"- {x['message']}" for x in d["problems"]))
+
+
+# ---- drill / record ----
+
+def chain_levels(kb: KB, e: dict) -> int | None:
+    c = kb.chain(e["chain"])
+    return len(c.levels) if c else e.get("levels")
+
+
+def cmd_project_drill(a, kb: KB):
+    p = load_project(a.name)
+    if not kb.chains:
+        die("知识库里还没有项目追问链（kb/method/project-chains.md 不存在或没有合法的链）。")
+    if a.group and a.group not in CHAIN_GROUPS:
+        die(f"--group 应为 {'/'.join(CHAIN_GROUPS)} 之一。")
+    pool = [c for c in kb.chains if not a.group or c.group == a.group]
+    ok_field = {k for k in FACT_FIELDS if p["fields"][k]["value"].strip() and p["fields"][k]["confirmed"]}
+    ready = [c for c in pool if all(n in ok_field for n in c.needs)]
+    if not ready:
+        miss = Counter(n for c in pool for n in c.needs if n not in ok_field)
+        data = {"name": a.name, "chain": None, "missing": [{"field": k, "chains": n} for k, n in miss.most_common()]}
+        out(data, a.json, lambda d: "还没有能用的追问链：每条链要求的事实表字段都得有内容并且确认过。先补这些字段（括号里是"
+                                    "用到这个字段的链数）：" + "、".join(f"{m['field']}（{m['chains']}）" for m in d["missing"]))
+        return
+    day = parse_date(a.date)
+    events = [e for e in replay(kb, [x for x in read_events() if x["date"] <= day.isoformat()], None).projects
+              if e["name"] == a.name]
+    events.sort(key=lambda e: (e["date"], e["index"]))
+    last_seen = {}
+    for e in events:
+        last_seen[e["chain"]] = (e["date"], e["index"])
+    order = {c.id: i for i, c in enumerate(kb.chains)}
+
+    def recency(c):
+        return (c.id in last_seen, last_seen.get(c.id, ("", -1)), order[c.id])
+
+    pick, reason = None, ""
+    last = events[-1] if events else None
+    if last and (chain_levels(kb, last) or 0) > last["depth"]:
+        prev = kb.chain(last["chain"])
+        same = [c for c in ready if prev and c.group == prev.group and c.id != prev.id]
+        if same:
+            pick = min(same, key=recency)
+            reason = f"上次 {last['chain']} 停在第 {last['depth'] + 1} 层，换同组的另一条链再练这一块"
+        elif prev and prev in ready:
+            pick, reason = prev, f"上次 {last['chain']} 停在第 {last['depth'] + 1} 层，同组没有别的链，再练一遍"
+    if pick is None:
+        bad = {x["field"] for x in project_issues(kb, p, live=False) if x["field"]}
+        score = {g: len(bad & {n for c in kb.chains if c.group == g for n in c.needs}) for g in CHAIN_GROUPS}
+        top = max((score[c.group] for c in ready), default=0)
+        if top > 0:
+            cands = [c for c in ready if score[c.group] == top]
+            pick = min(cands, key=recency)
+            reason = f"{pick.group} 组相关的事实表字段问题最多（{top} 个），先练这一组"
+        else:
+            pick = min(ready, key=recency)
+            reason = "按最久没练的顺序轮换" if pick.id in last_seen else "这条链还没练过"
+    facts = {k: field_view(p, k) for k in pick.needs}
+    data = {"name": a.name, "chain": pick.to_dict(), "reason": reason, "facts": facts,
+            "record": f"project record {a.name} --chain {pick.id} --depth <答到第几层> --scores 口径=?,取舍=?,贡献=?,复盘=?"}
+
+    def render(d):
+        c = d["chain"]
+        L = [f"# {c['id']} {c['title']}（{c['group']}，{len(c['levels'])} 层，主要看 {'、'.join(c['dims'])}）",
+             f"选这条的原因：{d['reason']}", "", "一次只问一层，不要提前说过关标准。", ""]
+        for lv in c["levels"]:
+            L += [f"{lv['no']}. {lv['question']}", f"   - 看什么：{lv['look']}", f"   - 过关：{lv['pass']}",
+                  f"   - 卡点：{lv['stuck']}", f"   - 对应：{lv['refs']}"]
+        L += ["", "相关事实（用户确认过的）："]
+        L += [f"- {k}：{f['value']}" + (f"（口径：{f['basis']}）" if f["basis"] else "") for k, f in d["facts"].items()]
+        L += ["", f"问完记录：`{d['record']}`"]
+        return "\n".join(L)
+
+    out(data, a.json, render)
+
+
+def parse_scores(s: str) -> dict:
+    res = {}
+    for part in csv(s):
+        k, sep, v = part.partition("=")
+        k, v = k.strip(), v.strip()
+        if not sep or k not in DIMS:
+            die(f"--scores 写成 口径=1,取舍=2,贡献=0,复盘=1，维度取 {'、'.join(DIMS)}；收到 {part!r}")
+        if v not in ("0", "1", "2"):
+            die(f"{k} 的分只能是 0、1、2，收到 {v!r}")
+        if k in res:
+            die(f"--scores 里 {k} 写了两次")
+        res[k] = int(v)
+    if not res:
+        die("--scores 至少要给一个维度的分。")
+    return res
+
+
+def cmd_project_record(a, kb: KB):
+    day = not_future(parse_date(a.date))
+    load_project(a.name)
+    c = kb.chain(a.chain)
+    if c is None:
+        die(f"没有追问链 {a.chain}。链号以 `project drill` 给出的为准。")
+    n = len(c.levels)
+    if not 0 <= a.depth <= n:
+        die(f"--depth 是答到第几层（0 到 {n}），{a.chain} 共 {n} 层；收到 {a.depth}。")
+    e = {"type": "project", "date": day.isoformat(), "name": a.name, "chain": a.chain, "depth": a.depth,
+         "levels": n, "scores": parse_scores(a.scores)}
+    if a.note:
+        e["note"] = a.note
+    append_event(e)
+    stop = "答完整条链" if a.depth == n else f"停在第 {a.depth + 1} 层"
+    sc = "，".join(f"{k} {v}" for k, v in e["scores"].items())
+    out(e, a.json, lambda d: f"已记录 {a.name} {a.chain}：{stop}（共 {n} 层），{sc}。项目追问不进题目的复习排期。")
+
+
+def project_event_problems(e: dict) -> list[str]:
+    errs = []
+    if not isinstance(e.get("name"), str) or not NAME_RE.fullmatch(e["name"]):
+        errs.append(f"project 事件的 name 不合法：{e.get('name')!r}")
+    if not isinstance(e.get("chain"), str) or not CHAIN_ID_RE.fullmatch(e["chain"]):
+        errs.append(f"project 事件的 chain 应为 chain-<组>-NN，收到 {e.get('chain')!r}")
+    dep, lv = e.get("depth"), e.get("levels")
+    if isinstance(dep, bool) or not isinstance(dep, int) or dep < 0:
+        errs.append(f"project 事件的 depth 应为不小于 0 的整数，收到 {dep!r}")
+    if lv is not None and (isinstance(lv, bool) or not isinstance(lv, int) or lv < 1):
+        errs.append(f"project 事件的 levels 应为正整数，收到 {lv!r}")
+    elif isinstance(lv, int) and isinstance(dep, int) and not isinstance(dep, bool) and dep > lv:
+        errs.append(f"project 事件的 depth {dep} 大于层数 {lv}")
+    sc = e.get("scores")
+    if not isinstance(sc, dict) or not sc:
+        errs.append("project 事件的 scores 应为非空对象，如 {\"口径\": 1}")
+    else:
+        for k, v in sc.items():
+            if k not in DIMS or isinstance(v, bool) or v not in (0, 1, 2):
+                errs.append(f"project 事件的 scores 里 {k}={v!r} 不合法（维度取 {'、'.join(DIMS)}，分取 0/1/2）")
+    if "note" in e and not isinstance(e["note"], str):
+        errs.append("project 事件的 note 应为字符串")
+    return errs
+
+
+def project_problems(p, stem: str) -> list[str]:
+    if not isinstance(p, dict):
+        return ["应为 JSON 对象"]
+    errs = []
+    if p.get("name") != stem:
+        errs.append(f"name {p.get('name')!r} 和文件名 {stem} 不一致")
+    fields = p.get("fields")
+    if not isinstance(fields, dict):
+        return errs + ["缺少 fields 对象"]
+    for k, f in fields.items():
+        if k not in FACT_FIELDS:
+            errs.append(f"fields 里有不认识的字段 {k}")
+            continue
+        if not isinstance(f, dict) or not isinstance(f.get("value"), str) or not isinstance(f.get("basis", ""), str) \
+                or not isinstance(f.get("confirmed"), bool) or f.get("source") not in ("",) + FACT_SOURCES:
+            errs.append(f"字段 {k} 应为 {{value: 字符串, source: repo/resume/interview, confirmed: 布尔, basis: 字符串}}")
+            continue
+        f.setdefault("basis", "")
+        f.setdefault("explain", "")
+        hist = f.setdefault("history", [])
+        if not isinstance(hist, list) or not all(isinstance(h, dict) and h.get("source") in FACT_SOURCES
+                                                 and isinstance(h.get("value"), str) for h in hist):
+            errs.append(f"字段 {k} 的 history 不合法")
+    for key, need in (("resume", ("path", "sha256", "read_at")), ("repo", ("path", "read_at"))):
+        v = p.get(key)
+        if v is not None and not (isinstance(v, dict) and all(isinstance(v.get(x), str) for x in need)):
+            errs.append(f"{key} 应为 null 或带 {', '.join(need)} 的对象")
+    return errs
+
+
+def project_file_problems() -> list[str]:
+    errs = []
+    for n in project_names():
+        f = home() / PROJECTS / f"{n}.json"
+        if not NAME_RE.fullmatch(n):
+            errs.append(f"{PROJECTS}/{f.name}：文件名不是合法的项目名")
+            continue
+        try:
+            p = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError as e:
+            errs.append(f"{PROJECTS}/{f.name}：不是合法的 JSON（{e}）")
+            continue
+        errs += [f"{PROJECTS}/{f.name}：{x}" for x in project_problems(p, n)]
+    return errs
+
+
+def project_summary(kb: KB, rows: list[dict]) -> list[dict]:
+    """按项目汇总追问记录：次数、各维度平均分、答完整条链和中途停下的次数、最常停在第几层。"""
+    by: dict[str, list[dict]] = {}
+    for e in rows:
+        by.setdefault(e["name"], []).append(e)
+    res = []
+    for name, es in sorted(by.items()):
+        avg = {}
+        for k in DIMS:
+            v = [e["scores"][k] for e in es if k in e["scores"]]
+            if v:
+                avg[k] = round(sum(v) / len(v), 2)
+        full = [e for e in es if chain_levels(kb, e) is not None and e["depth"] >= chain_levels(kb, e)]
+        stops = Counter(e["depth"] + 1 for e in es if e not in full)
+        common = min(stops, key=lambda x: (-stops[x], x)) if stops else None
+        res.append({"name": name, "attempts": len(es), "avg": avg, "full": len(full), "stopped": len(es) - len(full),
+                    "common_stop_level": common, "chains": sorted({e["chain"] for e in es})})
+    return res
+
+
+def render_project_summary(x: dict) -> str:
+    avg = "、".join(f"{k} {v}" for k, v in x["avg"].items()) or "-"
+    stop = f"，最常停在第 {x['common_stop_level']} 层" if x["common_stop_level"] else ""
+    return (f"- {x['name']}：追问 {x['attempts']} 次，平均 {avg}；答完整条链 {x['full']} 次，"
+            f"中途停下 {x['stopped']} 次{stop}")
+
+
+def add_project_parser(sub) -> None:
+    pp = sub.add_parser("project", help="项目模式：事实表和项目追问，流程见 references/project.md")
+    ps = pp.add_subparsers(dest="pcmd", required=True)
+
+    def add(name, fn, help_):
+        sp = ps.add_parser(name, help=help_)
+        sp.add_argument("--date", help="按这一天计算，默认今天（YYYY-MM-DD）")
+        sp.add_argument("--json", action="store_true", help="输出 JSON")
+        sp.set_defaults(fn=fn)
+        return sp
+
+    sp = add("add", cmd_project_add, "新建项目事实表")
+    sp.add_argument("name")
+    sp.add_argument("--resume", help="简历文件（.md/.txt/.docx/.pdf），不能在知识库仓库里；只存路径和 sha256")
+    sp.add_argument("--section", help="简历里这个项目所在的段落名")
+    sp.add_argument("--repo", help="项目的代码仓库目录；只存路径和 HEAD")
+
+    add("list", cmd_project_list, "列出全部项目")
+    sp = add("show", cmd_project_show, "显示事实表")
+    sp.add_argument("name")
+
+    sp = add("set", cmd_project_set, "改一个字段，或换简历、仓库")
+    sp.add_argument("name")
+    sp.add_argument("--field", help=f"字段：{'、'.join(FACT_FIELDS)}")
+    sp.add_argument("--value", help="字段内容；改值时要写 --source，不加 --confirmed 就记为未确认")
+    sp.add_argument("--source", help="repo / resume / interview")
+    sp.add_argument("--basis", help="口径或依据；数字字段必须写分子、分母、时间范围、来源")
+    sp.add_argument("--confirmed", action="store_true", help="用户核对过、能为它负责；不给 --value 时确认现有值")
+    sp.add_argument("--explain", help="来源冲突保留不改时，写好的解释")
+    sp.add_argument("--resume", help="换简历文件（重新记 sha256）")
+    sp.add_argument("--section", help="简历段落名")
+    sp.add_argument("--repo", help="换仓库目录（重新记 HEAD）")
+
+    sp = add("scan", cmd_project_scan, "只读扫描简历和仓库，返回线索，不写事实表")
+    sp.add_argument("name")
+    sp = add("check", cmd_project_check, "列出事实表的问题")
+    sp.add_argument("name")
+    sp = add("drill", cmd_project_drill, "选一条追问链")
+    sp.add_argument("name")
+    sp.add_argument("--group", help=f"只从这一组选：{'/'.join(CHAIN_GROUPS)}")
+    sp = add("record", cmd_project_record, "记录一次项目追问")
+    sp.add_argument("name")
+    sp.add_argument("--chain", required=True, help="链号，如 chain-serve-01")
+    sp.add_argument("--depth", type=int, required=True, help="答到第几层（0 表示第 1 层就卡住）")
+    sp.add_argument("--scores", required=True, help="口径=1,取舍=2,贡献=0,复盘=1，可以只给一部分")
+    sp.add_argument("--note", help="卡住的点")
+    sp = add("rm", cmd_project_rm, "删除项目事实表（要加 --yes）")
+    sp.add_argument("name")
+    sp.add_argument("--yes", action="store_true", help="确认删除")
 
 
 # ---------- 自检 ----------
@@ -1704,6 +2639,11 @@ def cmd_doctor(a, kb: KB):
             problems.append(f"{EVENTS}：作答 {e['date']} {e['qid']} 找不到对应的自记题")
         if e["type"] == "attempt" and e["source"] == "mock" and e["session"] not in sessions:
             problems.append(f"{EVENTS}：作答 {e['date']} {e['qid']} 的场次 {e['session']} 没有组卷记录（旧数据，可以忽略）")
+    known_chains = {c.id for c in kb.chains}
+    for e in events:
+        if e["type"] == "project" and known_chains and e["chain"] not in known_chains:
+            problems.append(f"{EVENTS}：项目追问 {e['date']} {e['name']} 的链号 {e['chain']} 在追问链文件里找不到")
+    problems += project_file_problems()
     future = [e for e in events if e["date"] > today().isoformat()]
     if future:
         problems.append(f"{EVENTS}：有 {len(future)} 条记录的日期晚于今天（最晚 {max(e['date'] for e in future)}），"
@@ -1807,6 +2747,8 @@ def main(argv=None):
 
     sp = add("undo", cmd_undo, "撤销最后一次作答记录")
     sp.add_argument("qid", nargs="?", help="只撤销这道题最后一次的记录")
+    sp.add_argument("--project", nargs="?", const="", metavar="名字",
+                    help="改为撤销最后一条项目追问记录；写了名字只撤销这个项目的")
 
     sp = add("mock", cmd_mock, "组模拟面试题")
     sp.add_argument("--track")
@@ -1826,6 +2768,8 @@ def main(argv=None):
     sp.add_argument("--out", help="写到这个文件；不写时打印到标准输出。不允许写进知识库仓库")
 
     add("doctor", cmd_doctor, "检查数据文件，列出全部问题；有问题时退出码为 1")
+
+    add_project_parser(sub)
 
     a = p.parse_args(argv)
     kb = KB()

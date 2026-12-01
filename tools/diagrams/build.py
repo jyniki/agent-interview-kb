@@ -34,7 +34,7 @@ def repo_counts() -> dict:
     n["questions"] = len(qs)
     n["coding"] = sum(1 for q in qs if q.id.startswith("code-"))
     n["papers"] = len([p for p in (KB / "papers").glob("*.md") if p.name != "README.md"])
-    n["method"] = len([p for p in (KB / "method").glob("*.md") if p.name != "README.md"])
+    n["method"] = len(list((KB / "method").glob("[0-9][0-9]-*.md")))   # 只数编号的方法篇，不算追问链库
     return n
 FIGS: dict[str, tuple[Path, callable]] = {}
 G, P, CY, Y, R, O = (C[k][1] for k in ("back", "data", "front", "cloud", "sec", "bus"))
