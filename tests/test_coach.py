@@ -1029,6 +1029,30 @@ class ChainParseTest(unittest.TestCase):
         self.assertTrue(any("缺少子项：卡点" in e for e in kb.errors))
 
 
+class ShortIdTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["AIKB_HOME"] = self.tmp.name
+        os.environ["AIKB_TODAY"] = TODAY
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        for k in ("AIKB_HOME", "AIKB_TODAY"):
+            os.environ.pop(k, None)
+
+    def test_chapter_prefix_accepted(self):
+        run("init", "--tracks", "harness", "--daily-minutes", "90", "--strong", "core/07,harness",
+            "--weak", "core/12", "--skip", "core/14")
+        p = run_json("profile")
+        self.assertEqual(p["strong"], ["core/07-rag-search", "harness"])
+        self.assertEqual(p["weak"], ["core/12-rl-basics"])
+        self.assertEqual(p["skip"], ["core/14-embedding-retrieval"])
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            run("profile", "set", "--strong", "core/0")      # 前缀不唯一就报错
+        self.assertNotIn("Traceback", err.getvalue())
+
+
 class ProjectTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -1069,6 +1093,29 @@ class ProjectTest(unittest.TestCase):
         run("project", "add", "工单助手_v2-1")
         self.assertTrue((self.home / "projects" / "工单助手_v2-1.json").exists())
         self.assertIn("已存在", self.fails("project", "add", "工单助手_v2-1")[1])
+
+    def test_audit_fixes(self):
+        # 已确认的值不被另一来源的说法顶掉，但冲突照样报
+        run("project", "add", "p1")
+        run("project", "set", "p1", "--field", "主指标", "--value", "31%", "--source", "repo", "--basis", "b", "--confirmed")
+        run("project", "set", "p1", "--field", "主指标", "--value", "约 35%", "--source", "resume")
+        f = self.pfile()["fields"]["主指标"]
+        self.assertEqual((f["value"], f["source"], f["confirmed"], f["basis"]), ("31%", "repo", True, "b"))
+        self.assertEqual(run_json("project", "check", "p1")["unresolved_conflicts"], 1)
+        # 加 --confirmed 才换掉确认值
+        run("project", "set", "p1", "--field", "主指标", "--value", "约 35%", "--source", "resume", "--confirmed")
+        self.assertEqual(self.pfile()["fields"]["主指标"]["source"], "resume")
+        # drill 的链接是绝对路径
+        self.fill()
+        d = run_json("project", "drill", "p1")
+        refs = " ".join(lv["refs"] for lv in d["chain"]["levels"])
+        self.assertNotIn("](../", refs)
+        # 备份里有项目事实表
+        out = self.dir / "backup.json"
+        run("export", "--all", "--out", str(out))
+        data = json.loads(out.read_text(encoding="utf-8"))
+        self.assertIn("p1", data["projects"])
+        self.assertEqual(data["projects"]["p1"]["fields"]["目标"]["value"], "目标的内容")
 
     def test_review_fixes(self):
         # 名字末尾带换行、只差大小写的名字都拒绝
@@ -1128,8 +1175,12 @@ class ProjectTest(unittest.TestCase):
         f = run_json("project", "show", "p1")["fields"]["主指标"]
         self.assertEqual((f["value"], f["source"], f["confirmed"]), ("约 31%", "resume", True))
         self.assertEqual(set(run_json("project", "show", "p1")["fields"]), set(coach.FACT_FIELDS))
-        # 改了值，旧口径清空
+        # 已确认时，另一来源的不同说法只记下来比对，确认值和口径不变
         res = run_json("project", "set", "p1", "--field", "主指标", "--value", "约 30%", "--source", "repo")
+        self.assertEqual((res["value"], res["basis"]), ("约 31%", "关闭工单 ÷ 全部工单，三个月"))
+        # 未确认的字段改值，旧口径清空
+        run("project", "set", "p1", "--field", "成本", "--value", "每单 3 次调用", "--source", "interview", "--basis", "b")
+        res = run_json("project", "set", "p1", "--field", "成本", "--value", "每单 4 次调用", "--source", "repo")
         self.assertEqual(res["basis"], "")
         self.assertEqual(run_json("project", "list")["projects"][0]["name"], "p1")
         self.assertIn("--yes", self.fails("project", "rm", "p1")[1])

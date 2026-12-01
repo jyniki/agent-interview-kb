@@ -1113,8 +1113,8 @@ assert gap_b >= 3 * BLOCK - 0.01               # 流的最大间隔约等于三�
 # 2) to_thread：三个调用在线程里并行，流照常每 10 毫秒推一次
 r, elapsed_t, gap_t = asyncio.run(serve("to_thread"))
 assert r == ["ok"] * 3
-assert BLOCK <= elapsed_t < 2 * BLOCK, elapsed_t   # 下界是一次阻塞；上界留余量，机器忙时也稳定
-assert gap_t < BLOCK / 2, gap_t                    # 流不再被卡住
+assert BLOCK <= elapsed_t < 2.5 * BLOCK, elapsed_t   # 下界是一次阻塞；上界留余量，机器忙时也稳定
+assert gap_t < BLOCK, gap_t                        # 流不再被一整次阻塞卡住（阻塞时这个间隔约 3 × BLOCK）
 
 # 3) 调试模式：执行超过 slow_callback_duration 的回调会被名为 asyncio 的 logger 记下来
 records = []

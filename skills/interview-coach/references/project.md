@@ -29,6 +29,7 @@ C project set <名字> --field 主指标 --value "约 31%" --source repo --basis
 
 - `--source`：从仓库核对过的写 `repo`，从简历抄来的写 `resume`，用户口述的写 `interview`。
 - `--confirmed` 只在用户说“对，这个我能负责”时加。从简历抄来还没核对的，不加。
+- 字段已有确认过的值时，再用另一个 `--source` 写入不同说法（典型是把简历上的写法记下来比对），确认值保持不变，只把这个说法记进各来源的说法里，`check` 会报冲突。要换掉确认值，必须加 `--confirmed`。
 - 数字字段（用户与规模、主指标、对照、离线评测、成本）必须写 `--basis`。用户说不出口径，就先不写数字，记下“待核对”。
 - 用户没说的内容不要替他填，也不要从仓库目录名推断他的贡献。
 
@@ -43,6 +44,8 @@ C project check <名字> --json
 把问题按这个顺序告诉用户：冲突、缺口径、未确认、空着。冲突只有两种处理（见 05 第 5.2 节）：改简历，或保留并准备解释。选改简历时，你只给出建议的改法（原句和改后的句子），由用户自己改文件；不要直接编辑用户的简历。用户改完后做两步：先 `project set <名字> --resume <文件>` 重新读取（更新校验值，段落名会保留），再用 `project set <名字> --field <字段> --value <改后的值> --source resume` 写入简历上的新说法。冲突按各来源最近一次写入的值判断，只重新读取文件不会改变冲突结果。保留时用 `project set <名字> --field <字段> --explain "解释"` 记下，`unresolved_conflicts` 会减掉这一条。简历或仓库变了，和用户核对受影响的字段，再用 `project set --resume` 或 `--repo` 记下新版本。
 
 ## 3 追问
+
+`drill` 返回的每层“对应”里的链接已经换成绝对路径，可以直接打开对应的题。
 
 ```bash
 C project drill <名字> [--group exec|route|context|fault|rag|serve] --json

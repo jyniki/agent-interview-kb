@@ -88,7 +88,7 @@ flowchart TB
 - [design/](design/README.md)：系统设计整题，8 道，每道带评分要点和追问题。
 - [coding/](coding/README.md)：手撕题，模型侧和工程侧。
 - [papers/](papers/README.md)：论文精读，只作阅读材料，不出题。
-- [method/](method/README.md)：面试方法，包括答题框架、项目讲法、行为题、模拟与复盘。
+- [method/](method/README.md)：面试方法，包括答题框架、项目讲法、行为题、模拟与复盘、简历与选项目、AI 辅助编程轮，以及项目追问链库。
 
 ## 内容状态
 

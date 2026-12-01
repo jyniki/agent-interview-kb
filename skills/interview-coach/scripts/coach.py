@@ -477,8 +477,11 @@ def expand_chapters(kb: KB, values: list[str], opt: str) -> list[str]:
     """把章节 ID、方向名、core、design 展开成章节 ID（保持顺序、去重）。不认识的值报错。"""
     res: list[str] = []
     for x in values:
+        prefix = [c for c in kb.chapters if c.startswith(x.rstrip("-") + "-")] if "/" in x else []
         if x in kb.chapters:
             ids = [x]
+        elif len(prefix) == 1:
+            ids = prefix
         elif x in kb.tracks:
             ids = kb.tracks[x]["chapter_ids"]
         elif x == "core":
@@ -543,7 +546,8 @@ def apply_profile_args(p: dict, a, kb: KB) -> list[str]:
         if v is not None:
             vals = csv(v)
             expand_chapters(kb, vals, opt)        # 只校验；方向名原样保存，按整组算强弱
-            p[opt] = vals
+            # core/07 这样的章节前缀换成完整章节 ID，level_of 按 ID 匹配
+            p[opt] = [x if x in kb.chapters or x in GROUPS else expand_chapters(kb, [x], opt)[0] for x in vals]
             changed.append(opt)
     if a.skip is not None:
         p["skip"] = expand_chapters(kb, csv(a.skip), "skip")
@@ -1635,11 +1639,19 @@ def cmd_export(a, kb: KB):
         if not a.out:
             die("--all 要和 --out <文件> 一起用。")
         dest = out_path(kb, a.out, "备份")
-        data = {"exported_at": dt.datetime.now().isoformat(timespec="seconds"), "version": 1,
-                "profile": read_json(PROFILE), "plan": read_json(PLAN), "events": read_events()}
+        projects = {}
+        for n in project_names():
+            try:
+                projects[n] = json.loads(project_path(n).read_text(encoding="utf-8"))
+            except ValueError:
+                die(f"项目 {n} 的事实表不是合法的 JSON，先运行 `doctor` 查看。")
+        data = {"exported_at": dt.datetime.now().isoformat(timespec="seconds"), "version": 2,
+                "profile": read_json(PROFILE), "plan": read_json(PLAN), "events": read_events(),
+                "projects": projects}
         write_text(dest, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-        res = {"out": str(dest), "events": len(data["events"])}
-        out(res, a.json, lambda d: f"已备份到 {d['out']}（{d['events']} 条事件，含画像和计划）")
+        res = {"out": str(dest), "events": len(data["events"]), "projects": len(projects)}
+        out(res, a.json, lambda d: f"已备份到 {d['out']}（{d['events']} 条事件、{d['projects']} 个项目事实表，"
+                                   "含画像和计划）")
         return
     day = parse_date(a.date)
     data = week_report(kb, read_profile(), parse_date(a.week) if a.week else day, day)
@@ -1871,10 +1883,19 @@ def cmd_project_set(a, kb: KB):
                 die(f"改值时要写 --source，取 {'/'.join(FACT_SOURCES)} 之一（从仓库核对的写 repo，"
                     "从简历抄的写 resume，用户口述的写 interview）。")
             changed = a.value.strip() != f["value"].strip()
-            f["value"], f["source"], f["confirmed"] = a.value.strip(), a.source, bool(a.confirmed)
             if a.value.strip():
                 f["history"] = (f["history"] + [{"source": a.source, "value": a.value.strip(),
                                                  "date": today().isoformat()}])[-HISTORY_MAX:]
+            if f["confirmed"] and changed and not a.confirmed and a.source != f["source"]:
+                # 已确认的事实不被另一个来源的说法顶掉：只记进各来源的说法，用来找冲突
+                save_project(p)
+                res = {"name": a.name, "field": a.field, **field_view(p, a.field), "notes": [
+                    f"{a.field} 已有确认过的值（来源 {f['source']}），这次只记下 {a.source} 的说法用来比对；"
+                    "要换掉确认值，加 --confirmed"]}
+                out(res, a.json, lambda d: f"{d['field']} 记下了 {a.source} 的说法，确认值不变。"
+                                           + "".join(f"\n> {n}" for n in d["notes"]))
+                return
+            f["value"], f["source"], f["confirmed"] = a.value.strip(), a.source, bool(a.confirmed)
             if changed and a.basis is None and f["basis"]:
                 f["basis"] = ""
                 notes.append("值变了，旧的口径已清空，请重新写 --basis")

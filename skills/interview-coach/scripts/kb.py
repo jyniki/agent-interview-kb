@@ -143,7 +143,16 @@ class Chain:
                 "needs": self.needs, "dims": self.dims, "gap": self.gap or None,
                 "levels": [{"no": lv.no, "question": lv.question, "look": lv.items.get("看什么", ""),
                             "pass": lv.items.get("过关", ""), "stuck": lv.items.get("卡点", ""),
-                            "refs": lv.items.get("对应", "")} for lv in self.levels]}
+                            "refs": self._abs_links(lv.items.get("对应", ""))} for lv in self.levels]}
+
+    def _abs_links(self, text: str) -> str:
+        """链文件里的链接是相对 kb/method 的，转给 agent 时换成绝对路径，在任何目录下都能打开。"""
+        def fix(m):
+            target, frag = m.group(2), m.group(3) or ""
+            if re.match(r"^[a-z]+:", target) or target.startswith("/"):
+                return m.group(0)
+            return f"[{m.group(1)}]({(self.file.parent / target).resolve()}{frag})"
+        return re.sub(r"\[([^\]]*)\]\(([^)#\s]+)(#[^)\s]*)?\)", fix, text)
 
 
 def _meta_list(val: str) -> list[str]:

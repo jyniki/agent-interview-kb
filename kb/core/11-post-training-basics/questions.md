@@ -281,11 +281,11 @@
 - 回放：InstructGPT 的 PPO-ptx 在 RL 目标里加预训练似然项；SFT 混通用数据同理。
 - LoRA：Biderman 等 2024 报告 LoRA 在目标域学得少，但目标域外的表现保得更好，效果强于 weight decay 和 dropout。
 - RL's Razor（2025-09）：遗忘可由新任务上的 KL(π_0‖π) 预测；2×2 对照里只用正样本的 1-0 Reinforce 像 GRPO，SimPO 像 SFT，关键是 on-policy 数据。
-- Retaining by Doing（2025-10）：去掉 KL 正则、换掉优势估计，遗忘都没明显变多；每个 epoch 用当前模型重采样再 SFT 也能大幅减少遗忘。
+- Retaining by Doing（2025-10）：去掉 KL 正则、换掉优势估计，遗忘仍远低于 SFT（Llama 在 IFEval 上去掉 KL 是例外；REINFORCE 的遗忘高于 GRPO）；每个 epoch 用当前模型重采样再 SFT 也能大幅减少遗忘。
 - Jin 等 2025：分布外表现在 SFT 早期见顶，过拟合的 SFT 检查点很难被 RL 救回来。
 
 **追问链**：
-1. RL 遗忘少是因为有 KL 惩罚吗？→ 不主要是。Chen 等去掉 KL 正则后遗忘基本不变；两篇都把原因落在 on-policy 数据上。
+1. RL 遗忘少是因为有 KL 惩罚吗？→ 不主要是。Chen 等去掉 KL 正则后遗忘大多基本不变，仍远低于 SFT（Llama 的 IFEval 是例外）；两篇都把原因落在 on-policy 数据上。
 2. 不想上 RL，怎么借到这个好处？→ 用当前模型采样、过滤正确的再 SFT，并且每个 epoch 重新采样；只用初始模型采一次不够。
 3. 怎么在训练中监控遗忘？→ 每个检查点同时跑目标任务和固定的通用回归集，也可以在新任务 prompt 上算对原模型的 KL 看漂移。
 
