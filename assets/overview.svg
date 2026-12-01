@@ -45,7 +45,7 @@
 <rect x="266" y="340" width="206" height="62" rx="8" fill="#0f172a"/>
 <rect x="266" y="340" width="206" height="62" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
 <text x="369.0" y="366.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">coding/</text>
-<text x="369.0" y="386.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">28 道手撕题 + 参考实现</text>
+<text x="369.0" y="386.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">34 道手撕题 + 参考实现</text>
 <rect x="488" y="340" width="206" height="62" rx="8" fill="#0f172a"/>
 <rect x="488" y="340" width="206" height="62" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
 <text x="591.0" y="366.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">papers/</text>
@@ -58,7 +58,7 @@
 <rect x="44" y="422" width="872" height="100" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
 <text x="480.0" y="457.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">每章 = README.md 知识正文 + questions.md 固定格式题目</text>
 <text x="480.0" y="477.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">正文：推导 → 可运行代码（assert 验证）→ 数值例子 → 常见坑 → 取舍</text>
-<text x="480.0" y="496.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">题目：一句话答案 / 要点 / 追问链 / 易错点；共 573 道，题号发布后不改</text>
+<text x="480.0" y="496.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">题目：一句话答案 / 要点 / 追问链 / 易错点；共 593 道，题号发布后不改</text>
 <rect x="44" y="596" width="260" height="104" rx="8" fill="#0f172a"/>
 <rect x="44" y="596" width="260" height="104" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
 <text x="174.0" y="624.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">SKILL.md + references/</text>

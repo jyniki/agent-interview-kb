@@ -1,6 +1,6 @@
 # RL 训练框架、并行与显存估算
 
-> 层级：垂类 · training · 预计 185 分钟 · 题目：[questions.md](questions.md)
+> 层级：垂类 · training · 预计 205 分钟 · 题目：[questions.md](questions.md)
 > 前置：[03 GRPO 及其变体](../03-grpo-family/README.md)、[04 Agentic RL](../04-agentic-rl/README.md)（异步 rollout）、[inference/01 KV Cache 与显存](../../inference/01-kv-cache-memory/README.md)
 
 ## 1 这一章解决什么问题
@@ -378,6 +378,66 @@ print("NS 奇异值 [%.2f, %.2f]，QK-Clip 前最大 logit %.0f" % (s.min(), s.m
 ```
 
 对第 2.5 节的 7B 例子：只把隐藏层矩阵换成 Muon（嵌入和输出层约 0.26B 参数，词表 32000、h = 4096 时 2 × 32000 × 4096），模型状态从 112 GB 降到约 12 × 6.74 + 16 × 0.26 ≈ 85 GB。ZeRO-1 下每卡的 12Ψ/N 那一项变成约 8Ψ/N，代价是多一次 gather 和每张卡多算 Newton-Schulz。
+
+### 2.7 为什么默认是 AdamW 而不是 SGD
+
+前面的 16 字节口径默认优化器是 Adam 类。多存两份矩，换来的是三件事。
+
+**一，decoupled weight decay**（Loshchilov 和 Hutter，“Decoupled Weight Decay Regularization”，arXiv 1711.05101，第 2 节算法 2、命题 2）。对 SGD，把 L2 正则 ½λ‖w‖² 加进 loss 和每步把权重乘 (1 − ηλ) 是一回事。对 Adam 不是：L2 的梯度 λw 和 loss 梯度一起被 √v̂ 除掉，历史梯度大的参数被正则得少。论文的说法是“梯度大的权重不像在 decoupled weight decay 下那样被充分正则”。AdamW 把衰减项移出归一化，直接 w ← w − η(m̂/(√v̂ + ε) + λw)。论文还报告这样做让最优的 weight decay 和学习率基本解耦，调参更容易。
+
+**二，逐坐标的步长，应对块间曲率差异**（Zhang 等，“Why Transformers Need Adam: A Hessian Perspective”，arXiv 2402.16788，NeurIPS 2024）。论文观察到，Transformer 不同参数块的 Hessian 谱差别很大，称为块异质性（第 3.1 节）；CNN 的各块谱相近。SGD 所有块共用一个学习率，学习率受最陡的块限制，平坦的块几乎不动；Adam 除以 √v̂，相当于每个坐标有自己的学习率。论文的证据：ResNet18、VGG16 上 SGD 和 Adam 相当；人为构造的 MLP 里，块异质性越强 SGD 越落后；用初始化时各块 Hessian 谱的平均 JS 距离衡量异质性，距离越大两者差距越大（第 3.4 节表 1）。论文也说明块异质性不一定是唯一原因。
+
+**三，大 batch**（Kunstner 等，“Noise Is Not the Main Factor Behind the Gap Between SGD and Adam on Transformers, but Sign Descent Might Be”，arXiv 2304.13960，摘要）。一个常见解释是“Adam 更能扛梯度噪声”。这篇论文把 batch 一直加到全量数据来去掉随机性，发现差距没有缩小：batch 越大 Adam 越好，SGD 利用噪声减小的能力弱；大 batch 下 Adam 的行为接近带动量的 sign descent。大模型预训练的 batch 都很大，这正是 Adam 占优的区间。
+
+代价：Adam 的两份矩让每参数多 8 字节（2.1 节），这也是 2.6 节 Muon 能省显存的原因。
+
+下面的玩具例子验证前两点。两个参数块的曲率差 1000 倍：GD 的学习率超过 2/h_max 就发散，不超过时平坦块 200 步几乎不动；Adam 两块都收敛。第二段算 L2 和 decoupled weight decay 在 Adam 里的实际拉回量。
+
+```python
+import numpy as np
+
+# 1) 块异质：二次目标 L(w) = ½ Σ_b h_b ‖w_b‖²，两个参数块的曲率差 1000 倍。w: (2, 8)
+h = np.array([1000.0, 1.0])[:, None]
+w0 = np.ones((2, 8))
+
+def gd(lr, steps):
+    w = w0.copy()
+    for _ in range(steps):
+        w = w - lr * h * w
+    return 0.5 * float(np.sum(h * w ** 2))
+
+def adam(lr, steps, b1=0.9, b2=0.999, eps=1e-8):
+    w, m, v = w0.copy(), np.zeros_like(w0), np.zeros_like(w0)
+    for t in range(1, steps + 1):
+        g = h * w
+        m = b1 * m + (1 - b1) * g
+        v = b2 * v + (1 - b2) * g ** 2
+        w = w - lr * (m / (1 - b1 ** t)) / (np.sqrt(v / (1 - b2 ** t)) + eps)
+    return 0.5 * float(np.sum(h * w ** 2))
+
+# 单一学习率的 GD 必须满足 lr < 2/h_max = 0.002 才不发散；这样平坦块每步只缩 (1 − lr)
+L0 = 0.5 * float(np.sum(h * w0 ** 2))
+assert gd(0.0021, 200) > L0                        # 超过 2/h_max：陡峭块发散
+best_gd = min(gd(lr, 200) for lr in np.linspace(1e-4, 0.0019, 40))
+best_adam = min(adam(lr, 200) for lr in [0.003, 0.01, 0.03, 0.1])
+assert abs(best_gd - 4 * (1 - 0.0019) ** 400) < 0.01  # 平坦块几乎没动：8 × ½ × (1 − 0.0019)^400 ≈ 1.87
+assert best_adam < 0.05 * best_gd                  # Adam 按坐标除以 √v，两块步长自动拉平
+
+# 2) L2 正则和 decoupled weight decay 在 Adam 里不等价（Loshchilov & Hutter 命题 2）
+#    两个参数，权重都是 1，历史梯度幅度一个大（√v = 10）一个小（√v = 0.01）。λ = 0.01
+lam = 0.01
+w = np.array([1.0, 1.0])
+sqrt_v = np.array([10.0, 0.01])
+# L2：λw 加进梯度，和 loss 梯度一起除以 √v。正则项带来的每步拉回量（乘 lr 之前）
+l2_pull = lam * w / sqrt_v
+# AdamW：衰减不经过 √v，直接 λw
+adamw_pull = lam * w
+# 梯度大的参数在 L2 下几乎不被正则（0.001），梯度小的被拉回 100 倍于 λ（1.0），相差 1000 倍
+assert np.allclose(l2_pull, [0.001, 1.0])
+assert np.isclose(l2_pull[1] / l2_pull[0], 1000)
+# AdamW 对两个参数一视同仁，拉回量只取决于权重本身
+assert np.allclose(adamw_pull, [0.01, 0.01])
+```
 
 ## 3 数据并行、张量并行、流水线并行
 
@@ -1358,6 +1418,68 @@ print("ok", round(float(lost), 3), float(f16(w32)))
 - 排查：在“训练结束、生成开始”的时刻读 `memory_allocated`；对比推理引擎启动日志里的 KV 容量和你的估算。
 - 处理：确认优化器状态和梯度在生成阶段已卸载或释放（verl 的 offload 选项、OpenRLHF 的 sleep 选项）；推理引擎的显存占比要扣掉同步缓冲；按 tensor 分桶同步，不一次收集完整模型。
 
+**9. 预训练 loss 什么时候算“降够了”**
+
+- 现象：loss 曲线越来越平，不知道该继续训、该停，还是该排查问题；或者 loss 突然跳高几倍。
+- 先看对的那条曲线。预训练一般只过一遍数据，Chinchilla 也说明他们通常对大小为 D 的数据只训一个 epoch（附录 D），这时训练 loss 本身近似留出 loss；但多 epoch、数据有重复或混入了评测相似数据时，训练 loss 会偏乐观。所以固定一份不参与训练、和训练分布一致的验证集，同时盯几份下游分布（代码、数学、长文）的验证集，加上小规模的下游探针评测。只看一条训练 loss 发现不了“某个域在变差”。
+- 学习率调度决定曲线什么时候“看起来饱和”。Chinchilla 附录 B 和图 A1：cosine 周期比实际训练步数长 25% 以上，最终 loss 明显变差；他们按目标 token 数设周期长度。Hägele 等（arXiv 2405.18392，第 3.2 节）报告：常数学习率加末段 cooldown 能追平调好的 cosine，cooldown 的收益在约 20% 的训练步数处饱和，cooldown 期间训练和验证 loss 都会突然下降。推论：常数学习率阶段 loss 变平不代表到头了，衰减之后还会降一截；判断“降够了”要看衰减后的值，或者在中途检查点上做一次短 cooldown 再比。
+- 边际收益用拟合式估。Chinchilla 式 10（L = E + A/N^α + B/D^β，Approach 3）把 loss 拆成不可约项 E 和随参数、数据衰减的两项。数据项随 D^β 衰减，β ≈ 0.28：数据翻倍只去掉数据项的 1 − 2^−0.28 ≈ 18%。70B、1.4T 时这一项约 0.163，翻倍只降约 0.029 nat。是否继续训，比的是这点收益和一倍算力的成本，以及推理时小模型多训带来的部署收益；Chinchilla 的计算最优只回答“固定算力下怎么分配”，不回答“该不该再训”。
+- 尖峰另算。PaLM（arXiv 2204.02311，第 5.1 节）报告最大的模型训练中约 20 次 loss 尖峰，开了梯度裁剪也有，小模型没有。处理办法是从尖峰前约 100 步的检查点重启，跳过约 200 到 500 个 batch。他们认为不是“坏数据”本身：把尖峰附近的 batch 从更早的检查点开始训，没有出现尖峰，说明是特定 batch 和特定参数状态的组合。
+- 排查：用对噪声稳健的滑动统计（中位数加 MAD）自动标记尖峰，记录尖峰前后的梯度范数和学习率；对比各个域的验证 loss，看是全局变差还是某个域。
+- 处理：尖峰回滚到之前的检查点、跳过对应数据；平台期先确认学习率还没衰减，再按拟合式估剩下的收益。下面的代码验证 Chinchilla 式 10 的边际收益，并演示尖峰检测和回滚点的选择。
+
+```python
+import numpy as np
+
+# 1) Chinchilla 拟合式（论文式 10，Approach 3）：L(N, D) = E + A/N^α + B/D^β
+E, A, B, alpha, beta = 1.69, 406.4, 410.7, 0.34, 0.28
+
+def loss(N, D):
+    return E + A / N ** alpha + B / D ** beta
+
+N, D = 70e9, 1.4e12
+L = loss(N, D)
+data_term = B / D ** beta
+gain_2x = loss(N, D) - loss(N, 2 * D)               # 数据再翻一倍（算力也翻倍）能降多少
+# 数据项本身随 D^β 衰减：翻倍只去掉它的 1 − 2^(−0.28) ≈ 18%
+assert np.isclose(gain_2x / data_term, 1 - 2 ** -beta)
+# 70B、1.4T 时 loss 约 1.937：E = 1.69，参数项约 0.083，数据项约 0.163；数据翻倍只降约 0.029 nat
+assert abs(L - 1.937) < 0.001 and abs(data_term - 0.163) < 0.001 and abs(gain_2x - 0.029) < 0.001
+# 每多一个 token 的边际收益 dL/dD = −β·B/D^(β+1)，D 越大越小；从 1.4T 到 2.8T 降到 0.82 倍
+marg = lambda d: beta * B / d ** (beta + 1)
+assert np.isclose(marg(2 * D) / marg(D), 2 ** -(beta + 1))
+# 不可约项 E：再多数据和参数也降不掉，loss 永远到不了 E 以下
+assert loss(1e15, 1e18) > E
+
+# 2) loss 尖峰检测：滑动中位数 + 中位数绝对偏差（MAD），对噪声稳健
+rng = np.random.default_rng(0)
+T = 3000
+steps = np.arange(T)
+curve = 2.0 + 3.0 / np.sqrt(1 + steps / 50) + 0.02 * rng.standard_normal(T)   # 平滑下降 + 噪声
+curve[1800:1830] += np.linspace(1.5, 0.1, 30)                                  # 第 1800 步起一个尖峰
+W, k = 100, 8.0
+
+def detect(x):
+    flags = []
+    for t in range(W, len(x)):
+        ref = x[t - W:t]
+        med = np.median(ref)
+        mad = np.median(np.abs(ref - med)) + 1e-8
+        if x[t] > med + k * 1.4826 * mad:                  # 1.4826·MAD ≈ 正态分布的标准差
+            flags.append(t)
+    return flags
+
+flags = detect(curve)
+assert flags[0] == 1800                                    # 第一时间报出尖峰起点
+assert all(1800 <= f < 1830 for f in flags)                # 尖峰之外没有误报
+
+# 3) 回滚：每 50 步存一次检查点。PaLM 5.1 节的做法是回到尖峰前约 100 步，跳过约 200–500 个 batch
+ckpt_every, back = 50, 100
+ckpts = np.arange(0, T, ckpt_every)
+restart = ckpts[ckpts <= flags[0] - back].max()
+assert restart == 1700
+```
+
 ## 8 对比与取舍
 
 ### 8.1 几种显存手段各省什么
@@ -1408,6 +1530,8 @@ print("ok", round(float(lost), 3), float(f16(w32)))
 - [ ] 写出 FP16 的最大值、最小正规数、下溢阈值，说出 loss scaling 的顺序和动态规则
 - [ ] 说出 Muon 的更新规则、为什么乘 0.2·√max(n, m)、每参数字节数和 ZeRO-1 下要多做什么，以及 QK-Clip 怎么缩放权重
 - [ ] 说清只重算 π_θold 为什么不够，写出序列级 IS、token 级 TIS、序列级 MIS 的权重，说出 token 级修正为什么有偏、BF16 换 FP16 的理由和代价
+- [ ] 说出 AdamW 比 L2 正则的 Adam 改了什么，以及 Adam 在 Transformer 上胜过 SGD 的两种解释
+- [ ] 说出怎么判断预训练 loss 降够了：看哪些曲线、学习率衰减怎么影响判断、边际收益怎么估、尖峰怎么处理
 - [ ] 说出至少五个训练显存或吞吐的坑，以及每个的现象和排查方法
 
 ## 资料
@@ -1425,6 +1549,12 @@ print("ok", round(float(lost), 3), float(f16(w32)))
 - PyTorch 文档，[Automatic Mixed Precision](https://docs.pytorch.org/docs/stable/amp.html)（GradScaler 默认参数、BF16 模型换 FP16 的提醒）和 [CUDA semantics](https://docs.pytorch.org/docs/stable/notes/cuda.html)（缓存分配器、`expandable_segments`），2026-11 查阅
 - PyTorch 源码，[`torch/amp/grad_scaler.py`](https://github.com/pytorch/pytorch/blob/main/torch/amp/grad_scaler.py) 和 [`torch/distributed/fsdp/_fully_shard/_fully_shard.py`](https://github.com/pytorch/pytorch/blob/main/torch/distributed/fsdp/_fully_shard/_fully_shard.py)（FSDP2 的 DTensor 分片与 `reshard_after_forward`），main 分支，2026-11 查阅
 - Megatron-LM 源码，[`megatron/training/arguments.py`](https://github.com/NVIDIA/Megatron-LM/blob/main/megatron/training/arguments.py)（BF16 下梯度 FP32 累加），main 分支，2026-11 查阅
+- Loshchilov、Hutter，[Decoupled Weight Decay Regularization](https://arxiv.org/abs/1711.05101)，arXiv 1711.05101，2017-11（v3 2019-01，ICLR 2019）（第 2 节算法 1、2，命题 2：自适应方法下 L2 正则不等于 weight decay）
+- Zhang 等，[Why Transformers Need Adam: A Hessian Perspective](https://arxiv.org/abs/2402.16788)，arXiv 2402.16788，2024-02（NeurIPS 2024）（第 3.1 节块异质性，第 3.2 节构造实验，第 3.4 节 JS 距离与表 1）
+- Kunstner 等，[Noise Is Not the Main Factor Behind the Gap Between SGD and Adam on Transformers, but Sign Descent Might Be](https://arxiv.org/abs/2304.13960)，arXiv 2304.13960，2023-04（摘要：全量 batch 下差距仍在，batch 越大 Adam 越好）
+- Hoffmann 等，[Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556)，arXiv 2203.15556，2022-03（式 10 拟合式，附录 B 与图 A1 cosine 周期长度，附录 D 单 epoch）
+- Hägele 等，[Scaling Laws and Compute-Optimal Training Beyond Fixed Training Durations](https://arxiv.org/abs/2405.18392)，arXiv 2405.18392，2024-05（v3 2024-10）（第 3.2 节常数学习率加 cooldown、20% cooldown 饱和、cooldown 时 loss 突降）
+- Chowdhery 等，[PaLM: Scaling Language Modeling with Pathways](https://arxiv.org/abs/2204.02311)，arXiv 2204.02311，2022-04（第 5.1 节 loss 尖峰与回滚跳批）
 - Jordan 等，[Muon: An optimizer for hidden layers in neural networks](https://kellerjordan.github.io/posts/muon/)，博客，2024-12-08（Newton-Schulz 系数、哪些参数用 Muon、FLOPs 开销）
 - Liu 等，[Muon is Scalable for LLM Training](https://arxiv.org/abs/2502.16982)，arXiv 2502.16982，2025-02（2.2 节 weight decay 与更新 RMS 对齐、引理 1、式 4，2.3 节 Distributed Muon 与显存、通信）
 - Kimi Team，[Kimi K2: Open Agentic Intelligence](https://arxiv.org/abs/2507.20534)，arXiv 2507.20534，2025-07（2.1 节 MuonClip 与 QK-Clip、算法 1）

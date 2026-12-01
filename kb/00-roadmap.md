@@ -34,33 +34,33 @@ flowchart TB
 
 目录编号是章节的固定 ID，发布后不改，所以和阅读顺序不一致。阅读顺序以下表为准，和 [core.json](core/core.json) 一致；学习教练也按这个顺序排计划。时间按一般水平估计，不含复习。
 
-**通用层**（[索引](core/README.md)，16 章，合计 2730 分钟）
+**通用层**（[索引](core/README.md)，16 章，合计 2810 分钟）
 
 | 顺序 | 章节 | 分钟 |
 |---|---|---|
-| 1 | [01 LLM 与 Transformer 基础](core/01-llm-foundations/README.md) | 270 |
+| 1 | [01 LLM 与 Transformer 基础](core/01-llm-foundations/README.md) | 275 |
 | 2 | [15 GPU 与性能基础](core/15-gpu-performance/README.md) | 170 |
-| 3 | [02 Agent 架构与设计模式](core/02-agent-architecture/README.md) | 150 |
+| 3 | [02 Agent 架构与设计模式](core/02-agent-architecture/README.md) | 160 |
 | 4 | [03 Prompt 与 Context Engineering](core/03-prompt-context/README.md) | 150 |
-| 5 | [04 工具调用、MCP 与 Skills](core/04-tool-use-mcp/README.md) | 150 |
+| 5 | [04 工具调用、MCP 与 Skills](core/04-tool-use-mcp/README.md) | 165 |
 | 6 | [05 规划与推理](core/05-planning-reasoning/README.md) | 170 |
-| 7 | [06 记忆系统](core/06-memory/README.md) | 150 |
-| 8 | [07 RAG、搜索与 Deep Research](core/07-rag-search/README.md) | 180 |
+| 7 | [06 记忆系统](core/06-memory/README.md) | 160 |
+| 8 | [07 RAG、搜索与 Deep Research](core/07-rag-search/README.md) | 200 |
 | 9 | [14 Embedding 与向量检索基础](core/14-embedding-retrieval/README.md) | 150 |
 | 10 | [08 多 Agent 系统](core/08-multi-agent/README.md) | 150 |
 | 11 | [09 评测与 Benchmark](core/09-evaluation/README.md) | 150 |
 | 12 | [10 安全与可靠性](core/10-safety-reliability/README.md) | 150 |
 | 13 | [16 数据工程：清洗、去重、去污染与标注质量](core/16-data-engineering/README.md) | 180 |
-| 14 | [11 后训练入门：SFT 与偏好优化](core/11-post-training-basics/README.md) | 180 |
+| 14 | [11 后训练入门：SFT 与偏好优化](core/11-post-training-basics/README.md) | 190 |
 | 15 | [12 强化学习入门：从策略梯度到 PPO](core/12-rl-basics/README.md) | 200 |
-| 16 | [13 Agent 系统设计方法](core/13-system-design/README.md) | 180 |
+| 16 | [13 Agent 系统设计方法](core/13-system-design/README.md) | 190 |
 
 **垂类层**：每个方向内部按目录编号顺序读。章节、分钟数、面试频率和前置章节见各方向索引页。
 
 | 方向 | 索引 | 前置章节 | 章数 | 小时 |
 |---|---|---|---|---|
-| training | [training/README.md](tracks/training/README.md) | core/01、11、12、09 | 9 | 27.5 |
-| harness | [harness/README.md](tracks/harness/README.md) | core/02、03、04、09 | 8 | 22.5 |
+| training | [training/README.md](tracks/training/README.md) | core/01、11、12、09 | 9 | 28.1 |
+| harness | [harness/README.md](tracks/harness/README.md) | core/02、03、04、09 | 8 | 22.9 |
 | evaluation | [evaluation/README.md](tracks/evaluation/README.md) | core/02、09 | 6 | 16 |
 | inference | [inference/README.md](tracks/inference/README.md) | core/01 | 8 | 22 |
 
@@ -94,16 +94,16 @@ flowchart TB
 
 | 部分 | 数量 | 题数 | 说明 |
 |---|---|---|---|
-| 通用层 | 16 章 | 164 | 所有方向都要学 |
-| training | 9 章 | 89 | |
-| harness | 8 章 | 90 | |
+| 通用层 | 16 章 | 172 | 所有方向都要学 |
+| training | 9 章 | 93 | |
+| harness | 8 章 | 92 | |
 | evaluation | 6 章 | 64 | |
 | inference | 8 章 | 75 | |
 | [系统设计整题](design/README.md) | 8 道 | 63 道追问题 | 每道带评分要点，学习教练按方向排进计划 |
-| [手撕题](coding/README.md) | 28 道 | 28 | 模型侧 18 道，工程侧 10 道 |
+| [手撕题](coding/README.md) | 34 道 | 34 | 模型侧 24 道，工程侧 10 道 |
 | [论文精读](papers/README.md) | 13 篇 | 不出题 | 从相关章节的资料列表链接过来 |
 | [面试方法](method/README.md) | 4 篇 | 不出题 | 示例都是虚构的 |
 
-知识章按技术文档标准写：原理从定义推导，配可运行的最小实现（只用标准库和 numpy，结尾用 assert 验证正文的结论或数字）、数值例子、常见坑（现象、原因、排查、处理）和对比取舍。每章约 600–1400 行，按一般水平估计学完全部知识章约 133.5 小时（不含复习）。
+知识章按技术文档标准写：原理从定义推导，配可运行的最小实现（只用标准库和 numpy，结尾用 assert 验证正文的结论或数字）、数值例子、常见坑（现象、原因、排查、处理）和对比取舍。每章约 600–1400 行，按一般水平估计学完全部知识章约 136 小时（不含复习）。
 
 可信度方面能保证的是：每条结论都给出出处，引用论文时写到章节或图表编号；变化快的官方文档（SDK、协议、价格）标注了查阅日期；跨章共用的数字（如 H100 带宽、KV Cache 大小）由 `tools/check_facts.py` 机器检查是否一致，正文代码由 `tools/run_snippets.py` 逐段运行。脚本不检查内容是否与原文一致，仍可能有错。发现错误或过时内容，欢迎按 [CONTRIBUTING](../CONTRIBUTING.md) 提交修正。

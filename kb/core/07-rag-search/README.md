@@ -1,6 +1,6 @@
 # RAG、搜索与 Deep Research
 
-> 层级：通用层 · 预计 180 分钟 · 题目：[questions.md](questions.md)
+> 层级：通用层 · 预计 200 分钟 · 题目：[questions.md](questions.md)
 > 前置：[04 工具调用、MCP 与 Skills](../04-tool-use-mcp/README.md)、[05 规划与推理](../05-planning-reasoning/README.md)
 
 ## 1 这一章解决什么问题
@@ -52,7 +52,7 @@ flowchart LR
 
 | 环节 | 常见失败 | 表现 | 本章位置 |
 |---|---|---|---|
-| 解析 | 表格、PDF 版面、扫描件解析错 | 检索到了也读不懂 | 第 12 节 |
+| 解析 | 表格、PDF 版面、扫描件解析错 | 检索到了也读不懂 | 第 3.3、12 节 |
 | 切块 | 一个完整意思被切断；块里缺上下文 | 召回的块“看起来相关但答不了” | 第 3 节 |
 | 嵌入 | 专有名词、编号、代码在向量空间里区分不开 | 搜“错误码 E1023”召回一堆别的错误码 | 第 4.2 节 |
 | 召回 | 用户问法和文档写法差别大 | 相关文档没进候选集 | 第 4、6 节 |
@@ -189,6 +189,82 @@ assert recall_at_1(fixed_overlap(8, 2)) < 1.0
 成本靠 prompt 缓存控制：整篇文档缓存一次，为每个块生成说明时复用。文章在“800 token 的块、8K token 的文档、50 token 的指令、每块 100 token 的上下文”的假设下，算出一次性成本为每百万文档 token 1.02 美元（2024-09 的价格）。文章还建议：知识库小于 20 万 token（约 500 页）时，可以不做 RAG，直接全放进 prompt。
 
 切块大小没有通用最优值。DPR 把维基百科切成不重叠的 100 词段落，并报告重叠切分没有带来好处；这是它在自己数据上的结论，不能直接搬。要在自己的数据上，固定其他环节，只换切块方式和大小，用检索评测集比 Recall@k。
+
+### 3.3 复杂文档：表格、附件和版面结构
+
+**问题**：合同、财报、产品手册里有表格、多级标题、附件和扫描页。直接抽成纯文本再切块，会出现第 12 节第 1 条的现象：表头和数值分家、多栏串栏、附件里的条款不知道属于哪份主文件。答案即使对了，也指不回原文的哪一页、哪一格。
+
+**原则**：解析时保留结构，切块时把结构写进块里，块上带定位元数据，引用时用元数据指回原文。
+
+1. **解析成带类型的元素，而不是一串文字**。Docling（Auer 等，arXiv 2408.09869，2024）的流水线是一个例子：第 3.2 节用版面分析模型预测每页元素的框和类别（段落、标题、图注、图、表格），再用 TableFormer 恢复表格的行列结构、表头和合并单元格，结果映射回 PDF 里的文字单元，避免对表格图像重新识别文字；第 3.3 节把结果装配成一个定义好的文档类型，并做阅读顺序修正、图和图注配对。它可以导出 JSON 和 Markdown；附录说明合并单元格在 Markdown 里按列重复，JSON 保留每个单元格的跨行跨列信息。扫描件走 OCR，第 3.2 节报告 CPU 上每页可能超过 30 秒，这是建索引成本里要单独估的一项。
+2. **表格按行切，每行带表头**。一行数值单独成块时，前面加上表名和列名，检索“X200 的保修期”才能命中“型号 = X200，保修期 = 两年”这一行。很大的表另存一份结构化数据，给慢路径一个表格查询工具，不硬塞进向量索引。
+3. **块前加结构路径**。和第 3.1 节一样，块前写“文件名 > 附件 3 > 第 2 节 > 表 4”。附件要记它属于哪份主文件，否则检索到附件条款时不知道它的生效范围。
+4. **块上带定位元数据**。至少有文档 ID、版本、页码、元素类型、结构路径，表格行再带行号。这些字段不进向量，存在块的元数据里，生成时随块一起放进上下文，引用时原样带出来。
+
+**引用怎么指回原位**。Anthropic 的 [Citations](https://platform.claude.com/docs/en/build-with-claude/citations) 文档（2026-12 查阅）给了三种定位方式，可以当作设计参考：纯文本文档按句切分，引用给出字符区间（从 0 计，右端不含）；PDF 抽文字后按句切分，引用给出页码区间（从 1 计，右端不含），图片里的内容不能引用；自定义内容文档不再切分，引用给出块下标区间（从 0 计，右端不含）。自己做 RAG 时，第三种最实用：把每个检索块作为一个内容块传入，引用回来的下标就能查到块的元数据，再映射到页码和表格行。
+
+下面的代码把一份带表格和附件的文档切成块，验证两件事：按行加表头的块能被检索到；答案引用的块能映射回页码和行号。
+
+```python
+from collections import Counter
+import math
+
+# 一份虚构的产品手册：正文一段、一张保修表、一个附件。解析器已经给出元素类型、页码和结构路径
+doc = {
+    "doc_id": "manual-v3",
+    "elements": [
+        {"type": "para", "page": 1, "path": "手册 > 第 1 节 保修", "text": "保修期 以 下表 为准 。"},
+        {"type": "table", "page": 2, "path": "手册 > 第 1 节 保修 > 表 1",
+         "header": ["型号", "保修期", "电池 保修"],
+         "rows": [["X100", "一年", "六个月"], ["X200", "两年", "一年"]]},
+        {"type": "para", "page": 7, "path": "手册 > 附件 A 延保条款", "text": "延保 需 在 购买 后 30 天 内 登记 。"},
+    ],
+}
+
+def chunk(doc, header_per_row=True):
+    chunks = []
+    for el in doc["elements"]:
+        meta = {"doc_id": doc["doc_id"], "page": el["page"], "path": el["path"], "type": el["type"]}
+        if el["type"] == "table":
+            for r, row in enumerate(el["rows"]):
+                if header_per_row:   # 每行带上表头：“型号 X100 保修期 一年 ……”
+                    text = " ".join(f"{h} {v}" for h, v in zip(el["header"], row))
+                else:                # 对照：表格被拉平，只有数值
+                    text = " ".join(row)
+                chunks.append({"text": el["path"].replace(">", " ") + " " + text, "meta": dict(meta, row=r)})
+        else:
+            chunks.append({"text": el["path"].replace(">", " ") + " " + el["text"], "meta": meta})
+    return chunks
+
+def search(chunks, query):
+    """词重叠打分，带一个简单的 IDF，只用来演示"""
+    df = Counter(w for c in chunks for w in set(c["text"].split()))
+    n = len(chunks)
+    def score(c):
+        words = set(c["text"].split())
+        return sum(math.log(1 + n / df[w]) for w in query.split() if w in words)
+    return max(range(n), key=lambda i: score(chunks[i]))
+
+good, flat = chunk(doc, True), chunk(doc, False)
+
+# 1) 按行加表头：“X200 保修期”命中 X200 那一行，块里同时有型号和保修期
+i = search(good, "X200 保修期")
+assert good[i]["meta"]["row"] == 1 and "保修期 两年" in good[i]["text"]
+
+# 2) 拉平的表格块里没有“保修期”这个词，查询只能靠“X200”匹配，块里看不出“两年”是哪一列
+j = search(flat, "X200 保修期")
+assert "保修期 两年" not in flat[j]["text"]
+
+# 3) 引用回溯：答案引用的是第 i 个块（自定义内容文档的块下标），用元数据映射回原位
+cite = {"start_block_index": i, "end_block_index": i + 1}   # 右端不含，和 Citations 文档的约定一致
+src = [good[k]["meta"] for k in range(cite["start_block_index"], cite["end_block_index"])]
+assert src == [{"doc_id": "manual-v3", "page": 2, "path": "手册 > 第 1 节 保修 > 表 1", "type": "table", "row": 1}]
+
+# 4) 附件的块带着结构路径，检索到它时知道它属于哪份手册、哪个附件
+k = search(good, "延保 登记")
+assert good[k]["meta"]["page"] == 7 and "附件 A" in good[k]["meta"]["path"]
+print("ok")
+```
 
 ## 4 混合检索与融合
 
@@ -722,7 +798,88 @@ Search-R1 的训练细节（多轮 rollout、检索 token 的 loss mask、奖励
 
 **另一种选择：让 Agent 直接搜文件**。编程助手常用 grep、读文件这类工具代替向量检索：代码里的标识符精确，文件结构清楚，而且代码一直在变，索引容易过时。代价是每次搜索都要多轮工具调用。
 
-**GraphRAG**（Edge 等，2024-04）解决的是另一类问题：“这批文档的主要主题是什么”这种全局问题，答案不在任何一个段落里。做法是用模型从文档中抽取实体关系图，按社区预先写摘要，查询时各社区摘要分别生成部分答案再汇总。代价是建图成本高，文档更新时要重建。
+### 7.1 GraphRAG：答案不在任何一个段落里的问题
+
+**问题**：“这批访谈里大家最关心哪几件事”“这一年的新闻里有哪些主要主题”。这类问题要综合整个语料，Edge 等（arXiv 2404.16130，2024-04）把它叫作 sensemaking 问题，本质上是面向查询的摘要，不是检索。向量 RAG 取回 top-k 个块，只能看到语料的一小角；论文第 1 节也承认，答案集中在少数记录里的问题，向量 RAG 效果很好。
+
+**建索引**（论文第 3.1 节）：
+
+1. 文档切成文本块（第 4.1.1 节用 600 token 的块、100 token 重叠）。块越长调用越少，但抽取的召回下降：附录 A.2 报告 600 token 的块抽到的实体引用几乎是 2400 token 的两倍。
+2. 模型从每个块里抽实体和关系（可选抽 claim）。
+3. 同一实体、同一关系的多次描述聚合成一段摘要，关系重复出现的次数作为边权。
+4. 在图上用 Leiden 算法做层次社区检测，在每个社区里递归找子社区，直到叶子社区。
+5. 为每个社区写一份报告式的摘要。高层社区装不下全部元素摘要时，用更短的子社区摘要代替。
+
+**查询**（第 3.1.6 节，全局问题的 map-reduce）：社区摘要随机打乱、按固定 token 数分组；每组并行生成一个部分答案，同时给出 0 到 100 的有用度分，0 分的丢掉；剩下的按分数从高到低放进新的上下文，装满为止，再写最终答案。层级 C0 到 C3 从根到叶，C0 社区最少、摘要最短。
+
+**论文报告的结果和代价**：评测问题是按人物和任务生成的全局问题，每个数据集 125 道，用模型评委比较全面性、多样性、赋能性，以及作为对照的直接性（第 3.2、3.3 节）。第 5.1 节报告，所有社区层级在全面性和多样性上都胜过向量 RAG；向量 RAG 的回答最直接，论文指出直接性和全面性、多样性本来就此消彼长。成本上，表 2 显示根层级 C0 每次查询需要的 token 比直接对原文做 map-reduce 摘要少 9 到 43 倍；建索引要逐块调用模型，第 4.1.3 节报告 Podcast 数据集用 gpt-4-turbo 建索引花了 281 分钟。
+
+[GraphRAG 官方文档](https://microsoft.github.io/graphrag/query/overview/)（2026-12 查阅）把查询分成四种：global 在全部社区报告上做 map-reduce，适合要理解整个数据集的问题，文档说它很耗资源；local 把图里和问题相关的实体、关系与原文块结合起来，适合问具体实体的问题；DRIFT 在 local 的基础上引入社区信息，把问题细化成追问；basic 是一个普通的向量 RAG，便于对比。
+
+**什么时候值得**（工程判断）：
+
+| 问题类型 | 选什么 | 理由 |
+|---|---|---|
+| 答案在一两个段落里（条款、参数、步骤） | 向量 RAG 或混合检索 | 便宜、直接，GraphRAG 的建图成本换不来收益 |
+| 问一个实体和它的关系（某供应商和哪些项目有关） | GraphRAG 的 local，或在检索结果上补实体关系 | 图把分散在多个块里的关系连起来 |
+| 问整个语料的主题、趋势、共识和分歧 | GraphRAG 的 global | top-k 看不到全貌 |
+| 语料频繁更新、要求实时 | 慎用 | 抽取和社区摘要都要随语料重算，成本和延迟要先估 |
+
+下面的代码用标准库模拟这条链路：一个小的实体共现图，用标签传播代替 Leiden 找社区，社区摘要做 map-reduce。它验证的是结构上的结论：全局问题要看到所有社区，top-k 只看到一部分。
+
+```python
+from collections import Counter, defaultdict
+
+# 已经从块里抽好的实体关系（边权 = 这对实体在多少个块里一起出现）。两个主题：电池问题、物流延误
+edges = {("电池", "续航"): 3, ("电池", "发热"): 2, ("续航", "发热"): 1,
+         ("物流", "延误"): 3, ("物流", "仓库"): 2, ("延误", "仓库"): 1,
+         ("发热", "仓库"): 1}   # 一条弱的跨主题边
+graph = defaultdict(dict)
+for (a, b), w in edges.items():
+    graph[a][b] = graph[b][a] = w
+
+# 1) 社区检测：加权标签传播（Leiden 的替身）。按固定顺序更新，结果确定
+label = {v: v for v in graph}
+for _ in range(10):
+    changed = False
+    for v in sorted(graph):
+        score = Counter()
+        for u, w in graph[v].items():
+            score[label[u]] += w
+        best = max(sorted(score), key=lambda l: score[l])
+        if best != label[v]:
+            label[v], changed = best, True
+    if not changed:
+        break
+communities = defaultdict(set)
+for v, l in label.items():
+    communities[l].add(v)
+groups = sorted(sorted(c) for c in communities.values())
+assert groups == [["仓库", "延误", "物流"], ["发热", "电池", "续航"]]   # 弱边没有把两个主题合并
+
+# 2) 社区摘要（真实系统由模型写报告；这里取社区内权重最高的边）
+def summary(c):
+    inner = [(w, a, b) for (a, b), w in edges.items() if a in c and b in c]
+    w, a, b = max(inner)
+    return f"{a}-{b}"
+summaries = [summary(set(c)) for c in groups]
+
+# 3) map-reduce：每份摘要给出部分答案和 0~100 的有用度，0 分丢掉，按分数从高到低拼成最终答案
+def map_step(s, question):
+    helpful = 80 if question == "用户主要在抱怨什么" else 0
+    return (helpful, s)
+partial = [map_step(s, "用户主要在抱怨什么") for s in summaries]
+final = [s for h, s in sorted(partial, reverse=True) if h > 0]
+assert len(final) == 2   # 全局问题的答案覆盖两个主题
+
+# 4) 对照：向量 RAG 只取 top-1 块，只看到一个主题
+chunks = ["电池 续航 短", "电池 发热", "物流 延误 三天", "仓库 延误"]
+q = "电池 续航 物流"
+top1 = max(chunks, key=lambda c: len(set(c.split()) & set(q.split())))
+topics_seen = {g[0] for g in groups if set(g) & set(top1.split())}
+assert len(topics_seen) == 1
+print(summaries, final)
+```
 
 ## 8 Deep Research
 
@@ -1093,6 +1250,8 @@ assert round(ndcg(fused, 3), 4) == 0.9197          # (1 + 1/log2 4) / (1 + 1/log
 - [ ] 写出 ColBERT 的 MaxSim，说出它的存储代价
 - [ ] 写出 RRF 公式，说出 k 的作用和为什么不能直接把两路分数相加
 - [ ] 用一个例子说明固定长度切块怎么丢掉跨块的指代
+- [ ] 说出带表格和附件的文档在解析、切块、元数据、引用四步各保留什么，答案怎么指回页码和表格行
+- [ ] 画出 GraphRAG 的建索引和全局查询流程，说出它和向量 RAG 各适合什么问题
 - [ ] 说出 HyDE、IRCoT、Self-RAG、CRAG 各解决什么问题
 - [ ] 说出 Lost in the Middle 的结论和上下文排布的做法
 - [ ] 画出 Deep Research 的流程，说出四类停止条件
@@ -1115,7 +1274,10 @@ assert round(ndcg(fused, 3), 4) == 0.9197          # (1 + 1/log2 4) / (1 + 1/log
 - Yan 等，[Corrective Retrieval Augmented Generation](https://arxiv.org/abs/2401.15884)，arXiv 2401.15884，2024-01
 - Li 等，[Search-o1: Agentic Search-Enhanced Large Reasoning Models](https://arxiv.org/abs/2501.05366)，arXiv 2501.05366，2025-01
 - Jin 等，[Search-R1: Training LLMs to Reason and Leverage Search Engines with Reinforcement Learning](https://arxiv.org/abs/2503.09516)，arXiv 2503.09516，2025-03
-- Edge 等，[From Local to Global: A Graph RAG Approach to Query-Focused Summarization](https://arxiv.org/abs/2404.16130)，arXiv 2404.16130，2024-04
+- Edge 等，[From Local to Global: A Graph RAG Approach to Query-Focused Summarization](https://arxiv.org/abs/2404.16130)，arXiv 2404.16130，2024-04（核对 v2：第 3.1 节流水线、第 3.3 节评测维度、第 4.1 节块大小和建索引耗时、第 5.1 节与表 2、附录 A.2）
+- Microsoft，[GraphRAG Query overview](https://microsoft.github.io/graphrag/query/overview/)，官方文档，2026-12 查阅（global、local、DRIFT、basic 四种查询）
+- Auer 等，[Docling Technical Report](https://arxiv.org/abs/2408.09869)，arXiv 2408.09869，2024-08（第 3.2 节版面分析和 TableFormer、第 3.3 节装配与导出、OCR 耗时）
+- Anthropic，[Citations](https://platform.claude.com/docs/en/build-with-claude/citations)，官方文档，2026-12 查阅（字符区间、页码区间、内容块下标三种定位）
 - Anthropic，[How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)，2025-06-13
 - Liu 等，[Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172)，arXiv 2307.03172，2023-07
 - Es 等，[Ragas: Automated Evaluation of Retrieval Augmented Generation](https://arxiv.org/abs/2309.15217)，arXiv 2309.15217，2023-09

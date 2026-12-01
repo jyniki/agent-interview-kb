@@ -1,6 +1,6 @@
 # 模型网关、流式、缓存与熔断降级
 
-> 层级：垂类 · harness · 预计 150 分钟 · 题目：[questions.md](questions.md)
+> 层级：垂类 · harness · 预计 170 分钟 · 题目：[questions.md](questions.md)
 > 前置：[core/10 安全与可靠性](../../../core/10-safety-reliability/README.md)（重试、幂等、熔断、降级的概念）、[04 工具注册、路由、并发与错误恢复](../04-tool-orchestration/README.md)（重试只放一层、超时与取消）
 
 ## 1 这一章解决什么问题
@@ -18,6 +18,8 @@ Agent 一次任务要调几十次模型。模型服务会限流、过载、偶�
 - 从误跳闸率和检测延迟两头推出熔断窗口和阈值怎么定，用模拟比较“有熔断”和“只缩短首字超时”；
 - 写出按 WHATWG 规则的 SSE 解析器，处理任意切分、断流、半截工具参数，并构造续写请求；
 - 用一组数字算清语义缓存的命中率、错误命中率和盈亏点；
+- 说出异步网关里同步调用为什么会卡住所有流，怎么发现、怎么修；
+- 处理同一会话的并发写：按会话串行、版本号条件写、幂等键，以及多实例时各自的局限；
 - 用 Little 定律和四项 token 计量做一次容量和成本估算。
 
 **本章符号**（后文沿用）：
@@ -1025,12 +1027,264 @@ Little 定律说系统里同时在处理的请求数 = 到达率 × 平均停留
 
 **计量要能对账**：每次调用按租户、任务、模型记下未缓存输入、缓存写、缓存读、输出四个数和单价版本。注意 `input_tokens` 只是最后一个缓存断点之后的部分，总输入 = `cache_read_input_tokens` + `cache_creation_input_tokens` + `input_tokens`。按任务汇总才能回答“一个任务平均花多少钱”，这是定价和预算的依据。成本统计的 Trace 设计见 [06](../06-tracing-replay/README.md)。
 
-## 9 数值例子
+## 9 异步网关里的阻塞调用与同一会话的并发写
+
+网关和 Runtime 常用 asyncio 这类单线程事件循环写，一个进程同时挂着几百路流。这种结构有两个特有的坑：一次同步调用会卡住所有流；同一个会话的两个请求会在 `await` 处交错，把历史写坏。
+
+### 9.1 一次同步调用为什么卡住所有流
+
+事件循环在一个线程里轮流跑所有任务，任务只有在 `await` 时才让出。Python 官方文档的说法是：一个 Task 在事件循环里运行时，同一线程里的其他 Task 都不能运行；阻塞代码不应直接调用，例如一个函数做 1 秒的计算，所有并发的 Task 和 IO 都会被推迟 1 秒（asyncio 文档 *Developing with asyncio*，2026-12 查阅）。
+
+网关里最常见的来源不是计算，而是“看起来很普通”的同步调用：同步版的模型 SDK、同步数据库驱动、`requests`、同步的 Redis 客户端、读大文件、网络日志处理器（文档同一页也提醒，网络日志可能阻塞事件循环）。它们写在 `async def` 里照样能跑，单测也能过，只在并发时出问题。
+
+现象有三个特点：
+
+- 卡顿是全局的。一个请求慢，同一进程里所有流的 token 间隔一起变大，和那些请求自己的上游无关；
+- 卡顿是串行累加的。k 个请求各做一次 t 秒的同步调用，事件循环被占住约 k·t 秒，而不是 t 秒；
+- 首字超时和心跳会被误触发。定时器也要等事件循环空下来才能跑，第 5.3 节的首字超时在阻塞期间不会准时触发，SSE 保活注释行也发不出去，中间代理可能因此断开连接。
+
+**怎么发现**：
+
+- 调试模式。官方文档列了四种打开方式：环境变量 `PYTHONASYNCIODEBUG=1`、Python 开发模式、`asyncio.run(..., debug=True)`、`loop.set_debug()`。打开后，执行超过 100 毫秒的回调会被记日志，阈值由 `loop.slow_callback_duration` 设（单位秒）。日志走名为 `asyncio` 的 logger。调试模式有额外开销，适合在压测和预发环境开。
+- 事件循环延迟。这一条是工程做法，不是文档内容：起一个后台任务，每隔固定间隔 `await asyncio.sleep(d)`，记下实际间隔减去 d 的差，作为指标上报。平时接近 0，出现同步调用时会跳到阻塞时长。它在生产上开销很小，可以常开。
+- 按进程看 token 间隔。同一进程所有流的 TPOT 同时变大，而上游的 TPOT 没变，基本就是本地阻塞。
+
+**怎么修**：
+
+| 做法 | 适合 | 注意 |
+|---|---|---|
+| 换异步客户端 | 模型 SDK、数据库、HTTP、Redis 都有异步版时 | 首选；连接池按异步版的方式配 |
+| `asyncio.to_thread(func, ...)` | 没有异步版的同步 IO | 3.9 起提供，在单独线程里运行并传递 `contextvars`；文档说明受 GIL 限制，通常只适合 IO 密集的函数 |
+| `loop.run_in_executor(executor, func)` | 要自己控制线程池大小，或用进程池跑 CPU 密集的活 | 传 `ThreadPoolExecutor` 或 `ProcessPoolExecutor`；进程池要求参数能序列化 |
+| 单独的 worker 池或服务 | 重计算（大文档解析、本地分词、嵌入）| 网关只做 IO，计算放到别的进程，用队列或 RPC 交接 |
+
+线程池不是无限的。`ThreadPoolExecutor` 不指定 `max_workers` 时，3.13 起默认是 `min(32, (os.process_cpu_count() or 1) + 4)`（`concurrent.futures` 文档，2026-12 查阅）。下面是推理：如果每个请求都往同一个池里丢一个慢调用，并发一高，池就满了，后来的调用在池里排队，事件循环虽然不卡了，请求照样慢。所以慢的同步依赖要给单独的、有上限的池，并对它做超时和第 5 节的熔断。另外，`concurrent.futures` 文档写明，正在运行的 future 不能取消；所以取消等待 `to_thread` 的协程只是不再等它，已经在线程里跑起来的函数会跑完。和第 6.5 节说的“取消要传到底”一样，慢调用要靠它自己的超时停下来。
+
+### 9.2 实现：一次同步调用拖慢另一路流
+
+```python
+# 一次同步调用卡住整个事件循环，asyncio.to_thread 把它挪到线程里。只用标准库。
+import asyncio
+import logging
+import time
+
+BLOCK = 0.2      # 一次同步调用（假装是同步 SDK 或同步数据库驱动）耗时 200 毫秒
+TICK = 0.01      # 另一路流每 10 毫秒推一个 token
+
+
+def sync_call():
+    time.sleep(BLOCK)        # 阻塞整个线程；换成任何同步 IO 都一样
+    return "ok"
+
+
+async def stream(n, gaps):
+    """另一路并发的流式响应：记录相邻两次推送之间的间隔。"""
+    last = time.perf_counter()
+    for _ in range(n):
+        await asyncio.sleep(TICK)
+        now = time.perf_counter()
+        gaps.append(now - last)
+        last = now
+
+
+async def handler(mode):
+    if mode == "blocking":
+        return sync_call()                       # 错：在事件循环线程里直接调
+    return await asyncio.to_thread(sync_call)    # 对：放到线程池，事件循环继续跑别的任务
+
+
+async def serve(mode, k=3):
+    """k 个请求各做一次同步调用，同时有一路流在推 token。"""
+    gaps = []
+    t0 = time.perf_counter()
+    s = asyncio.create_task(stream(30, gaps))
+    results = await asyncio.gather(*(handler(mode) for _ in range(k)))
+    elapsed = time.perf_counter() - t0
+    await s
+    return results, elapsed, max(gaps)
+
+
+# 1) 直接调：三个同步调用串行执行，总耗时至少 3 × 200 毫秒；这段时间里流一个 token 都推不出去
+r, elapsed_b, gap_b = asyncio.run(serve("blocking"))
+assert r == ["ok"] * 3
+assert elapsed_b >= 3 * BLOCK                  # sleep 只会多睡不会少睡，下界是紧的
+assert gap_b >= 3 * BLOCK - 0.01               # 流的最大间隔约等于三次阻塞之和，而不是 10 毫秒
+
+# 2) to_thread：三个调用在线程里并行，流照常每 10 毫秒推一次
+r, elapsed_t, gap_t = asyncio.run(serve("to_thread"))
+assert r == ["ok"] * 3
+assert BLOCK <= elapsed_t < 2 * BLOCK, elapsed_t   # 下界是一次阻塞；上界留余量，机器忙时也稳定
+assert gap_t < BLOCK / 2, gap_t                    # 流不再被卡住
+
+# 3) 调试模式：执行超过 slow_callback_duration 的回调会被名为 asyncio 的 logger 记下来
+records = []
+
+
+class Collect(logging.Handler):
+    def emit(self, record):
+        records.append(record.getMessage())
+
+
+log = logging.getLogger("asyncio")
+collector = Collect()
+log.addHandler(collector)
+
+
+async def main_debug():
+    asyncio.get_running_loop().slow_callback_duration = 0.05   # 文档默认 100 毫秒
+    sync_call()                                                # 一次 200 毫秒的阻塞
+
+
+asyncio.run(main_debug(), debug=True)
+log.removeHandler(collector)
+assert any("took" in m for m in records), records   # 日志形如 "Executing <Task ...> took 0.2xx seconds"
+```
+
+第 1 步和第 2 步的差别就是 9.1 节的结论：阻塞是串行累加的，而且卡住的是别的请求。第 3 步说明调试模式能把这种调用找出来，日志里带着是哪个任务。
+
+### 9.3 同一会话的并发写
+
+**问题**。用户连发两条消息、客户端超时后重发、前端两个标签页开着同一个对话，都会让同一个会话同时有两个请求在跑。每个请求都是“读历史 → 调模型 → 把新的一轮追加回去”。模型调用要几秒，两个请求在这里交错：都读到同一份旧历史，各自追加，后写的覆盖先写的，丢掉一整轮。更糟的情况是两轮的消息交错写进历史，`tool_use` 和 `tool_result` 不再紧挨着，下一次请求直接报错（见 [01 第 2 节](../01-loop-and-harness/README.md#2-最小-loop-与它缺的东西)）。
+
+这是典型的“读 - 改 - 写”竞争。AWS 的 DynamoDB 文档说得很清楚：单次写本身是原子的，需要并发控制的是应用先读一个值、再根据读到的值写回去的情况，因为读和写之间别人可能改了它（*Best practices for handling concurrent updates in DynamoDB*，2026-12 查阅）。
+
+**做法一：按会话串行**。单实例内，给每个会话 ID 一把锁或一个队列，同一会话的请求排队，不同会话照常并发。`asyncio.Lock` 是协程用的互斥锁，不是线程安全的；文档写明获取是公平的，先等的先拿到（asyncio 同步原语文档，2026-12 查阅）。所以同一会话的消息按到达顺序处理。锁表要清理，否则每个会话留一把锁会慢慢涨内存。
+
+**做法二：乐观并发**。会话记录带一个版本号，读的时候记下版本，写的时候带条件“版本还是我读到的那个才写，写入时加一”。版本不对说明别人先写了，这次写失败，重新读、基于新历史重做。DynamoDB 文档把它叫乐观锁：假设冲突少，允许并发访问，在写入时用条件写检测冲突，冲突时写失败、应用可以重试；适合冲突少、重试便宜的场景。对 Agent 来说“重试”意味着再调一次模型，并不便宜，所以乐观并发更适合当兜底，检测漏网的冲突，而不是当主要手段。
+
+**做法三：幂等键**。客户端超时重发的是同一条消息，不该当成两轮。客户端给每条用户消息生成一个唯一的键，网关按“会话 ID + 键”去重：第一次正常处理并存下结果，再来同一个键就直接返回存下的结果（流式的话，按第 6.5 节从事件缓冲续传）。Stripe 的 API 文档给了一套可参考的规则：键由客户端生成，建议用 V4 UUID；同一个键的重试返回第一次保存的状态码和响应体，包括 500；参数和第一次不同时直接报错，防止误用；键至少保留 24 小时后可以清理（*Idempotent requests*，2026-12 查阅）。幂等键只解决“同一条消息发两次”，解决不了“两条不同的消息同时到”，后者还是要靠做法一或二。
+
+**多个网关实例**。下面是工程推理，没有对应的官方规范。进程内的锁只管本进程，同一会话的两个请求被负载均衡分到两个实例时就失效了。三种办法：
+
+| 办法 | 怎么做 | 代价 |
+|---|---|---|
+| 按会话 ID 粘性路由 | 负载均衡按会话 ID 做一致性哈希，同一会话总到同一实例，实例内用锁 | 扩缩容或实例故障时会话会换实例，切换瞬间仍可能有两个实例同时处理；所以存储侧仍要有版本检查兜底 |
+| 分布式锁 | 在 Redis 等共享存储上按会话 ID 加带租期的锁 | 多一次往返；持锁的进程卡住超过租期，锁会被别人拿走，两边都以为自己持锁 |
+| 存储侧条件写 | 每次写回都带版本号检查（做法二） | 冲突时要重跑一轮模型调用 |
+
+分布式锁的那个问题有现成的分析。Martin Kleppmann 在 *How to do distributed locking*（2016-02-08）里指出，持锁的客户端可能因为 GC 停顿等原因停住，停住的时间超过租期后它并不知道锁已经过期，醒来后照样写；他的结论是不能对时间做任何假设。他给的办法是 fencing token：锁服务每次授予锁时发一个单调递增的数，客户端每次写存储都带上，存储拒绝比见过的更小的数。在会话场景里，第二种做法的版本号起的就是同样的作用。所以多实例下的稳妥组合是：粘性路由让冲突变少，存储侧条件写保证冲突不会写坏数据，幂等键处理重发。
+
+还有一个产品层面的选择：同一会话的第二条消息到达时，第一轮还在跑，是排队、拒绝（返回 409 让客户端提示“请等上一条回复完”），还是取消第一轮、带着两条消息重来。三种都有产品在用，关键是选一种并写进接口约定，而不是让两轮并发跑。
+
+### 9.4 实现：丢一轮、按会话加锁、版本号冲突检测
+
+```python
+# 同一会话的两条消息并发处理：不加控制会丢一轮；按会话加锁串行；跨实例时用版本号条件写兜底。只用标准库。
+import asyncio
+from collections import defaultdict
+
+
+class Store:
+    """会话存储：history 加一个版本号。读和写都要 await，模拟远端存储的网络往返。"""
+
+    def __init__(self):
+        self.data = {}               # sid -> (version, history)
+
+    async def get(self, sid):
+        await asyncio.sleep(0)
+        return self.data.get(sid, (0, []))
+
+    async def put(self, sid, history):
+        """无条件覆盖：后写的赢。"""
+        await asyncio.sleep(0)
+        v, _ = self.data.get(sid, (0, []))
+        self.data[sid] = (v + 1, history)
+
+    async def put_if(self, sid, history, expected):
+        """条件写：版本还是 expected 才写，否则拒绝。检查和写入之间没有 await，在单线程里是原子的。"""
+        await asyncio.sleep(0)
+        v, _ = self.data.get(sid, (0, []))
+        if v != expected:
+            return False
+        self.data[sid] = (v + 1, history)
+        return True
+
+
+async def call_model(history, msg):
+    await asyncio.sleep(0.01)        # 模型调用要一段时间，两个请求在这里交错
+    return f"答复({msg})"
+
+
+# 1) 不加控制：两个请求都读到空历史，后写的把先写的覆盖掉
+async def turn_naive(store, sid, msg):
+    _, h = await store.get(sid)
+    reply = await call_model(h, msg)
+    await store.put(sid, h + [msg, reply])
+
+
+s = Store()
+
+
+async def run_naive():
+    await asyncio.gather(turn_naive(s, "s1", "A"), turn_naive(s, "s1", "B"))
+
+
+asyncio.run(run_naive())
+_, h = s.data["s1"]
+assert len(h) == 2                    # 丢了一整轮：只剩一条消息和它的答复
+assert h[0] in ("A", "B")
+
+
+# 2) 单实例：按会话 ID 加锁，同一会话串行，不同会话互不影响
+locks = defaultdict(asyncio.Lock)
+
+
+async def turn_locked(store, sid, msg):
+    async with locks[sid]:
+        _, h = await store.get(sid)
+        reply = await call_model(h, msg)
+        await store.put(sid, h + [msg, reply])
+
+
+s = Store()
+
+
+async def run_locked():
+    await asyncio.gather(turn_locked(s, "s1", "A"), turn_locked(s, "s1", "B"),
+                         turn_locked(s, "s2", "C"))
+
+
+asyncio.run(run_locked())
+assert s.data["s1"][1] == ["A", "答复(A)", "B", "答复(B)"]   # 锁是公平的：先等的先进
+assert s.data["s1"][0] == 2 and s.data["s2"][1] == ["C", "答复(C)"]
+
+
+# 3) 跨实例（进程内的锁不共享）：版本号条件写检测冲突，被拒的一方重新读、基于新历史重跑
+model_calls = []
+
+
+async def turn_cas(store, sid, msg, max_retry=3):
+    for attempt in range(max_retry + 1):
+        v, h = await store.get(sid)
+        reply = await call_model(h, msg)
+        model_calls.append(msg)
+        if await store.put_if(sid, h + [msg, reply], expected=v):
+            return attempt
+    raise RuntimeError("conflict")    # 重试有上限，超过就把冲突报给调用方
+
+
+s = Store()
+
+
+async def run_cas():
+    return await asyncio.gather(turn_cas(s, "s1", "A"), turn_cas(s, "s1", "B"))
+
+
+attempts = asyncio.run(run_cas())
+v, h = s.data["s1"]
+assert sorted(attempts) == [0, 1]     # 一个第一次就写成功，另一个被拒一次后重试成功
+assert len(h) == 4 and v == 2         # 两轮都在，没有丢
+assert len(model_calls) == 3          # 代价：冲突的那一轮多调了一次模型
+```
+
+第 3 步的代价就是 9.3 节说乐观并发不适合当主要手段的原因：每次冲突都多一次模型调用。冲突多的入口（用户爱连发消息的聊天框）先用串行或排队把冲突挡住，条件写只负责兜底。
+
+## 10 数值例子
 
 把正文里的数字算一遍。单价用“相对基础输入价的倍数”表示：缓存写 1.25 倍（5 分钟），缓存读 0.1 倍（查阅于 2026-11）；输出单价假设为输入的 5 倍，只用来演示，不对应具体模型。
 
 ```python
-# 第 9 节数值例子：容量、配额、成本、流式延迟。单价用“相对基础输入价的倍数”，不写具体美元。
+# 第 10 节数值例子：容量、配额、成本、流式延迟。单价用“相对基础输入价的倍数”，不写具体美元。
 
 # 1) Little 定律：在途调用 = 到达率 × 停留时间
 tasks_per_s, calls_per_task, call_s = 5, 12, 8
@@ -1097,7 +1351,7 @@ assert [first_token_timeout * k for k in (1, 2, 3)] == [3.0, 6.0, 9.0]
 - 首字超时按 TTFT 定，总超时按“TTFT + 输出长度 × TPOT”定，两者差一个数量级；
 - 降级链每多一跳，最坏情况多等一个首字超时。
 
-## 10 工程细节与常见坑
+## 11 工程细节与常见坑
 
 | 坑 | 现象 | 原因 | 排查 | 处理 |
 |---|---|---|---|---|
@@ -1114,10 +1368,12 @@ assert [first_token_timeout * k for k in (1, 2, 3)] == [3.0, 6.0, 9.0]
 | 输入 token 记少 | 计量的输入只有账单的零头 | 只记了 `input_tokens`，漏了缓存读写 | 对比三项之和和账单 | 按四项分别记 |
 | 语义缓存答错 | 用户投诉“答非所问”，问题集中在带实体的请求 | 实体不同的请求相似度很高 | 抽样标注命中样本，算错误命中率 | 实体做精确匹配的一部分；按错误代价提高阈值；关掉高风险入口 |
 | 路由后缓存命中率下降 | 换上路由后，整体成本没降多少 | 同一会话在模型间来回切，前缀缓存按模型分开 | 按会话看模型切换次数和命中率 | 路由粒度放到步骤类型，同类步骤固定模型 |
+| 一个慢请求拖慢全进程 | 同一进程所有流的 token 间隔一起变大，首字超时和保活不准时 | `async def` 里调了同步 SDK、同步数据库驱动或同步 HTTP 客户端 | 调试模式的慢回调日志；事件循环延迟指标；对比本地和上游的 TPOT | 换异步客户端；没有就 `to_thread` 或单独的有界线程池；重计算放别的进程 |
+| 同一会话丢一轮或历史错乱 | 用户连发两条，只看到一条有回复；或下一次请求报 `tool_use` 缺 `tool_result` | 两个请求都读旧历史、各自写回，后写的覆盖先写的 | 按会话 ID 查同一时刻有没有两个在跑的请求 | 按会话串行；存储侧版本号条件写兜底；客户端重发带幂等键 |
 
-## 11 对比与取舍
+## 12 对比与取舍
 
-### 11.1 限流放在哪
+### 12.1 限流放在哪
 
 | 方案 | 优点 | 缺点 | 适合 |
 |---|---|---|---|
@@ -1126,7 +1382,7 @@ assert [first_token_timeout * k for k in (1, 2, 3)] == [3.0, 6.0, 9.0]
 | 网关 Redis 令牌桶 | 全局精确，多租户隔离 | 每个请求多一次往返，Redis 是新的故障点 | 多租户、多实例 |
 | 本地桶 + 定期向全局申领额度 | 延迟低，精度可调 | 实现复杂，申领周期内有偏差 | 大流量 |
 
-### 11.2 故障处理手段
+### 12.2 故障处理手段
 
 | 手段 | 解决什么 | 不解决什么 |
 |---|---|---|
@@ -1136,7 +1392,7 @@ assert [first_token_timeout * k for k in (1, 2, 3)] == [3.0, 6.0, 9.0]
 | 首字超时 | 每个打到坏部署的请求少白等 | 坏部署仍吃满流量 |
 | 一跳降级 | 主路径不可用时还有结果 | 质量下降，要单独评测 |
 
-### 11.3 路由与缓存
+### 12.3 路由与缓存
 
 | 方案 | 省多少 | 风险 | 什么时候选 |
 |---|---|---|---|
@@ -1147,7 +1403,7 @@ assert [first_token_timeout * k for k in (1, 2, 3)] == [3.0, 6.0, 9.0]
 | 精确缓存 | 小，取决于重复率 | 数据过期 | 有重复的无状态请求 |
 | 语义缓存 | 取决于错误代价 | 答错、跨租户泄露 | 只给 FAQ 类单轮问答，错误代价低 |
 
-## 12 自测清单
+## 13 自测清单
 
 - [ ] 画出模型网关的请求路径，说出为什么模型调用只在网关一层重试，以及带服务端工具的调用为什么不自动重试
 - [ ] 写出令牌桶的余额公式和等待时间，说出容量 C 怎么决定突发，以及“60 RPM 按每秒 1 个执行”对应什么
@@ -1160,6 +1416,8 @@ assert [first_token_timeout * k for k in (1, 2, 3)] == [3.0, 6.0, 9.0]
 - [ ] 说出断流后哪些内容能保留、怎么构造续写请求、为什么不能静默重发
 - [ ] 写出语义缓存的期望成本和盈亏平衡错误代价，说明为什么不能按命中率定阈值
 - [ ] 用 Little 定律算一次在途调用数，按四项 token 算一次调用的成本
+- [ ] 说出 asyncio 里一次同步调用怎么拖慢别的流，用调试模式和事件循环延迟把它找出来，说出 `to_thread`、`run_in_executor`、单独 worker 池各适合什么
+- [ ] 说出同一会话并发写怎么丢一轮，按会话加锁、版本号条件写、幂等键各解决什么，多实例时为什么还要存储侧兜底
 
 ## 资料
 
@@ -1175,6 +1433,10 @@ assert [first_token_timeout * k for k in (1, 2, 3)] == [3.0, 6.0, 9.0]
 - Model Context Protocol，[2026-07-28 changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog)，2026-12 查阅（Streamable HTTP 去掉 `Last-Event-ID` 续传）
 - WHATWG，[Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)，HTML Living Standard，查阅于 2026-11
 - MDN，[WebSocket: bufferedAmount](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/bufferedAmount)，查阅于 2026-11
+- Python，[Developing with asyncio](https://docs.python.org/3/library/asyncio-dev.html)、[Coroutines and Tasks](https://docs.python.org/3/library/asyncio-task.html)（`asyncio.to_thread`）、[Synchronization Primitives](https://docs.python.org/3/library/asyncio-sync.html)（`asyncio.Lock`）、[concurrent.futures](https://docs.python.org/3/library/concurrent.futures.html)，官方文档，2026-12 查阅
+- AWS，[Best practices for handling concurrent updates in DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/BestPractices_ImplementingVersionControl.html)、[DynamoDB and optimistic locking with version number](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBMapper.OptimisticLocking.html)，DynamoDB 开发者指南，2026-12 查阅
+- Stripe，[Idempotent requests](https://docs.stripe.com/api/idempotent_requests)，API 文档，2026-12 查阅
+- Martin Kleppmann，[How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)，2016-02-08
 - Zilliz，[GPTCache](https://github.com/zilliztech/GPTCache)，GitHub README，查阅于 2026-11
 - Ong 等，[RouteLLM: Learning to Route LLMs with Preference Data](https://arxiv.org/abs/2406.18665)，arXiv 2406.18665，2024-06（HTML 全文查阅于 2026-11）
 - Liuliming，[2025–2026 国内大厂 Agent 面经：从 RAG 到 Harness Engineering](https://keepkeen.github.io/blog/china-agent-interview-guide-2025-2026/)，2026-08

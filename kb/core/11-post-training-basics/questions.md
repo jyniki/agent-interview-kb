@@ -268,3 +268,28 @@
 - 以为 loss 下降就说明 chosen 概率在上升。
 
 </details>
+
+## core-post-012 后训练中出现灾难性遗忘，有哪些减轻办法，为什么说 on-policy 的 RL 比 SFT 遗忘少
+- level: 2
+- tags: [core, training]
+
+<details><summary>答案</summary>
+
+**一句话答案**：回放旧数据、LoRA 只训低秩增量、改用 on-policy 数据（RL 或每轮重采样的 SFT）、RL 从没过拟合的 SFT 检查点起步。RL 遗忘少主要归因于数据来自模型自己，离原分布近。
+
+**要点**：
+- 回放：InstructGPT 的 PPO-ptx 在 RL 目标里加预训练似然项；SFT 混通用数据同理。
+- LoRA：Biderman 等 2024 报告 LoRA 在目标域学得少，但目标域外的表现保得更好，效果强于 weight decay 和 dropout。
+- RL's Razor（2025-09）：遗忘可由新任务上的 KL(π_0‖π) 预测；2×2 对照里只用正样本的 1-0 Reinforce 像 GRPO，SimPO 像 SFT，关键是 on-policy 数据。
+- Retaining by Doing（2025-10）：去掉 KL 正则、换掉优势估计，遗忘都没明显变多；每个 epoch 用当前模型重采样再 SFT 也能大幅减少遗忘。
+- Jin 等 2025：分布外表现在 SFT 早期见顶，过拟合的 SFT 检查点很难被 RL 救回来。
+
+**追问链**：
+1. RL 遗忘少是因为有 KL 惩罚吗？→ 不主要是。Chen 等去掉 KL 正则后遗忘基本不变；两篇都把原因落在 on-policy 数据上。
+2. 不想上 RL，怎么借到这个好处？→ 用当前模型采样、过滤正确的再 SFT，并且每个 epoch 重新采样；只用初始模型采一次不够。
+3. 怎么在训练中监控遗忘？→ 每个检查点同时跑目标任务和固定的通用回归集，也可以在新任务 prompt 上算对原模型的 KL 看漂移。
+
+**易错点**：
+- 背一个“RL 遗忘几个点、SFT 遗忘十几个点”的数字。论文的结论是相对的，数值依赖任务、模型和学习率。
+
+</details>

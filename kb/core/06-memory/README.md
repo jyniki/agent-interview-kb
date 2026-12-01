@@ -1,6 +1,6 @@
 # 记忆系统
 
-> 层级：通用层 · 预计 150 分钟 · 题目：[questions.md](questions.md)
+> 层级：通用层 · 预计 160 分钟 · 题目：[questions.md](questions.md)
 > 前置：[03 Prompt 与 Context Engineering](../03-prompt-context/README.md)、[05 规划与推理](../05-planning-reasoning/README.md)
 
 ## 1 这一章解决什么问题
@@ -290,6 +290,55 @@ keep(m) = imp(m) / 10 × γ^Δt(m)
 **删除权**。GDPR 第 17 条规定数据主体有权要求控制者“无不当延迟”地删除其个人数据。对记忆系统，难点在于副本多：主表、向量索引、检索缓存、摘要、备份、日志里都可能有。软删除和归档不满足这个要求。做法是记录每条记忆的所有副本位置，删除时一并处理，删完再用该用户的查询跑一次检索，确认什么也取不回。摘要里混着被删信息时，摘要要重新生成。
 
 更多安全问题见 [10 安全与可靠性](../10-safety-reliability/README.md)。
+
+### 2.9.1 个人记忆的五个工程细节
+
+前面几节讲了写什么、怎么更新、怎么删。做个人助手的记忆时，还有五处容易做错。第一条有论文出处，后四条中标明了哪些是文档的说法、哪些是工程推论。
+
+**1. 两条时间线：事实何时为真，系统何时知道**。第 2.6 节的历史表只记了一个时间，分不清“用户 3 月搬家，5 月才告诉我们”和“用户 5 月搬家”。Zep（Rasmussen 等，arXiv 2501.13956，2025-01）第 2.1 节用双时态模型：时间线 T 是事件发生的顺序，T′ 是系统写入数据的顺序，后者承担传统的数据库审计用途。第 2.2.3 节在每条关系边上记四个时间戳：t_valid 和 t_invalid 属于 T，表示这个事实在什么区间内成立；t′_created 和 t′_expired 属于 T′，表示系统什么时候写入、什么时候判定它失效。新事实和旧事实矛盾且时间区间重叠时，把旧边的 t_invalid 设为新边的 t_valid，旧边不删；冲突时优先采用新信息。消息还带一个参考时间 t_ref，用来解析“下周四”这类相对时间。这样能回答两类不同的问题：“用户 4 月住在哪”查 T；“我们 4 月给用户推荐时以为他住在哪”查 T′，排查当时为什么推荐错就靠它。
+
+**2. 删除要传到派生数据**。第 2.9 节说了副本位置。容易漏的是派生出来的东西：向量索引里的嵌入、合并后的摘要、反思生成的高层记忆、用户画像里的标签。它们不是原文的副本，按记忆 ID 查不到。做法是写入派生数据时记下它来自哪些记忆 ID（血缘），删除一条记忆时沿血缘找到所有派生项，删掉或重新生成（工程推论）。
+
+**3. 先按权限过滤，再取 top-k**。共享记忆（团队、家庭、企业知识）里，不是每条都对当前用户可见。先取 top-k 再过滤，过滤完可能一条不剩，或者只剩低相关的；更糟的是没权限的内容在过滤前已经进了日志或缓存。权限条件要作为检索的过滤条件交给存储层，和 [07 第 4.6 节](../07-rag-search/README.md#46-权限过滤要在检索层做) 的文档检索是同一条规则。
+
+**4. 会话内冻结记忆快照**。前缀缓存按 tools → system → messages 的顺序匹配，Anthropic 的 [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) 文档（2026-12 查阅）写明，改动某一层会让这一层及其后所有层的缓存失效。如果每轮都把最新的记忆重新拼进 system prompt，一写入就让整段对话的缓存失效。推论：会话开始时取一次记忆快照放在固定位置，会话内保持不变；本会话新写入的记忆在下个会话生效，确实要在本会话用到的，以一条新消息追加在末尾。
+
+**5. 压缩之前先把记忆写出去**。压缩会把旧的轮次换成摘要，摘要可能丢细节。Anthropic 的 [Context editing](https://platform.claude.com/docs/en/build-with-claude/context-editing) 文档（2026-12 查阅）写明，和 memory tool 一起用时，上下文接近清理阈值会先给模型一个警告，让它把重要的工具结果写进记忆文件再清理；memory tool 文档也建议压缩和记忆一起用，记忆保存必须挺过摘要的信息（第 2.8 节）。自己实现压缩时照同一个顺序：触发压缩前先跑一次记忆抽取，写入成功再压缩（工程推论）。
+
+下面的代码用双时态记录走一遍“用户 3 月搬到上海、5 月才告诉系统”：
+
+```python
+# 双时态记忆：valid 区间（T，事实何时为真）和 record 区间（T'，系统何时相信它）。时间用月份数字
+INF = 10**9
+facts = []   # 每条：值、t_valid、t_invalid、t_created、t_expired
+
+def write(value, t_valid, now):
+    """写入新事实：和当前仍有效、时间重叠的旧事实冲突时，旧事实在 T 上截止，在 T' 上过期并写一条截止后的新记录"""
+    for f in [f for f in facts if f["t_expired"] == INF and f["t_invalid"] > t_valid]:
+        f["t_expired"] = now                                         # 旧的这条记录在 T' 上结束
+        facts.append(dict(f, t_invalid=t_valid, t_created=now, t_expired=INF))  # 换成截止版本，不删历史
+    facts.append({"value": value, "t_valid": t_valid, "t_invalid": INF, "t_created": now, "t_expired": INF})
+
+def as_of(valid_t, record_t):
+    """在系统时间 record_t 时，系统认为 valid_t 那个时刻什么为真"""
+    hits = [f["value"] for f in facts
+            if f["t_created"] <= record_t < f["t_expired"] and f["t_valid"] <= valid_t < f["t_invalid"]]
+    assert len(hits) <= 1
+    return hits[0] if hits else None
+
+write("北京", t_valid=1, now=1)     # 1 月：用户说住北京
+write("上海", t_valid=3, now=5)     # 5 月：用户说“3 月就搬到上海了”
+
+# 1) 现在问“4 月住哪”：上海（按 T 查）
+assert as_of(valid_t=4, record_t=5) == "上海"
+# 2) 排查 4 月那次推荐：当时系统以为用户在北京（按 T' 回到 4 月）
+assert as_of(valid_t=4, record_t=4) == "北京"
+# 3) 历史没有丢：2 月住北京，现在和当时都这么认为
+assert as_of(valid_t=2, record_t=5) == "北京" and as_of(valid_t=2, record_t=2) == "北京"
+# 4) 旧记录没有物理删除，只是在 T' 上过期
+assert len(facts) == 3 and sum(f["t_expired"] < INF for f in facts) == 1
+print("ok")
+```
 
 ### 2.10 怎么评测记忆系统
 
@@ -824,6 +873,7 @@ print(s, archived)
 - [ ] 设计一个带 TTL、保留分、容量上限和钉住的遗忘策略
 - [ ] 说出记忆投毒的两种入口和沿因果链的防护，说明 embedding 为什么不是脱敏
 - [ ] 说出用户要求删除时要处理的所有副本位置
+- [ ] 用双时态记录区分“事实何时为真”和“系统何时知道”，说出会话内冻结记忆快照和压缩前先写记忆的理由
 - [ ] 说出 LongMemEval 的五项能力和 LoCoMo 的五类问题
 - [ ] 不看代码写出第 3.1 节的最小记忆库
 
@@ -837,9 +887,11 @@ print(s, archived)
 - Chhikara 等，[Mem0: Building Production-Ready AI Agents with Scalable Long-Term Memory](https://arxiv.org/abs/2504.19413)，arXiv 2504.19413，2025-04（抽取阶段的摘要和最近 m 条消息、更新阶段的 s 条相似记忆和四种操作，实验取 m = s = 10）
 - Wu 等，[LongMemEval: Benchmarking Chat Assistants on Long-Term Interactive Memory](https://arxiv.org/abs/2410.10813)，arXiv 2410.10813，2024-10（五项能力、七种题型、30 道错误前提题、S 和 M 两个设置）
 - Maharana 等，[Evaluating Very Long-Term Conversational Memory of LLM Agents](https://arxiv.org/abs/2402.17753)，arXiv 2402.17753，2024-02（LoCoMo：50 段对话、三个任务、五类问答）
+- Rasmussen 等，[Zep: A Temporal Knowledge Graph Architecture for Agent Memory](https://arxiv.org/abs/2501.13956)，arXiv 2501.13956，2025-01（第 2.1 节双时态模型 T 与 T′、第 2.2.3 节四个时间戳和边失效规则）
 - Chen 等，[AgentPoison: Red-teaming LLM Agents via Poisoning Memory or Knowledge Bases](https://arxiv.org/abs/2407.12784)，arXiv 2407.12784，2024-07
 - Dong 等，[Memory Injection Attacks on LLM Agents via Query-Only Interaction](https://arxiv.org/abs/2503.03704)，arXiv 2503.03704，2025-03（MINJA）
 - Morris 等，[Text Embeddings Reveal (Almost) As Much As Text](https://arxiv.org/abs/2310.06816)，arXiv 2310.06816，2023-10
 - Han 等，[Learning to Remember: Advances in Memory Mechanisms for Large Language Models](https://arxiv.org/abs/2610.35089)，arXiv 2610.35089，2026-10（综述）
 - Anthropic，[Memory tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool)，官方文档，2026-11 访问（六个命令、`/memories` 前缀映射、路径越权防护、过期清理、多会话开发模式、与压缩配合）
+- Anthropic，[Context editing](https://platform.claude.com/docs/en/build-with-claude/context-editing) 与 [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)，官方文档，2026-12 访问（清理前提醒模型写入记忆；缓存按 tools → system → messages 分层失效）
 - [GDPR 第 17 条 删除权](https://gdpr-info.eu/art-17-gdpr/)，2026-11 访问

@@ -772,3 +772,182 @@ R = A + v
 - attend 读满整个尾块，把没填的槽位（全零或旧数据）也算进 softmax。
 
 </details>
+
+## code-model-019 手写 LayerNorm、BatchNorm（训练与推理两种模式）和 RMSNorm 的前向，输入 (B, T, D)，说明各自在哪些轴上求统计量
+- level: 2
+- tags: [core, training]
+
+<details><summary>答案</summary>
+
+**一句话答案**：LN、RMSNorm 在每个 token 的 D 维上求统计量，BN 在 (B, T) 上按通道求；BN 训练用 batch 统计量，推理用 running 值；LN 逐 token，适合变长序列。
+
+**要点**：
+- 原理见 [LLM 与 Transformer 基础第 5.2 节](../core/01-llm-foundations/README.md#52-rmsnorm) 和 [第 5.4 节](../core/01-llm-foundations/README.md#54-实现归一化swiglupre-ln-和-post-ln)。
+- LN：`mu = x.mean(-1)`，`var = x.var(-1)`，`(x − mu) / sqrt(var + eps) * g + b`。
+- RMSNorm：`x / sqrt(mean(x²) + eps) * g`，不减均值，没有偏置。省掉的是减均值那一次归约；归一化每 token 只有 O(D)，矩阵乘是 O(D²)，所以省不了整体 FLOPs 的大头。
+- BN：axis = (0, 1)。训练时归一化用有偏方差，running_var 用无偏方差按动量更新；推理时是固定的逐通道仿射 `x·s + t`。
+- 变长序列：LN 和 RMSNorm 都只看当前 token，别的位置填什么 padding 都影响不到它。BN 训练时 padding 会混进统计量，要按 mask 求；batch 小或序列长度差异大时统计量也不稳。
+- 验证：LN 后每 token 均值 0、方差 1；BN 推理时单条样本的输出和 batch 里其他样本无关；改 padding 的值，真实 token 的 LN 输出不变。
+
+**追问链**：
+1. 为什么 Transformer 不用 BN？→ BN 依赖 batch 统计量，变长序列要处理 padding，小 batch 和自回归推理时统计量不稳，训练和推理行为也不一致；LN 逐 token 计算，没有这些问题。
+2. RMSNorm 去掉减均值为什么效果不掉？→ 原论文的假设是 LN 起作用的主要是重新缩放，重新居中可以去掉；均值为 0 时两者完全相同。
+3. BN 推理时能并进前一层吗？→ 能。推理时它是固定的仿射变换，可以把 s、t 乘进前面卷积或线性层的权重和偏置。
+4. 混合精度下怎么算？→ 先转 FP32 算均值和方差，归一化后转回原精度再乘 g，避免 BF16 平方求和丢精度。
+
+**易错点**：
+- LN 写成在 batch 或序列维上求均值，变成了 BN 的口径。
+- BN 推理时还用当前 batch 的统计量，单条请求的输出随同批请求变化。
+- 说“RMSNorm 受 padding 干扰更小”：LN 和 RMSNorm 都是逐 token 的，都不受别的位置的 padding 影响。
+- eps 放在开方外面，全零输入时出 nan。
+
+</details>
+
+## code-model-020 手写标准两层 FFN 和 SwiGLU FFN，输入 (B, T, d)，推出 SwiGLU 隐藏宽度取约 8/3·d 才能和 d_ff = 4d 的 FFN 参数量相同
+- level: 2
+- tags: [core, training]
+
+<details><summary>答案</summary>
+
+**一句话答案**：FFN 两个矩阵，参数 2·d·4d = 8d²；SwiGLU 三个矩阵，参数 3·d·h；令 3dh = 8d² 得 h = 8d/3，FLOPs 也随之相等。
+
+**要点**：
+- 原理见 [LLM 与 Transformer 基础第 5.3 节](../core/01-llm-foundations/README.md#53-swiglu)，参数量的账见 [第 5.5 节](../core/01-llm-foundations/README.md#55-参数量估算每层约-12d²)。
+- 形状：W_gate、W_up 是 (d, h)，W_down 是 (h, d)；中间两个 (B, T, h) 逐元素相乘，最后投回 (B, T, d)。
+- SiLU(z) = z · sigmoid(z)。gate 分支学一个门，up 分支提供被门控的值。
+- 每 token 前向 FLOPs 约等于 2 × 参数量，逐元素的 SiLU 和乘法只有 O(h)，所以参数相等时计算量也相等。
+- 实际宽度还会乘系数并取整：Llama 3 8B 是 4096 → 2/3·4d = 10922 → ×1.3 → 取整到 1024 的倍数，得 14336。
+- 验证：参数量 3·d·(8d/3) == 8d²；改一个位置的输入只影响该位置的输出（FFN 不混合位置）。
+
+**追问链**：
+1. 不缩宽度直接用 h = 4d 会怎样？→ 参数和计算都多 50%，和基线比较就不公平了。
+2. 为什么取整到 256 或 1024 的倍数？→ 让矩阵乘的形状对齐 GPU 的分块和张量并行切分，kernel 效率更高。
+3. SwiGLU 和 GeGLU 的区别？→ 只换门的激活函数，SiLU 换成 GELU；三矩阵结构和宽度缩放一样。
+4. FFN 参数占一层的多少？→ 两矩阵、MHA、d_ff = 4d 时 FFN 8d²、注意力 4d²，约占三分之二；GQA 让注意力变小后占比更高。
+
+**易错点**：
+- gate 和 up 共用一个矩阵，变成了 SiLU(xW) ⊙ xW，参数量也对不上。
+- 把 SiLU 放到 up 分支上或放在相乘之后。
+- 只说“2/3”不说推导：3 个矩阵代替 2 个，宽度要乘 2/3 才能让 3dh = 2·d·4d。
+
+</details>
+
+## code-model-021 手写 MLA 的 KV 压缩：隐藏状态下投影到潜向量 c_KV，只缓存潜向量和解耦 RoPE 键，用时上投影成 K、V，并用吸收技巧在 decode 时不展开 K、V
+- level: 3
+- tags: [inference, core]
+
+<details><summary>答案</summary>
+
+**一句话答案**：只缓存 d_c 维潜向量和共享的 d_R 维 RoPE 键；打分改写成 (W_UKᵀ q)·c，W_UV 并进 W_O；RoPE 放在 k^C 上会破坏吸收，所以要解耦。
+
+**要点**：
+- 原理和记号见 [KV Cache 与显存估算第 4.3 节](../tracks/inference/01-kv-cache-memory/README.md#43-mla缓存潜向量用吸收避免展开)，DeepSeek-V2 的数字见 [第 4.4 节](../tracks/inference/01-kv-cache-memory/README.md#44-用-deepseek-v2-的-config-算一遍)；结构对比见 [LLM 与 Transformer 基础第 3.5 节](../core/01-llm-foundations/README.md#35-mhamqagqa参数和-kv-对比)。
+- 缓存：每 token 每层 d_c + d_R 个元素。DeepSeek-V2 是 60 × (512 + 64) × 2 B = 69,120 B，约为 MHA 口径的 1.8%。
+- 打分 = q^C_i·k^C_{j,i} + q^R_i·k^R_j，除以 sqrt(d_h + d_R)。k^R 所有头共享，q^R 每个头一份。
+- 吸收：`q_lat = W_UKᵀ q`（n_h, d_c），`s = q_lat @ C.T + qR @ KR.T`；输出 `ctx = a @ C`，再乘合并好的 `W_UV·W_O`。
+- RoPE 加在 k^C 上时 k_j = R(j) W_UK c_j，R(j) 随键位置变，没有一个固定矩阵能吸收进查询侧。
+- 验证：只缓存 (c, k^R) 的 decode 循环和展开多头 K、V 的整段因果前向逐位置一致；k^C 加 RoPE 后吸收的打分对不上。
+
+**追问链**：
+1. 为什么 config 里 num_key_value_heads = 128 不能直接套 GQA 公式？→ MLA 缓存的是一份共享的潜向量，不是 128 个头的 K、V；按头展开会高估约 71 倍。
+2. 吸收以后 decode 还要多少计算？→ 打分在 d_c + d_R 维上做，每头每个历史 token 一次点积；省掉了每步展开全部历史 K、V 的矩阵乘。
+3. MLA 在张量并行下有什么问题？→ 潜向量不按头切，纯 TP 时每卡都存全部序列的同一份 KV；常用注意力部分的数据并行来解决。
+4. 训练时也要吸收吗？→ 不需要。训练是整段并行，展开 K、V 的计算可以摊到所有查询上；吸收主要为 decode 省读写和计算。
+
+**易错点**：
+- 把 RoPE 加在上投影得到的 k^C 上，吸收不成立。
+- 只缓存 c，忘了缓存 k^R，decode 时没法算位置项。
+- 缩放仍用 sqrt(d_h)，没有算上 d_R 维。
+- decode 时每步把全部历史 c 展开成多头 K、V，显存省了，计算和读写又加回来了。
+
+</details>
+
+## code-model-022 手写完整的 GQA 注意力前向：输入 x (B, T, d)、n_h 个查询头、n_kv 个 KV 头，含 Q/K/V 投影、分组、因果 mask、softmax 和输出投影
+- level: 2
+- tags: [core, inference]
+
+<details><summary>答案</summary>
+
+**一句话答案**：投影拆头，Q 按 (n_kv, rep) 分组和 K 广播相乘，缩放、挡未来、softmax，乘 V 后拼头乘 W_o；n_kv = n_h 即 MHA，n_kv = 1 即 MQA。
+
+**要点**：
+- 原理见 [LLM 与 Transformer 基础第 3.5 节](../core/01-llm-foundations/README.md#35-mhamqagqa参数和-kv-对比) 和 [第 3.6 节](../core/01-llm-foundations/README.md#36-实现缩放因果-mask-和-gqa)；KV 头复制单独练见 code-model-012，KV 大小见 [KV Cache 与显存估算第 4.2 节](../tracks/inference/01-kv-cache-memory/README.md#42-gqa-和-mqakv-头怎么复制)。
+- 权重形状：W_q (d, n_h·d_h)，W_k、W_v (d, n_kv·d_h)，W_o (n_h·d_h, d)。
+- 拆头：`(B, T, n·d_h) → (B, T, n, d_h) → (B, n, T, d_h)`；拼回时反过来。
+- 分组：查询头 j 用 KV 头 j // rep。分组写法不复制 K、V；先 repeat_interleave 再跑 MHA 结果完全一致。
+- 因果 mask 用 `triu(ones, 1)`，只挡 j > i。
+- 验证：分组计算和复制 KV 的写法一致；n_kv = n_h 时和逐头循环的 MHA 一致；n_kv = 1 时等于把唯一的 K、V 头复制给所有查询头；改最后一个 token 不影响前面位置。
+
+**追问链**：
+1. GQA 省的是什么？→ KV Cache 和 decode 时 KV 的读取量，都是 MHA 的 n_kv/n_h；打分的计算量不变。
+2. 怎么接 KV Cache？→ 缓存里存投影后、复制前的 (B, n_kv, T, d_h)，decode 时 Q 只有 1 个位置，mask 不需要。
+3. 张量并行时 KV 头怎么切？→ 按 KV 头分给各卡，每卡带上对应的那组查询头；n_kv 小于卡数时 KV 头要在卡间复制。
+4. 为什么除以 sqrt(d_h)？→ 分量独立、方差 1 时点积方差是 d_h，缩放后回到 1，softmax 不容易饱和。
+
+**易错点**：
+- 用 tile 展开 KV 头，顺序变成 [0, 1, 0, 1]，和预训练权重的分组对不上。
+- reshape 前忘了 transpose，把 T 和头维混在一起。
+- mask 把对角线也挡掉，第 0 行全是 −inf，softmax 出 nan。
+- 缩放用 sqrt(d) 而不是 sqrt(d_h)。
+
+</details>
+
+## code-model-023 手写数值安全的 softmax、log-softmax 和从 logits 计算 KL(p‖q)，logits 在 1e3 量级时不溢出，并处理零概率
+- level: 2
+- tags: [core, training]
+
+<details><summary>答案</summary>
+
+**一句话答案**：先减最大值，log_softmax = z − logsumexp(z)；KL 用 log_softmax 算 Σ p(log p − log q)；p = 0 项记 0，p 有 q 无时为 inf。
+
+**要点**：
+- 减最大值的做法见 [LLM 与 Transformer 基础第 10 节](../core/01-llm-foundations/README.md#10-工程细节与常见坑)；RL 里的 KL 估计见 [强化学习入门第 6.2 节](../core/12-rl-basics/README.md#62-kl-怎么估计)，前向和反向 KL 的区别见 [轨迹数据第 3.7 节](../tracks/training/01-trajectory-data/README.md#37-on-policy-蒸馏为什么用反向-kl)。
+- 平移不变：softmax(z) = softmax(z − c)，减去 max 后 exp 的参数都 ≤ 0，不会上溢。
+- log_softmax 不能写成 log(softmax(z))：小概率下溢成 0，log 得 −inf，KL 里出现 0·(−inf) = nan。
+- KL(p‖q) ≥ 0，p = q 时为 0；整体平移 logits 不改变 KL。
+- 不对称：前向 KL(p‖q) 在 p 有质量而 q 小的地方罚得重，偏向覆盖所有模式；反向 KL(q‖p) 在 q 有质量而 p 小的地方罚得重，偏向抓主要模式。
+- 验证：小 logits 下和朴素实现一致；logits ±1000 时朴素版本出 nan，安全版本有限且正确；交换 p、q 结果不同。
+
+**追问链**：
+1. 整行 logits 都是 −inf（全被 mask）怎么办？→ 最大值也是 −inf，减完是 nan；把 max 替换成 0 再算，或在上游保证每行至少有一个合法位置。
+2. 交叉熵和 KL 什么关系？→ CE(p, q) = H(p) + KL(p‖q)；p 是固定标签分布时最小化交叉熵就是最小化前向 KL。
+3. RL 训练里为什么不直接算完整的 KL？→ 词表大、每步都算全分布成本高，常用采样 token 上的 k1 或 k3 估计量；要完整 KL 时用 log_softmax 逐 token 求和。
+4. 蒸馏用前向还是反向 KL？→ 前向 KL 让学生覆盖教师所有模式，容量不够时会把质量铺到教师没有的地方；反向 KL 让学生集中在主要模式上，生成更“尖”。
+
+**易错点**：
+- 先 softmax 再取 log，长尾 token 下溢成 −inf。
+- 只在 softmax 里减最大值，logsumexp 却直接 log(sum(exp(z)))。
+- 把 KL(p‖q) 的方向写反，说不清谁是采样分布。
+- 零概率项用 p·log(p/q) 直接算，0·log 0 得 nan。
+
+</details>
+
+## code-model-024 手写按全局范数裁剪梯度：输入一组形状不同的梯度张量和 max_norm，返回裁剪后的梯度和裁剪前的全局范数，并和逐张量裁剪、按值裁剪对比
+- level: 2
+- tags: [training]
+
+<details><summary>答案</summary>
+
+**一句话答案**：N = sqrt(Σ 各张量平方和)，所有张量乘同一个 min(1, max_norm/(N+eps))，方向不变；逐张量裁剪改变张量间比例，按值裁剪连张量内方向都改。
+
+**要点**：
+- 混合精度下的顺序见 [RL 训练框架、并行与显存估算第 6.3 节](../tracks/training/07-training-systems/README.md#63-loss-scaling把激活梯度搬进-fp16-的范围)：先除回 loss scale，再裁剪。
+- N 是把所有张量拼成一个向量后的 L2 范数，不是各张量范数之和。
+- 范数没超阈值时 s = 1，梯度原样返回；超过时整体缩到约 max_norm。
+- N 是 inf 或 nan 时跳过这一步更新，不要乘一个 nan 的系数污染权重。
+- 分布式：每卡只有部分梯度（ZeRO、TP），先算本地平方和，all-reduce 求和后再开方；各卡范数直接相加是错的。
+- 验证：裁剪后余弦相似度为 1、所有张量的缩放系数相同、范数 ≤ max_norm；逐张量裁剪后总范数可以超过 max_norm。
+
+**追问链**：
+1. 为什么在 RL 训练里常看梯度范数？→ 梯度范数尖峰常是训练要崩的信号；裁剪只能限制单步幅度，持续尖峰要查数据、奖励和精度问题。
+2. 裁剪和学习率有什么关系？→ 触发裁剪时，相当于这一步的有效学习率乘了 s；大部分步都被裁剪，说明 max_norm 设小了或学习率太大。
+3. Adam 下裁剪还有用吗？→ Adam 按二阶矩归一化，单步更新幅度本来受限，但突发的大梯度会污染动量和二阶矩，裁剪仍能保护优化器状态。
+4. 为什么返回裁剪前的范数？→ 用来监控和告警，也用来判断是否出现 inf 要跳过这一步。
+
+**易错点**：
+- 在除回 loss scale 之前裁剪，阈值被放大 S 倍，等于没裁剪或裁得过小。
+- 每个张量单独算系数，写成了逐张量裁剪。
+- 分布式时只用本卡的范数，各卡系数不同，参数副本不一致。
+- 没加 eps，梯度全零时除以 0。
+
+</details>

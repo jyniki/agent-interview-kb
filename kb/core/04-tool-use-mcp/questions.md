@@ -259,3 +259,55 @@
 - 以为新版里能力协商没了。能力仍然要声明，只是从握手挪到了每个请求的 `_meta`。
 
 </details>
+
+## core-tool-012 Function Calling、MCP 和 Agent Skills 分别在哪一层，怎么配合
+- level: 2
+- tags: [core, harness]
+
+<details><summary>答案</summary>
+
+**一句话答案**：Function Calling 是模型 API 的能力，管模型怎么表达调用；MCP 是应用和工具服务之间的协议，管工具从哪来；Skill 是按需加载的说明和资源，管一类事怎么做。三者叠用，互不替代。
+
+**要点**：
+- Function Calling：工具定义随请求发给模型，模型输出名称和参数，应用执行。它不关心工具由谁提供。
+- MCP（Model Context Protocol）：基于 JSON-RPC 2.0，Host 用 `tools/list` 拿定义、用 `tools/call` 执行，再把定义转成 Function Calling 的工具列表交给模型。
+- Agent Skills：以 `SKILL.md` 为核心的文件夹，启动只放 `name` 和 `description`，相关时才读正文，脚本执行时只有输出进上下文。
+- 配合方式：Skill 正文写“先用某个 MCP 工具查数据，再跑自带的校验脚本”；模型最终仍通过 Function Calling 发出每一次调用。
+- Agent Skills 已作为开放标准发布（Anthropic 更新说明 2025-12-18，规范在 agentskills.io），不是单一产品的私有格式。
+
+**追问链**：
+1. 有了 Skill 还要 MCP 吗？→ 要。Skill 只说明怎么做，真正访问外部系统还要有工具；MCP 解决的是这些工具怎么统一接入。
+2. Skill 里引用 MCP 工具要注意什么？→ 写全限定名 `ServerName:tool_name`，接了多个 Server 时不写前缀可能找不到工具。
+3. 什么时候该写 Skill 而不是再加一个工具？→ 要固化的是多步流程、领域约定或参考资料时写 Skill；要的是一个新的外部动作时加工具。
+
+**易错点**：
+- 说“MCP 取代了 Function Calling”或“Skill 是 Anthropic 专属”。前者层次不同，后者已作为开放标准发布。
+- 把 `SKILL.md` 的长度建议记错。官方建议正文在 500 行以内，超过就拆文件。
+
+</details>
+
+## core-tool-013 接了很多 MCP Server 后工具定义占满上下文，怎么办
+- level: 2
+- tags: [core, harness, inference]
+
+<details><summary>答案</summary>
+
+**一句话答案**：全量加载是客户端的选择，协议不要求。工具多时用工具搜索加延迟加载，只展开用到的定义；中间数据大时让 Agent 写代码调用；要固化流程时用 Skill；已有成熟命令行工具时可以走 CLI。
+
+**要点**：
+- MCP 规范只定义 `tools/list`（支持分页）和列表变更通知，并写明实现可以用任何界面方式暴露工具。
+- 工具搜索：请求仍带全部定义，`defer_loading` 只决定哪些进上下文；搜到的工具在对话里展开，不改动缓存前缀。
+- Anthropic 文档建议：工具 10 个以上、定义超过 10k token 或聚合多个 Server 时用工具搜索；最常用的 3 到 5 个保持常驻。
+- 写代码调用：只读用到的定义文件，数据在沙箱里过滤后再给模型。
+- 动态增删工具列表会让前缀缓存失效，因为工具定义在缓存前缀的最前面。
+
+**追问链**：
+1. 为什么不直接每轮按场景换一套工具列表？→ 工具定义改一个字，后面的缓存全部失效；而且分错场景就缺工具。延迟加载把变化放在对话尾部。
+2. 工具搜索搜不到正确的工具怎么办？→ 先查名字和描述有没有用户会说的关键词、是否按服务加了命名空间前缀；把漏搜的请求加进回归集。
+3. CLI 和 MCP 怎么取舍？→ CLI 复用现成命令、定义几乎不占上下文，但要 shell 沙箱、命令白名单，输出不受 schema 约束；MCP 有结构化定义、统一认证和错误分类。
+
+**易错点**：
+- 说“MCP 协议本身要求一次加载全部工具”。这是 Host 的实现方式。
+- 只说“少接几个 Server”，不提延迟加载和缓存的关系。
+
+</details>

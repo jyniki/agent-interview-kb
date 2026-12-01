@@ -245,3 +245,51 @@
 - 把候选概率写成 s^(rb) 或 b·s^r。前者是所有段都相同，后者在 s 大时超过 1。
 
 </details>
+
+## train-data-011 on-policy 蒸馏为什么常用逐 token 反向 KL，它和前向 KL 的学生行为有什么不同
+- level: 3
+- tags: [training]
+
+<details><summary>答案</summary>
+
+**一句话答案**：反向 KL 的期望在学生分布下取，能用学生采到的 token 做单样本无偏估计，只要教师一个 log 概率；它是 mode-seeking，学生贴住教师的主模式，前向 KL 则要覆盖所有模式。
+
+**要点**：
+- 前向 KL(p‖q) 在 p>0、q≈0 处惩罚趋于无穷，容量不够时学生摊开、把概率放到模式之间（mass-covering）。
+- 反向 KL(q‖p) 按 q 加权，学生不放概率的地方不罚，学生会收缩到教师的一个高概率区域（mode-seeking）。
+- 单样本估计：k(y) = log q(y) − log p(y)，y 从学生采，期望正好是 KL(q‖p)。
+- Thinking Machines 的博客（2025-10）用负的 k 当每个 token 的优势，折扣因子 0，接普通的重要性采样策略梯度 loss，没有用 top-k logit 蒸馏。
+- 双峰目标上用单高斯拟合：前向 KL 得到均值 0、σ≈3.04 的宽分布，反向 KL 贴住一个峰。
+
+**追问链**：
+1. 用前向 KL 是不是就必须从教师采样？→ 不是。GKD 在学生采样的前缀上逐 token 算前向 KL；真正的约束是要拿到教师每个位置的 logits（至少 top-k）。
+2. 反向 KL 有什么代价？→ 会丢掉教师的次要模式，输出多样性下降；它也不能给学生支撑之外的 token 加概率，所以通常先做 SFT 或中训练再做 on-policy 蒸馏。
+3. 为什么说它是“难钻空子”的奖励？→ 低反向 KL 意味着学生生成的每个 token 在教师看来概率都高，没有奖励模型那种被骗出高分的区域。
+
+**易错点**：
+- 把“前向还是反向”和“从谁采样”混成一件事。方向决定惩罚怎么加权，采样分布决定前缀从哪来。
+
+</details>
+
+## train-data-012 on-policy 蒸馏比 RL 和 SFT 好在哪里，Qwen3 的强到弱蒸馏是怎么做的
+- level: 2
+- tags: [training]
+
+<details><summary>答案</summary>
+
+**一句话答案**：学生轨迹的每个 token 都有教师信号，像 SFT 一样稠密、像 RL 一样 on-policy；Qwen3 先 off-policy 蒸馏，再让学生生成并对齐教师 logits 最小化 KL。
+
+**要点**：
+- 对 RL：结果奖励每条轨迹只给一个数，博客的说法是 O(1) bit 对 O(N) bit。
+- 对 SFT：数据来自学生，训练和推理的状态分布一致，没有 off-policy 的误差累积。
+- Qwen3 技术报告第 4.5 节：小模型先合并教师 /think 和 /no_think 的输出做回答蒸馏，再让学生生成并对齐 Qwen3-32B 或 Qwen3-235B-A22B 的 logits。
+- 第 4.7 节表 21：同一个 8B 检查点，on-policy 蒸馏约用 RL 的 1/10 GPU 小时，指标更高，pass@64 也提高，RL 没有提高 pass@64。
+
+**追问链**：
+1. 为什么先做 off-policy 蒸馏，不直接 on-policy？→ 学生太弱时采出的轨迹离教师太远；先用教师数据给出基本能力和格式，on-policy 阶段再纠正学生自己的错误。
+2. 什么情况下用不了 on-policy 蒸馏？→ 教师只有 API、拿不到 log 概率，或者和学生分词器不同、log 概率对不上 token 时。
+
+**易错点**：
+- 说 Qwen3 报告写明用了反向 KL。报告只说最小化 KL，没写方向。
+
+</details>

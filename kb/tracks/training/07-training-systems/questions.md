@@ -318,3 +318,53 @@ logits（FP32）：8192 × 100000 × 4 ≈ 3.3 GB
 - 说 Muon 对所有参数都用。嵌入、输出层和一维参数仍用 AdamW。
 
 </details>
+
+## train-sys-013 为什么大模型训练用 AdamW 而不用 SGD
+- level: 2
+- tags: [training]
+
+<details><summary>答案</summary>
+
+**一句话答案**：Adam 逐坐标除以 √v，能应对 Transformer 各块曲率差异大，大 batch 下优势更明显；AdamW 把 weight decay 移出归一化，正则对所有参数一致，且和学习率基本解耦。
+
+**要点**：
+- Loshchilov 和 Hutter 命题 2：自适应方法里 L2 正则不等于 weight decay，L2 的梯度被 √v̂ 除掉，梯度大的参数正则得少。
+- AdamW：w ← w − η(m̂/(√v̂ + ε) + λw)，衰减不经过归一化。
+- Zhang 等 2024：Transformer 各块 Hessian 谱差异大（块异质性），CNN 相近；SGD 单一学习率受最陡块限制，平坦块几乎不动。异质性越大两者差距越大。
+- Kunstner 等 2023：batch 加到全量数据差距仍在，batch 越大 Adam 越好，说明噪声不是主因；大 batch 下 Adam 接近带动量的 sign descent。
+- 代价：两份矩，每参数多 8 字节。
+
+**追问链**：
+1. CNN 上为什么 SGD 常常够用？→ 论文测到 ResNet、VGG 的块间 Hessian 谱相近，单一学习率不吃亏，SGD 和 Adam 表现相当。
+2. 用 Adam 加 L2 和 AdamW 在 SGD 上有区别吗？→ 没有。SGD 下两者等价，差别只出现在自适应方法里。
+3. 想省掉 Adam 的显存怎么办？→ 例如 Muon 只存一份动量（2.6 节）。嵌入和一维参数通常仍用 AdamW。
+
+**易错点**：
+- 只说“Adam 收敛快、对噪声稳健”。全量 batch 实验说明噪声不是主要原因，要讲块间曲率差异和 decoupled weight decay。
+
+</details>
+
+## train-sys-014 怎么判断预训练 loss 降够了
+- level: 2
+- tags: [training]
+
+<details><summary>答案</summary>
+
+**一句话答案**：看留出和分域验证 loss 加下游探针，不只看训练 loss；常数学习率的平台不算到头，衰减后还会降；用拟合式估边际收益，和成本比；尖峰要回滚跳批，不当成收敛。
+
+**要点**：
+- 单 epoch 时训练 loss 近似留出 loss；多 epoch 或数据重复时训练 loss 偏乐观，要看固定的验证集和各域验证集。
+- Chinchilla 附录 B：cosine 周期比实际步数长 25% 以上，最终 loss 明显变差，周期要和目标 token 数匹配。
+- Hägele 等 2024：常数学习率加约 20% 的 cooldown 能追平 cosine，cooldown 时训练和验证 loss 都突然下降。
+- Chinchilla 式 10：数据项随 D^0.28 衰减，数据翻倍只去掉它的约 18%；70B、1.4T 时只降约 0.029 nat。
+- PaLM 第 5.1 节：最大模型约 20 次尖峰，从尖峰前约 100 步重启并跳过 200 到 500 个 batch。
+
+**追问链**：
+1. loss 变平了，怎么区分是饱和还是学习率还没衰减？→ 在中途检查点上做一次短 cooldown 看还能降多少；常数学习率阶段的平台通常不是终点。
+2. 训练 loss 还在降，下游指标不涨，怎么办？→ 先看分域验证 loss 是否某域变差、数据是否重复；下游指标在小模型上可能有噪声，用多个探针和固定评测集看趋势。
+3. 尖峰是不是坏数据造成的？→ PaLM 把尖峰附近的 batch 放到更早的检查点上训，没有尖峰，说明是数据和参数状态的组合，所以回滚加跳批有效。
+
+**易错点**：
+- 把 Chinchilla 的计算最优当成“该停”的标准。它只回答固定算力下参数和数据怎么分；为了推理便宜，小模型常常训得远超这个点。
+
+</details>

@@ -1,6 +1,6 @@
 # Agent 架构与设计模式
 
-> 层级：通用层 · 预计 150 分钟 · 题目：[questions.md](questions.md)
+> 层级：通用层 · 预计 160 分钟 · 题目：[questions.md](questions.md)
 > 前置：[01 LLM 与 Transformer 基础](../01-llm-foundations/README.md)
 
 ## 1 这一章解决什么问题
@@ -756,6 +756,38 @@ print("N=12 无检测 %.2f 步/成功，有检测 %.2f 步/成功" % (evaluate(1
 | 错误会累积 | 成功率 p^n；模型相信错的工具结果 | 工具结果校验、关键步骤的可执行检查、失败时回退到固定流程 | 4.2 节、4.6 节、第 5 节 |
 | 难以测试和复现 | 策略带随机性，环境可能有副作用 | 记录完整轨迹，评测按轨迹和终态分别打分 | [09 评测](../09-evaluation/README.md)、[harness/06](../../tracks/harness/06-tracing-replay/README.md) |
 
+### 7.4 自研循环还是用框架
+
+第 3 节的 ReAct 循环几十行就能写完。真正难写的不是循环本身，而是循环外面那一圈：中断后从哪一步接着跑、等人工审批时状态放在哪、怎么把中间结果流式推给前端、出了问题怎么回放。框架卖的是这一圈。
+
+以 LangGraph 为例，官方文档（2026-12 查阅）写明的能力：
+
+| 能力 | 文档的说法 | 自研时要自己做什么 |
+|---|---|---|
+| 持久化 | checkpointer 把一个线程的图状态存成 checkpoint，作为线程内的短期记忆；跨线程的长期数据放在 store | 事件日志或状态快照、按会话 ID 取回、过期清理 |
+| 中断与人工介入 | `interrupt` 暂停图、保存状态、把载荷交给调用方；必须配 checkpointer 和线程 ID，恢复时用同一个线程 ID | 暂停时落盘、释放进程，人回复后从日志重建状态 |
+| 流式 | 运行时流式推送 token、状态更新和其他事件 | 自己定义事件格式和推送通道 |
+| 容错 | 持久化列出的用途包括从失败中恢复、time travel | 崩溃后从哪一步重放、哪些副作用不能重做 |
+
+文档也写明了几条代价，正好对应自研时可以自己控制的地方：
+
+- **恢复粒度是节点**。恢复时运行时从头重新执行整个节点，`interrupt` 之前的代码会再跑一次，所以之前的副作用要幂等。不知道这一点，审批通过后可能重复写库。细节和对照实验见 [harness/01 第 8 节](../../tracks/harness/01-loop-and-harness/README.md#8-人在回路审批中断与恢复)。
+- **checkpoint 会累积**。长对话里 checkpoint 越积越多，延迟和存储成本上升，要自己加保留策略；内存版 saver 进程一重启就全丢。
+- **抽象会遮住提示词**。Anthropic 的 [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents) 说框架降低了起步门槛，但多出的抽象层会遮住底层的提示和响应，更难调试，也容易诱导人加不必要的复杂度；建议先直接用模型 API，用框架就要读懂底层代码，对底层的错误假设是常见的出错来源。
+
+LangGraph 自己的定位是低层编排框架和运行时，不规定提示词和 Agent 结构（[Overview](https://docs.langchain.com/oss/python/langgraph/overview)，2026-12 查阅）。所以它更接近“帮你管状态和执行”，而不是“帮你设计 Agent”。
+
+**怎么选**（工程判断，不是文档结论）：
+
+| 情况 | 倾向 | 理由 |
+|---|---|---|
+| 单轮或短任务、无人工审批、不需要中断恢复 | 自研 | 循环加步数上限就够，框架的状态层用不上 |
+| 长任务、要等人工审批、要断点续跑 | 用框架或照它的模型自研 | 持久化和中断是最容易写错的部分 |
+| 已有自己的任务队列、存储和观测体系 | 自研或只用框架的一部分 | 两套状态系统并存，排查时要对两边的日志 |
+| 团队要快速试多种拓扑 | 用框架 | 图结构改起来便宜 |
+
+无论选哪个，面试时要能说清三件事：状态存在哪、恢复从哪一步开始、副作用怎么防重。答得出这三点，用不用框架都说得通。
+
 ## 8 自测清单
 
 - [ ] 用 h_t、a_t、o_t、π 写出 Agent 的定义，说出 ReAct 的扩展动作空间 Â = A ∪ L 是什么意思
@@ -768,11 +800,12 @@ print("N=12 无检测 %.2f 步/成功，有检测 %.2f 步/成功" % (evaluate(1
 - [ ] 写出 ReAct 和 ReWOO 的输入 token 公式，说出谁随步数二次增长
 - [ ] 给一个步数分布，算出不同步数上限下的成功率和每次成功的成本
 - [ ] 说出至少五个工程坑的现象和处理
+- [ ] 说出 Agent 框架提供的持久化、中断、流式各解决什么，以及节点级恢复对副作用的要求
 
 ## 资料
 
 - 论文精读：[ReAct](../../papers/01-react.md)
-- Anthropic（Erik S.、Barry Zhang），[Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)，2024-12-19，2026-11 查阅（Workflow 与 Agent 的定义、五种 Workflow 的适用条件、Agent 的停止条件）
+- Anthropic（Erik S.、Barry Zhang），[Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)，2024-12-19，2026-11 查阅（Workflow 与 Agent 的定义、五种 Workflow 的适用条件、Agent 的停止条件；2026-12 复查“何时以及如何用框架”一节）
 - Yao 等，[ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629)，arXiv 2210.03629，2022-10（核对 v3：第 2 节形式化、3.2 节步数设定与脚注 3、表 2 与脚注 4）
 - LangChain，[Plan-and-Execute Agents](https://blog.langchain.com/planning-agents/)，2024-02-13，2026-11 查阅
 - Wang 等，[Plan-and-Solve Prompting](https://arxiv.org/abs/2305.04091)，arXiv 2305.04091，2023-05
@@ -780,3 +813,4 @@ print("N=12 无检测 %.2f 步/成功，有检测 %.2f 步/成功" % (evaluate(1
 - Wang 等，[Self-Consistency Improves Chain of Thought Reasoning in Language Models](https://arxiv.org/abs/2203.11171)，arXiv 2203.11171，2022-03
 - Shinn 等，[Reflexion: Language Agents with Verbal Reinforcement Learning](https://arxiv.org/abs/2303.11366)，arXiv 2303.11366，2023-03
 - Madaan 等，[Self-Refine: Iterative Refinement with Self-Feedback](https://arxiv.org/abs/2303.17651)，arXiv 2303.17651，2023-03
+- LangChain，[LangGraph overview](https://docs.langchain.com/oss/python/langgraph/overview)、[Persistence](https://docs.langchain.com/oss/python/langgraph/persistence)、[Interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts)，官方文档，2026-12 查阅（checkpointer 与线程、interrupt 的前提和节点级重跑、checkpoint 累积）

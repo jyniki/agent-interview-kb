@@ -4,6 +4,27 @@
 
 ## [Unreleased]
 
+补面试高频但知识库里缺题的内容，以及 6 道手撕题。每条都回到原始出处核对（论文节号，或官方文档加查阅日期）。
+
+### 内容
+
+- **training/01** 新增 §3.7“On-policy 蒸馏为什么用反向 KL”（原 §3.7 顺延为 §3.8）：mode-seeking 与 mass-covering、学生采样上的单样本反向 KL、Qwen3 强到弱蒸馏、Thinking Machines 的 on-policy distillation。写明前向 KL 不要求从教师采样，真正的约束是要拿到教师 logits。
+- **training/07** 新增 §2.7“为什么默认是 AdamW 而不是 SGD”（解耦权重衰减、块异质性），§7 新增“预训练 loss 什么时候算降够了”（验证集、下游探针、loss spike 回滚、学习率衰减的边际收益）。
+- **core/11** §9 新增灾难性遗忘的四种对策和各自的证据（replay、LoRA、on-policy 数据、选哪个 SFT checkpoint 起 RL），不写无法核实的遗忘百分比。
+- **core/01** §3.8 补 DeepSeek-V4 的 CSA 与 HCA。
+- **core/02** §7.4 自研循环还是用框架；**core/04** §6.7 MCP 工具定义的上下文开销（全部加载是客户端的选择，不是协议要求），§8.5 Function Calling、MCP、Skill 的分层和 Agent Skills 开放标准；**core/06** §2.9.1 个人记忆的五个工程细节；**core/07** §3.3 复杂文档 RAG，§7.1 GraphRAG 重写；**core/13** §5.7 意图识别与路由。
+- **harness/01** 第 4 节补“引导与感知”的分法；**harness/05** 新增第 9 节，讲异步网关里的阻塞调用和同一会话的并发写（原第 9–12 节顺延）。
+- 题库从 573 道增加到 593 道：新增 train-data-011、012，train-sys-013、014，core-post-012，core-agent-010，core-tool-012、013，core-memory-011，core-rag-011、012，core-design-011，harness-gw-013、014。
+
+### 手撕题
+
+- 新增 code-model-019 到 024：LayerNorm、BatchNorm 与 RMSNorm，FFN 与 SwiGLU，MLA 的 KV 压缩与吸收，完整 GQA 前向，安全 softmax 与 KL，按全局范数裁剪梯度。参考实现共 34 份。
+- `kb/coding/README.md` 新增“另刷 Hot100”：ACM 模式的输入输出模板和题号清单，题目本身不收进知识库。
+
+### 章节编号变动
+
+- training/01 原 §3.7 改为 §3.8；harness/05 原第 9–12 节改为第 10–13 节。仓库内的链接已同步。题号和章节 ID 没有变化。
+
 ## [0.4.0] - 2026-12-01
 
 整体审查后的一次治理：学习教练修 bug、补功能，校验工具不再漏报，补 2025–26 年面试常问的内容，题目答案改为折叠，配图全部由脚本生成。用户数据格式兼容 0.3.x，旧数据直接可用。

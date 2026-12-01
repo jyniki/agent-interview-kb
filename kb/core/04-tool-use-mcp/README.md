@@ -1,6 +1,6 @@
 # 工具调用、MCP 与 Skills
 
-> 层级：通用层 · 预计 150 分钟 · 题目：[questions.md](questions.md)
+> 层级：通用层 · 预计 165 分钟 · 题目：[questions.md](questions.md)
 > 前置：[02 Agent 架构](../02-agent-architecture/README.md)、[03 Prompt 与 Context Engineering](../03-prompt-context/README.md)
 
 ## 1 这一章解决什么问题
@@ -861,6 +861,18 @@ print("ok")
 - 工具定义一次性全部加载，会占满上下文；
 - 中间结果都要经过模型。比如从一个系统读一份长文档再写进另一个系统，整份文档要在上下文里进出两次。
 
+**全量加载是客户端的选择，不是协议的要求**。MCP 规范只定义 Server 怎么列出工具（`tools/list`，支持分页）、列表变了怎么通知（`listChanged` 和 `notifications/tools/list_changed`）。Tools 一节写明，实现可以用任何适合自己的界面方式暴露工具，协议不规定具体的交互模型（[Tools，2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)，2026-12 查阅）。所以“接一个 Server 就把它的全部定义塞进每次请求”只是很多 Host 的默认做法，改它不需要改协议。几种改法：
+
+| 做法 | 进上下文的是什么 | 什么时候用 | 代价 |
+|---|---|---|---|
+| 全量加载 | 所有工具的完整定义 | 工具少、每次请求都会用到 | 定义随 Server 数线性增长，名字相近时更容易选错 |
+| 工具搜索 + 延迟加载 | 搜索工具和少数常用工具；搜到的工具才展开 | 工具多、定义大、聚合多个 Server | 多一次搜索；描述写得差就搜不到 |
+| 写代码调用（本节下文） | 只读用到的那几个定义文件；数据在沙箱里过滤 | 中间结果大、要在多个系统之间搬数据 | 需要代码执行沙箱 |
+| CLI | 一个通用的 shell 工具；命令用法在需要时查 `--help` | 已有成熟命令行工具，Agent 本来就有 shell | 需要沙箱和命令白名单；输出格式不受 schema 约束（推导，非文档结论） |
+| Skill | 启动只有元数据；正文和脚本按需读、按需跑 | 要的是“一类事怎么做”，而不只是一个动作 | 选不选全看 `description`（第 8 节） |
+
+Anthropic 的 [Tool search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool) 文档（2026-12 查阅）把延迟加载说得很具体：请求里仍然发送全部工具定义，`defer_loading: true` 只控制哪些进上下文；被延迟的工具不放进系统提示前缀，搜到后以 `tool_reference` 的形式在对话中展开，所以不会破坏前面的前缀缓存。文档建议工具达到 10 个以上、定义超过 10k token，或聚合多个 MCP Server 时用它；工具少于 10 个、每次都要用到时，直接全量加载更合适。它也建议把最常用的 3 到 5 个工具保持不延迟。
+
 Anthropic 的 [Code execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp)（2025-11-04）提出：把 MCP Server 呈现成文件系统里的代码 API，Agent 写代码调用。它只读当前任务要用的定义文件，数据在执行环境里过滤后再把结果交给模型。文章的例子里 token 用量从 150,000 降到 2,000，节省 98.7%。代价是需要一个安全的代码执行沙箱，见 [harness/03](../../tracks/harness/03-sandbox-permissions/README.md)。
 
 ### 6.8 安全原则
@@ -1113,6 +1125,10 @@ print("ok")
 
 工具是一个可调用的动作。MCP 是接入工具的协议。Skill 是“怎么做一类事”的知识包，里面可以指导模型调用哪些工具、运行哪些脚本。三者可以叠在一起用：一个 Skill 的正文告诉模型先用某个 MCP 工具查数据，再运行 Skill 自带的校验脚本。
 
+按层次分得更细一点：Function Calling 是模型 API 的能力，管“模型怎么表达要调用”；MCP 是应用和工具服务之间的传输加协议，管“工具从哪来、怎么接”；Skill 是按需加载的说明和资源，管“这类任务按什么步骤做、用哪些工具和脚本”。前两者都只描述单个动作，Skill 描述的是流程。Skill 里引用 MCP 工具时，文档要求写全限定名 `ServerName:tool_name`，否则接了多个 Server 时可能找不到工具（[Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)，2026-12 查阅）。
+
+Skill 不是某一家产品的私有格式。Anthropic 在原文章的更新说明里写明，Agent Skills 已作为开放标准发布，用于跨平台移植（更新日期 2025-12-18）；规范和兼容客户端列表在 [agentskills.io](https://agentskills.io)，2026-12 查阅。
+
 代价：选不选某个 Skill 完全依赖 `description` 写得好不好。第三方 Skill 可能带恶意指令或脚本，文章建议只从可信来源安装，否则先审计里面的文件和依赖。
 
 ## 9 工具选择错误的排查
@@ -1295,6 +1311,8 @@ print("ok")
 - A2A Project，[A2A Protocol Specification](https://a2a-protocol.org/latest/specification/)（1.0.0）与 [A2A and MCP](https://a2a-protocol.org/latest/topics/a2a-and-mcp/)，查阅于 2026-11
 - Anthropic，[Equipping agents for the real world with Agent Skills](https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills)，2025-10-16
 - Anthropic，[Agent Skills overview](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview) 与 [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)，官方文档，查阅于 2026-11
+- Agent Skills，[Overview 与 Specification](https://agentskills.io)，开放标准站点，查阅于 2026-12（格式最初由 Anthropic 开发，作为开放标准发布）
+- Anthropic，[Tool search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool)，官方文档，查阅于 2026-12（`defer_loading` 只控制进上下文的部分、何时用工具搜索、与前缀缓存的关系）
 - Schick 等，[Toolformer: Language Models Can Teach Themselves to Use Tools](https://arxiv.org/abs/2302.04761)，arXiv 2302.04761，2023-02
 - Patil 等，[Gorilla: Large Language Model Connected with Massive APIs](https://arxiv.org/abs/2305.15334)，arXiv 2305.15334，2023-05
 - Qin 等，[ToolLLM: Facilitating Large Language Models to Master 16000+ Real-world APIs](https://arxiv.org/abs/2307.16789)，arXiv 2307.16789，2023-07

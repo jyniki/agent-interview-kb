@@ -498,7 +498,7 @@ T ≥ max(C, W / P)
 import asyncio
 import time
 
-U = 0.05
+U = 0.1   # 时间单位取 0.1 秒：机器忙时调度抖动比它小得多，按单位取整的开始时间不会错位
 
 
 def add_write_edges(calls):

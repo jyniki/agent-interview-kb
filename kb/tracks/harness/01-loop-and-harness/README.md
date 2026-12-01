@@ -1,6 +1,6 @@
 # Agent Loop 与 Harness 的边界
 
-> 层级：垂类 · harness · 预计 180 分钟 · 题目：[questions.md](questions.md)
+> 层级：垂类 · harness · 预计 185 分钟 · 题目：[questions.md](questions.md)
 > 前置：[core/02 Agent 架构与设计模式](../../../core/02-agent-architecture/README.md)（Agent 的组成、“Harness 管住 Loop”）
 > 相关：[02 上下文压缩](../02-context-compaction/README.md)（Event Log、Checkpoint、崩溃恢复）、[03 沙箱与权限](../03-sandbox-permissions/README.md)（审批策略）、[04 工具编排](../04-tool-orchestration/README.md)（并发、幂等、工具层的死循环）
 
@@ -396,6 +396,15 @@ assert r["reason"] == "success" and r["progress"][0].startswith("error: ZeroDivi
 | 校验 | 检查完成标准、格式、引用 | “校验” |
 
 日志按 Step 记，并带上 Task ID 和 Turn ID。只记到 Turn 粒度，出问题时只知道“哪一轮错了”，不知道是哪一步的工具结果导致的。Trace 的字段设计和回放见 [06 Trace 与回放](../06-tracing-replay/README.md)。
+
+**另一种分法：引导与感知**。上表按 Loop 的位置分职责。Birgitta Böckeler 在 martinfowler.com 的文章 *Harness engineering for coding agent users*（2026-04-02）按“控制作用在动作前还是动作后”分。引导（guides）是前馈控制，在 Agent 动手之前预判它的行为、把它往对的方向引，目的是提高第一次就做对的概率。感知（sensors）是反馈控制，在 Agent 动手之后观察结果，帮它自我纠正；信号越适合模型读，效果越好。两类各自再分计算型和推断型：计算型是确定性的、在 CPU 上跑，毫秒到秒级，结果可靠，例如测试、linter、类型检查、结构分析；推断型靠模型做语义判断，例如 AI 代码审查、评委（LLM-as-Judge），更慢、更贵、结果不确定。文章没有画一张标好的 2×2 表，但总览图和示例表就是按这两个维度交叉的。把本章的机制放进去：
+
+| | 计算型 | 推断型 |
+|---|---|---|
+| 引导（动作前） | 文章举的是语言服务器、CLI、脚本、codemod，本章没有专门讲 | system prompt、规则和参考文档；文章的例子是 `AGENTS.md` 和 Skills；本章第 5 节的完成清单和“删改测试不可接受”的提示词 |
+| 感知（动作后） | 第 7.2 节的循环检测器、“最后一次修改之后必须有通过的测试”这条规则、按工具事件做的完成清单校验 | 独立的评分器 Agent（第 5 节，生成与评估分离）、文章里的审查 Agent |
+
+文章的判断是两类都要：只有反馈，Agent 会一直重复同样的错误；只有前馈，规则写了却永远不知道有没有生效。文章还指出计算型感知便宜，可以每次改动都跑。推断型感知更慢更贵，要挑地方用：文章的流程图里，代码审查放在 Agent 自己改代码的循环里，更重的架构审查放在合入之后的流水线里。注意这套分法讲的是“产出质量怎么管”，本章的预算、终止、权限、暂停恢复不在其中，它们管的是 Loop 能做到哪、做多少，两种分法是互补的。
 
 ## 5 终止条件
 
@@ -1207,11 +1216,13 @@ OpenAI Agents SDK 有一个对应的开关：`pre_approval_tool_input_guardrails
 - [ ] 设计审批暂停的事件日志，说明恢复时怎么保证已完成的步骤不重复执行、结果未知的步骤怎么处理
 - [ ] 说出 LangGraph 和 OpenAI Agents SDK 在恢复时各自会不会重做副作用，依据是什么
 - [ ] 对比三个框架的循环、上限默认值、审批和持久化
+- [ ] 按引导与感知、计算型与推断型给本章的机制分类，说出只有前馈或只有反馈会怎样
 
 ## 资料
 
 - Anthropic（Justin Young），[Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)，2025-11-26（过早宣布完成、JSON 功能清单）
 - Anthropic（Prithvi Rajasekaran），[Harness design for long-running application development](https://www.anthropic.com/engineering/harness-design-long-running-apps)，2026-03-24（自评偏宽松、生成与评估分离、组件即假设）
+- Birgitta Böckeler（Thoughtworks），[Harness engineering for coding agent users](https://martinfowler.com/articles/harness-engineering.html)，martinfowler.com，2026-04-02，2026-12 查阅（引导与感知、计算型与推断型、示例表）
 - Anthropic，[How the agent loop works](https://code.claude.com/docs/en/agent-sdk/agent-loop)，Claude Agent SDK 文档，2026-11 查阅（turn 的定义、`max_turns` 计数、`max_budget_usd` 与 Budget headroom、结果 `subtype`、并行工具、`usage` 与 `model_usage`）
 - Anthropic，[Handle tool calls](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)，Claude API 文档，2026-11 查阅（每个 `tool_use` 都要有 `tool_result`、`is_error` 与重试上限）
 - OpenAI，[Running agents](https://openai.github.io/openai-agents-python/running_agents/)，OpenAI Agents SDK 文档，2026-11 查阅（循环、`max_turns`、`error_handlers`、`pre_approval_tool_input_guardrails`）

@@ -1,6 +1,6 @@
 # 后训练入门：SFT 与偏好优化
 
-> 层级：通用层 · 预计 180 分钟 · 题目：[questions.md](questions.md)
+> 层级：通用层 · 预计 190 分钟 · 题目：[questions.md](questions.md)
 > 前置：[01 LLM 与 Transformer 基础](../01-llm-foundations/README.md)（自回归语言模型、交叉熵 loss、注意力）
 > 相关：[12 强化学习入门](../12-rl-basics/README.md)（PPO、KL 约束）、[training/02 DPO 及其变体](../../tracks/training/02-preference-optimization/README.md)、[training/07 训练系统](../../tracks/training/07-training-systems/README.md)（显存估算）
 
@@ -1007,6 +1007,20 @@ for k, v in out.items():
 - 排查：每个检查点都跑一组固定的通用能力回归集，和基座、SFT 模型对比。
 - 处理：混入通用 SFT 数据或预训练数据（PPO-ptx 的思路）；降低学习率或训练步数。评测方法见 [09 评测](../09-evaluation/README.md)。
 
+**13. 灾难性遗忘：四种对策和各自的证据**
+
+第 12 条是现象，这一条讲对策。遗忘指在新任务上微调后，旧能力（通用问答、指令遵循、代码）在留出集上下降。下面四种做法的出发点不同，能用到一起。
+
+- **回放（replay）**：把旧分布的数据混回训练。InstructGPT 的 PPO-ptx 在 RL 目标里加预训练数据的似然项（5.3 节），SFT 阶段混入通用指令数据是同一个思路。代价是要有旧数据，配比要调。
+- **LoRA 隔离**：只训低秩增量，基座权重不动。Biderman 等（“LoRA Learns Less and Forgets Less”，arXiv 2405.09673，TMLR 2024）在代码和数学上比较了指令微调和继续预训练两种设定，摘要的结论是：常见低秩设定下 LoRA 在目标域明显不如全参，但更好地保住了目标域之外任务的表现，减轻遗忘的效果强于 weight decay 和 dropout。所以它是用学得少换忘得少，不是免费的。
+- **用 on-policy 数据**：两篇 2025 年的论文都报告，目标任务效果相近时，RL 比 SFT 遗忘少。
+  - Shenfeld 等（“RL's Razor: Why Online Reinforcement Learning Forgets Less”，arXiv 2509.04259）：遗忘程度可以用新任务输入上的 E_{x~τ}[KL(π_0 ‖ π)] 预测，π_0 是微调前的模型。在 Qwen 2.5 3B-Instruct 上做数学、科学问答、工具使用三个任务，二次拟合的 R² 为 0.71（第 4 节）。他们的解释是 on-policy RL 隐式偏向离原模型 KL 最小的解，而 SFT 可以收敛到离原模型任意远的分布。第 5.1 节的 2×2 对照（GRPO、只用正样本的 1-0 Reinforce、SFT、SimPO）里，1-0 Reinforce 像 GRPO，SimPO 像 SFT，结论是关键在 on-policy 数据，不在负样本梯度。
+  - Chen 等（“Retaining by Doing: The Role of On-Policy Data in Mitigating Forgetting”，arXiv 2510.18874）：在 Llama 和 Qwen 的 1B 到 8B 模型上同样看到 SFT 遗忘多于 RL。第 4.1 节的消融显示，去掉 KL 正则、把 GRPO 换成 REINFORCE，遗忘都没有明显变多，减轻遗忘主要归因于 on-policy 数据。第 4.2 节还发现，每个 epoch 开始时用当前模型重新生成数据再做 SFT（近似 on-policy），也能大幅减少遗忘；只用初始模型生成一次数据不够。
+  - 两篇在机制上不完全一致：Chen 等报告离初始策略的 KL 和遗忘的 Pearson 相关只有 0.52（附录 A.5），认为 KL 不能完全解释遗忘。面试时说清“on-policy 数据是共同结论，KL 解释还有争议”即可。
+- **RL 从更早的 SFT 检查点起步**：Jin 等（“RL Is Neither a Panacea Nor a Mirage”，arXiv 2508.16546）在 24 点游戏的分布外变体上观察到，分布外表现在 SFT 早期（约 20% 训练进度）达到峰值，之后随 SFT 继续而下降；RL 能找回一部分，但 SFT 过拟合严重时找不全，摘要的说法是“更强的 SFT 检查点让 RL 恢复得更好，过拟合的检查点很难恢复”。论文自己的 RL 实验是从后期检查点起步的，从中间检查点起步列为未来工作。所以“选分布外表现最好的 SFT 检查点再接 RL”是由这个观察推出的做法，不是论文验证过的结论。
+
+排查时，每个检查点同时看目标任务和一组固定的通用回归集；想看分布漂移，可以在新任务的 prompt 上算微调后模型和原模型的 KL（RL's Razor 的口径）。
+
 ## 10 对比与取舍
 
 ### 10.1 全参、LoRA、QLoRA
@@ -1062,6 +1076,7 @@ DPO 和 RLHF 的等价只在最优解层面成立：两者优化同一个 KL 约
 - [ ] 不看书，从 KL 约束的奖励最大化逐步推到 DPO loss，指出 Z(x) 在哪一步消掉
 - [ ] 写出 DPO 的梯度，解释权重项的含义，以及去掉它会怎样
 - [ ] 构造一个 chosen 和 rejected 都下降、loss 仍下降的例子，说出 Pal 等的编辑距离论证
+- [ ] 说出减轻后训练遗忘的四种做法，以及“RL 比 SFT 遗忘少”的证据主要归因于什么
 - [ ] 说出至少 6 个训练中的现象和各自的排查方法
 
 ## 资料
@@ -1072,6 +1087,10 @@ DPO 和 RLHF 的等价只在最优解层面成立：两者优化同一个 KL 约
 - Pal 等，[Smaug: Fixing Failure Modes of Preference Optimisation with DPO-Positive](https://arxiv.org/abs/2402.13228)，arXiv 2402.13228，2024-02。失效模式见第 3 节式 2；DPOP 见第 4 节式 3；β、λ 取值见第 5 节
 - Hu 等，[LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685)，arXiv 2106.09685，2021-06。前向、初始化、α/r、合并见 4.1 节；显存和存储见 4.2 节；18M 参数预算见 7.1 节
 - Dettmers 等，[QLoRA: Efficient Finetuning of Quantized LLMs](https://arxiv.org/abs/2305.14314)，arXiv 2305.14314，2023-05。NF4、双重量化、分页优化器和式 5 见第 3 节；NF4 码值见附录 E
+- Biderman 等，[LoRA Learns Less and Forgets Less](https://arxiv.org/abs/2405.09673)，arXiv 2405.09673，2024-05（TMLR 2024）。摘要：代码和数学上的指令微调与继续预训练，LoRA 学得少、遗忘少
+- Shenfeld 等，[RL's Razor: Why Online Reinforcement Learning Forgets Less](https://arxiv.org/abs/2509.04259)，arXiv 2509.04259，2025-09。第 4 节遗忘与 E_{x~τ}[KL(π_0‖π)] 的拟合，第 5.1 节 on-policy 与负样本的 2×2 对照
+- Chen 等，[Retaining by Doing: The Role of On-Policy Data in Mitigating Forgetting](https://arxiv.org/abs/2510.18874)，arXiv 2510.18874，2025-10（ICML 2026）。第 2.3 节 SFT 与 RL 的遗忘对比，第 4.1 节 KL 正则与优势估计的消融，第 4.2 节近似 on-policy 数据，附录 A.5 KL 与遗忘的相关性
+- Jin 等，[RL Is Neither a Panacea Nor a Mirage: Understanding Supervised vs. Reinforcement Learning Fine-Tuning for LLMs](https://arxiv.org/abs/2508.16546)，arXiv 2508.16546，2025-08。第 1、3.2 节分布外表现在 SFT 早期见顶，摘要：过拟合的 SFT 检查点难被 RL 恢复
 - Krell 等，[Efficient Sequence Packing without Cross-contamination](https://arxiv.org/abs/2107.02027)，arXiv 2107.02027，2021-07（v2 2022-10）。padding 比例见第 2 节；mask 和位置调整见 3.2 节；消融见 4.2.1 节
 - Brown 等，[Language Models are Few-Shot Learners](https://arxiv.org/abs/2005.14165)，arXiv 2005.14165，2020-05。GPT-3 175B 的层数和 d_model 见表 2.1
 - Rajbhandari 等，[ZeRO: Memory Optimizations Toward Training Trillion Parameter Models](https://arxiv.org/abs/1910.02054)，arXiv 1910.02054，2019-10。混合精度 Adam 每参数 16 字节见 3.1 节

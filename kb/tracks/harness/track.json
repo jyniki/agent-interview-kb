@@ -13,7 +13,7 @@
     {
       "id": "harness/01-loop-and-harness",
       "title": "Agent Loop 与 Harness 的边界",
-      "minutes": 180,
+      "minutes": 185,
       "weight": 3
     },
     {
@@ -37,7 +37,7 @@
     {
       "id": "harness/05-gateway-reliability",
       "title": "模型网关、流式、缓存与熔断降级",
-      "minutes": 150,
+      "minutes": 170,
       "weight": 2
     },
     {

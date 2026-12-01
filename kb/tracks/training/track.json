@@ -13,7 +13,7 @@
     {
       "id": "training/01-trajectory-data",
       "title": "轨迹数据：合成、蒸馏、配比与中训练",
-      "minutes": 180,
+      "minutes": 195,
       "weight": 3
     },
     {
@@ -49,7 +49,7 @@
     {
       "id": "training/07-training-systems",
       "title": "RL 训练框架、并行与显存估算",
-      "minutes": 185,
+      "minutes": 205,
       "weight": 2
     },
     {

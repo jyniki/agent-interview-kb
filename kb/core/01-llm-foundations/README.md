@@ -1,6 +1,6 @@
 # LLM 与 Transformer 基础
 
-> 层级：通用层 · 预计 270 分钟 · 题目：[questions.md](questions.md)
+> 层级：通用层 · 预计 275 分钟 · 题目：[questions.md](questions.md)
 > 前置：无。这是通用层的第一章。
 > 后续：[11 后训练入门](../11-post-training-basics/README.md)、[inference/01 KV Cache 与显存估算](../../tracks/inference/01-kv-cache-memory/README.md)
 
@@ -444,6 +444,8 @@ Gated DeltaNet：     S_t = S_{t−1} · α_t (I − β_t k_t k_tᵀ) + β_t v_t
 - 名字容易混：DSA 的“闪电索引器”（lightning indexer）和 MiniMax 的 lightning attention 没有关系。
 
 稀疏注意力和线性注意力的根本区别：**DSA 不省 KV 显存**。每个 token 的潜向量仍然全部缓存，下一个查询可能选中任何一个历史位置。它省的是每步的注意力计算和读取量（只读选中的 k 个）。线性注意力省的是显存，代价是把历史压成固定大小后丢掉了细节。
+
+**压缩加稀疏：DeepSeek-V4 的 CSA 和 HCA。** DeepSeek-V4（DeepSeek-AI，arXiv 2606.19348，2026-04）把两条路合在一起，用 KV 压缩省显存，再在压缩后的条目上做 DSA 式的稀疏选择。第 2.3 节定义了两种层：CSA（Compressed Sparse Attention）把每 m 个 token 的 KV 压成一个条目（相邻块有重叠，序列长度变成 1/m），再用闪电索引器选 top-k 个压缩条目做注意力；HCA（Heavily Compressed Attention）用大得多的压缩率 m′（不重叠），不做稀疏选择，查询对全部压缩条目做稠密注意力。两种层的主注意力都是 MQA，每个压缩条目同时当 key 和 value。因果约束下一个查询看不到自己所在块里的其他 token，所以两种层都另外保留最近 n_win 个未压缩的 KV（第 2.3.3 节，滑动窗口）。第 4.2.1 节给出 V4-Pro 的配置：61 层，m = 4，m′ = 128，top-k = 1024，n_win = 128，前两层用 HCA，之后 CSA 和 HCA 交替；config.json 的 `compress_ratios` 前两项是 128，之后 4 和 128 交替，61 层里 CSA 30 层、HCA 31 层（2026-12 查阅）。摘要报告 1M 上下文下 V4-Pro 的单 token 推理 FLOPs 是 V3.2 的 27%，KV Cache 是 10%；第 2.3.4 节说这里还叠加了 KV 的 FP8 存储（RoPE 维度保留 BF16）等手段，对比 BF16 的 GQA8（head_dim 128）基线约为 2%。和上面的 DSA 对照：CSA 的稀疏选择沿用了 DSA，但压缩让被缓存的条目本身变少了，这一步省的才是显存。
 
 ### 3.9 实现：线性注意力、delta 规则、分块和 top-k 稀疏
 
@@ -1509,6 +1511,8 @@ print(f"前向 {f_linear/1e9:.1f} GFLOPs/token，Prefill 8K {prefill/1e12:.0f} T
 - Qwen 团队，[Qwen3-Next-80B-A3B-Instruct 模型卡与 config.json](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct)（48 层布局、`full_attention_interval`、Gated DeltaNet 与 Gated Attention 的头数），2026-12 查阅
 - Moonshot AI，[Kimi-Linear-48B-A3B-Instruct config.json](https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct)（`linear_attn_config` 的 `kda_layers`、`full_attn_layers`），2026-12 查阅
 - MiniMax，[MiniMax-Text-01 config.json](https://huggingface.co/MiniMaxAI/MiniMax-Text-01)（`attn_type_list`、`num_key_value_heads`），2026-12 查阅
+- DeepSeek-AI，[DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence](https://arxiv.org/abs/2606.19348)，arXiv 2606.19348，2026-04（第 2.3 节 CSA、HCA 与滑动窗口，第 2.3.4 节 KV 估算，第 4.2.1 节模型配置），2026-12 查阅
+- DeepSeek-AI，[DeepSeek-V4-Pro 模型卡与 config.json](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro)（`compress_ratios`、`index_topk`、`sliding_window`），2026-12 查阅
 - DeepSeek-AI，[DeepSeek-V3.2 config.json](https://huggingface.co/deepseek-ai/DeepSeek-V3.2)（`index_n_heads`、`index_head_dim`、`index_topk`），2026-12 查阅
 - Meta，[llama-models 的 `sku_list.py`](https://github.com/meta-llama/llama-models/blob/main/models/sku_list.py)（`ffn_dim_multiplier`、`multiple_of`）和 [llama3 的 `model.py`](https://github.com/meta-llama/llama3/blob/main/llama/model.py)（FFN 宽度计算），main 分支，2026-11 查阅
 - OpenAI，[gpt-2 的 `encoder.py`](https://github.com/openai/gpt-2/blob/master/src/encoder.py)（按 `bpe_ranks` 编码），2026-11 查阅

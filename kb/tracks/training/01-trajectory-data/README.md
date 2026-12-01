@@ -1,6 +1,6 @@
 # 轨迹数据：合成、蒸馏、配比与中训练
 
-> 层级：垂类 · training · 预计 180 分钟 · 题目：[questions.md](questions.md)
+> 层级：垂类 · training · 预计 195 分钟 · 题目：[questions.md](questions.md)
 > 前置：[core/11 后训练入门](../../../core/11-post-training-basics/README.md)（SFT 数据格式、chat template、loss mask、packing）
 > 相关：[03 GRPO 及其变体](../03-grpo-family/README.md)（长度偏差）、[04 Agentic RL](../04-agentic-rl/README.md)（RL 阶段工具返回的 mask）、[05 奖励与 Verifier](../05-reward-verifier/README.md)（过滤用的验证器从哪来）
 
@@ -247,7 +247,101 @@ L_GKD(θ) = (1 − λ) · E_{(x,y)~(X,Y)} [ D(p_T ‖ p_S^θ)(y|x) ]  +  λ · E
 - 每步训练都要学生采样加教师前向。学生采样比教师生成便宜，但流程比 SFT 复杂，更接近 RL 的工程形态（见 [07 RL 训练框架](../07-training-systems/README.md)）。
 - 用在 Agent 轨迹上时，学生的轨迹要在环境里跑，工具返回来自环境；教师只在 assistant token 上给分布，工具返回位置同样 mask 掉。
 
-### 3.7 代价
+### 3.7 On-policy 蒸馏为什么用反向 KL
+
+GKD 把散度留成可选项。后来的大规模做法大多选反向 KL。这一节说清两个方向的区别、反向 KL 怎么在学生样本上估计，以及它为什么同时像 SFT 和 RL。
+
+**两个方向在优化什么**。记教师分布为 p，学生为 q（某个前缀下的下一个 token 分布）：
+
+```text
+前向 KL：KL(p ‖ q) = Σ_y p(y) · [log p(y) − log q(y)]      期望在 p 下取
+反向 KL：KL(q ‖ p) = Σ_y q(y) · [log q(y) − log p(y)]      期望在 q 下取
+```
+
+- 前向 KL 在 p(y) > 0 而 q(y) ≈ 0 的地方，−log q(y) 趋于无穷。学生必须给教师的每个模式都留概率，容量不够时只好摊开，把质量放到模式之间。这叫 mass-covering（GKD 论文写作 mean-seeking）。
+- 反向 KL 的权重是 q(y)。学生不放概率的地方不罚；学生放了概率而教师认为不可能的地方，log q − log p 很大。学生会收缩到教师的一个高概率区域里。这叫 mode-seeking。
+
+下面的代码在一个双峰目标上验证：单个高斯拟合前向 KL，结果是落在两峰中间的宽分布，σ 约等于矩匹配的 √(0.5² + 3²) ≈ 3.04；拟合反向 KL，结果正好贴住一个峰，KL 值约 log 2。
+
+**方向和采样分布是两件事**。容易混的一点：前向 KL 并不要求从教师采样。“期望在 p 下取”指的是对 token 的求和，前缀从哪来是另一回事。GKD 式 4 就是在学生采样的前缀上，逐 token 计算前向 KL：教师在每个前缀上给出整个词表的分布，学生对着它做交叉熵。真正的约束是要拿到教师在这些位置上的 logits（至少 top-k），见 3.6 节的前提。
+
+**单样本估计**。反向 KL 的期望在 q 下取，而学生正好是从 q 采的：
+
+```text
+KL(q ‖ p) = E_{y~q} [ log q(y) − log p(y) ]
+单样本估计：  k(y) = log q(y) − log p(y)，   y 是学生实际采到的 token
+```
+
+这个估计是无偏的。它只需要教师在采到的那个 token 上的 log 概率，一次前向就够，不需要整个词表的分布。Thinking Machines 的博客（Lu 等，“On-Policy Distillation”，2025-10-27）就这么做：伪代码里 `reverse_kl = sampled_logprobs - teacher_logprobs`，并且明确说实验里没有用 logit（top-k）蒸馏。它只调用教师的 `compute_logprobs`，所以任何能返回 log 概率的开放权重模型都能当教师。
+
+**为什么像 SFT 一样稠密、像 RL 一样 on-policy**。博客把每个 token 的优势设为负的反向 KL，−k(y_t)，再交给普通的重要性采样策略梯度 loss。折扣因子取 0，每个 token 只看下一个 token 的 KL；博客说非零折扣在数学上更对，但实践中没有帮助。
+
+- 和 RL 比：RL 一条轨迹只有一个结果奖励，博客的说法是每个回合只教 O(1) bit；蒸馏每个 token 都有信号，教 O(N) bit，N 是 token 数。信号的密度和 SFT 一样。
+- 和 SFT 比：数据来自学生自己，状态分布和推理一致，3.5 节的误差累积不再出现。这一点和 RL 一样。
+- 实现上，它接近“在带 KL 正则的 RL 实现里，把参考模型换成教师”。博客说可能只差一行。
+
+**为什么选反向 KL**。博客给的理由有两个：一是 mode-seeking，学生学一种具体的行为（教师的），不在几个次优选项之间分散概率；二是难以钻空子，低 KL 总是对应教师认为好的行为。它还指出，SFT（前向 KL）能给新 token 加上支撑，反向 KL 只在已有的支撑里收缩，所以先做中训练或 SFT，再做 on-policy 蒸馏。反向 KL 的代价也来自 mode-seeking：教师的次要模式会被丢掉，输出多样性下降。
+
+**Qwen3 的强到弱蒸馏**（Qwen3 技术报告，arXiv 2505.09388，第 4.5 节）。用于 0.6B 到 14B 的五个稠密模型和 Qwen3-30B-A3B，分两段：
+
+1. off-policy 蒸馏：把教师在 /think 和 /no_think 两种模式下的输出合在一起做回答蒸馏，先让学生有基本的推理和模式切换能力。
+2. on-policy 蒸馏：采样 prompt，学生用 /think 或 /no_think 生成回答，再对齐学生和教师（Qwen3-32B 或 Qwen3-235B-A22B）的 logits，最小化 KL。报告没有写 KL 的方向。
+
+第 4.7 节表 21 做了对照：同一个 off-policy 蒸馏后的 Qwen3-8B 检查点，只用数学和代码 query，接 RL 用了 17,920 GPU 小时，接 on-policy 蒸馏用了 1,800 GPU 小时，约 1/10，而且各项指标更高。报告还指出蒸馏提高了 pass@64，RL 没有。博客引用了这张表；它自己的推理实验以 Qwen3-8B-Base 为学生，比较的是 SFT 和 on-policy 蒸馏。
+
+```python
+import numpy as np
+
+# 目标 p：两个等高的峰，在 ±3，σ = 0.5。离散化到网格上当作类别分布，形状 (G,)
+x = np.linspace(-20, 20, 4001)
+
+def gauss(mu, sigma):
+    g = np.exp(-0.5 * ((x - mu) / sigma) ** 2)
+    return g / g.sum()
+
+def kl(a, b):
+    m = a > 0
+    return float(np.sum(a[m] * (np.log(a[m]) - np.log(b[m] + 1e-300))))
+
+p = 0.5 * gauss(-3, 0.5) + 0.5 * gauss(3, 0.5)
+
+# 学生 q 只能是单个高斯 N(μ, σ)。在 (μ, σ) 网格上分别最小化两个方向
+mus = np.linspace(-4, 4, 161)
+sigmas = np.linspace(0.2, 4.5, 87)
+fwd = np.array([[kl(p, gauss(m, s)) for s in sigmas] for m in mus])   # KL(p ‖ q)
+rev = np.array([[kl(gauss(m, s), p) for s in sigmas] for m in mus])   # KL(q ‖ p)
+i, j = np.unravel_index(fwd.argmin(), fwd.shape)
+mu_f, s_f = mus[i], sigmas[j]
+i, j = np.unravel_index(rev.argmin(), rev.shape)
+mu_r, s_r = mus[i], sigmas[j]
+
+# 1) 前向 KL：mass-covering。对高斯族，最优解是矩匹配：均值 0，σ = √(0.5² + 3²) ≈ 3.04
+assert abs(mu_f) < 0.06 and abs(s_f - np.sqrt(0.5**2 + 3**2)) < 0.06
+# 2) 反向 KL：mode-seeking。贴住其中一个峰，μ ≈ ±3，σ ≈ 0.5
+assert abs(abs(mu_r) - 3) < 0.06 and abs(s_r - 0.5) < 0.06
+
+# 前向解把大量概率放在两峰之间：|x| < 1 处 p 几乎为 0，q_fwd 有 25% 以上
+q_f, q_r = gauss(mu_f, s_f), gauss(mu_r, s_r)
+mid = np.abs(x) < 1
+assert p[mid].sum() < 1e-4 and q_f[mid].sum() > 0.2
+# 反向解丢掉另一个峰：那一侧几乎没有概率，按前向 KL 衡量它比前向解差 10 倍以上
+other = x * np.sign(mu_r) < 0
+assert q_r[other].sum() < 1e-6 and kl(p, q_r) > 10 * kl(p, q_f)
+# 反向 KL 的最小值 ≈ log 2：q 只占一个峰，p 在那里的概率是 q 的一半
+assert abs(kl(q_r, p) - np.log(2)) < 0.01
+
+# 3) 单样本估计：从学生 q 采样 y，k(y) = log q(y) − log p(y) 的均值就是 KL(q ‖ p)。
+#    每个样本只用到教师在 y 上的一个 log 概率
+rng = np.random.default_rng(0)
+V = 50
+q = rng.dirichlet(np.ones(V))       # 学生在某个前缀上的下一个 token 分布，(V,)
+pt = rng.dirichlet(np.ones(V))      # 教师在同一个前缀上的分布，(V,)
+y = rng.choice(V, size=200_000, p=q)
+k = np.log(q[y]) - np.log(pt[y])
+assert abs(k.mean() - kl(q, pt)) < 3 * k.std() / np.sqrt(len(y))
+```
+
+### 3.8 代价
 
 - 自产数据只能覆盖模型已经“偶尔能做对”的题。0/N 的题筛不出样本，需要更强的教师或 STaR 式的提示答案。
 - 验证器有漏洞时，“答案碰对、过程错”的轨迹会被当成正样本学走。
@@ -873,6 +967,7 @@ for i in range(len(etas)):
 - [ ] 写出 ReST-EM 的 ELBO 和 E 步、M 步，说清拒绝采样加 SFT 为什么对应 EM；说出每轮从基座重训的理由和多轮退步的现象
 - [ ] 说出 DeepSeek-R1 的 80 万条数据由什么组成、过滤了什么，以及为什么蒸馏强于对小模型直接做 RL
 - [ ] 推导 off-policy 蒸馏的误差为什么随 T² 增长，写出 GKD 的目标并说清 λ 和散度各控制什么
+- [ ] 说出前向 KL 和反向 KL 在双峰目标上各收敛到什么，写出反向 KL 的单样本估计，说清 on-policy 蒸馏为什么信号像 SFT 一样稠密、数据像 RL 一样 on-policy
 - [ ] 说出 APIGen 三层校验各查什么，和 ToolACE 的双层校验差在哪
 - [ ] 推出 MinHash 估计 Jaccard 的原理和 LSH 的候选概率公式
 - [ ] 说出配比怎么定、按样本和按 token 算有什么差别，为什么“同模板加量”不算 scaling
@@ -886,6 +981,8 @@ for i in range(len(etas)):
 - Gulcehre 等，[Reinforced Self-Training (ReST) for Language Modeling](https://arxiv.org/abs/2308.08998)，arXiv 2308.08998，2023-08。第 2 节：Grow 与 Improve、递增阈值、保留原始数据、BC loss 最好。
 - Singh 等，[Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models](https://arxiv.org/abs/2312.06585)，arXiv 2312.06585，2023-12（TMLR 2024-04）。第 3 节 EM 推导，第 4 节实现细节，第 5.1 节多轮退步。
 - Agarwal 等，[On-Policy Distillation of Language Models: Learning from Self-Generated Mistakes](https://arxiv.org/abs/2306.13649)，arXiv 2306.13649，2023-06（ICLR 2024）。式 4 与 GKD 目标、散度选择、消融。
+- Lu 等（Thinking Machines），[On-Policy Distillation](https://thinkingmachines.ai/blog/on-policy-distillation/)，博客，2025-10-27，2026-12 查阅。逐 token 反向 KL、单样本估计、优势取负反向 KL、折扣因子 0、O(1) 与 O(N) bit 的对比。
+- Qwen Team，[Qwen3 Technical Report](https://arxiv.org/abs/2505.09388)，arXiv 2505.09388，2025-05。第 4.5 节强到弱蒸馏的两段流程，第 4.7 节表 21 on-policy 蒸馏与 RL 的对比。
 - Ross 等，[A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning](https://arxiv.org/abs/1011.0686)，arXiv 1011.0686，2010-11。定理 2.1：监督模仿的 T²ε 上界；DAgger。
 - Liu 等，[APIGen: Automated Pipeline for Generating Verifiable and Diverse Function-Calling Datasets](https://arxiv.org/abs/2406.18518)，arXiv 2406.18518，2024-06。第 3.2 节三层校验，第 3.3 节多样性。
 - Liu 等，[ToolACE: Winning the Points of LLM Function Calling](https://arxiv.org/abs/2409.00920)，arXiv 2409.00920，2024-09（ICLR 2025）。第 2.2、2.3 节：复杂度评估与双层校验。
