@@ -1057,9 +1057,7 @@ assert abs(kept_good / n2 - 0.900) < 0.002 and abs(n4 / n0 - 0.215) < 0.001
 - Wenzek 等，[CCNet: Extracting High Quality Monolingual Datasets from Web Crawl Data](https://arxiv.org/abs/1911.00359)，arXiv 1911.00359，2019-11-01。核对第 3.2 节（段落归一化与哈希去重，重复段落占 70%）、第 3.4 节（5-gram KenLM 困惑度、三等分）
 - Joulin 等，[Bag of Tricks for Efficient Text Classification](https://arxiv.org/abs/1607.01759)，arXiv 1607.01759，2016-07-06（fastText，仅引用）
 - Yang 等，[Rethinking Benchmark and Contamination for Language Models with Rephrased Samples](https://arxiv.org/abs/2311.04850)，arXiv 2311.04850，2023-11-08（改写题检测，仅核对标题与日期；具体数字见 evaluation/04）
-- Cohen，A Coefficient of Agreement for Nominal Scales，Educational and Psychological Measurement 20(1):37–46，1960（[DOI 10.1177/001316446002000104](https://doi.org/10.1177/001316446002000104)；按 Crossref 元数据核对）
 - Fleiss，Measuring nominal scale agreement among many raters，Psychological Bulletin 76(5):378–382，1971（[DOI 10.1037/h0031619](https://doi.org/10.1037/h0031619)；按 Crossref 元数据核对，原文未能核对，公式按标准定义自行推导）
-- Hayes、Krippendorff，Answering the Call for a Standard Reliability Measure for Coding Data，Communication Methods and Measures 1(1):77–89，2007（[DOI 10.1080/19312450709336664](https://doi.org/10.1080/19312450709336664)；Krippendorff's α，仅引用）
 - Landis、Koch，The Measurement of Observer Agreement for Categorical Data，Biometrics 33(1)，1977，起始页 159（[DOI 10.2307/2529310](https://doi.org/10.2307/2529310)；κ 分档，仅引用）
 - Dawid、Skene，Maximum Likelihood Estimation of Observer Error-Rates Using the EM Algorithm，Applied Statistics 28(1)，1979，起始页 20（[DOI 10.2307/2346806](https://doi.org/10.2307/2346806)；仅引用，原文未能核对）
 - Longpre 等，[The Data Provenance Initiative: A Large Scale Audit of Dataset Licensing & Attribution in AI](https://arxiv.org/abs/2310.16787)，arXiv 2310.16787，2023-10-25。核对摘要（1800 多个数据集，许可证缺失率 70% 以上、错误率 50% 以上）

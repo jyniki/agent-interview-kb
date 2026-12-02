@@ -284,7 +284,6 @@ python3 <skill目录>/scripts/coach.py debrief --text "给 IT 工单助手设计
 | 用语音练口头面试 | 在真实中小学课堂中，检索练习的效应 g = 0.37，效应受练习和测试形式是否匹配等因素调节。Ruitenburg 等，*Educational Psychology Review*，2026，[doi:10.1007/s10648-026-10225-5](https://doi.org/10.1007/s10648-026-10225-5) |
 | 刚入门多给提示，熟练后少给 | 专家逆转效应元分析（60 项实验，5924 人）：先验知识低的学习者在高辅助教学下学得更好（d = 0.505），先验知识高的在低辅助下学得更好（d = −0.428）。Tetzlaff、Simonsmeier、Peters、Brod，*Learning and Instruction*，2025，[doi:10.1016/j.learninstruc.2025.102142](https://doi.org/10.1016/j.learninstruc.2025.102142) |
 | 不直接要答案 | 约一千名高中生的现场实验：练习时能直接用 GPT-4 的学生，撤掉 AI 后成绩比从没用过的学生低 17%；带“保护学习”提示的 AI tutor 基本消除了这个损失。Bastani 等，*PNAS*，2025，[doi:10.1073/pnas.2422633122](https://doi.org/10.1073/pnas.2422633122) |
-| 多做模拟、降低现场紧张 | 面试焦虑和面试表现负相关。Schneider、Powell、Bonaccio，*International Journal of Selection and Assessment*，2019，[doi:10.1111/ijsa.12263](https://doi.org/10.1111/ijsa.12263) |
 
 几点说明：
 

@@ -959,7 +959,5 @@ Var(π̂) ≈ (8.0e-5 + 6.2e-4 + 4.3e-4) / 0.5875² ≈ 3.28e-3
 - Wang 等，[Large Language Models are not Fair Evaluators](https://arxiv.org/abs/2305.17926)，arXiv 2305.17926，2023-05。顺序调换后的胜率和冲突率见表 2；MEC、BPC 见 3.1、3.2 节和式 2；HITLC 和 BPDE 见 3.3 节和式 3、式 4
 - Liu 等，[G-Eval: NLG Evaluation using GPT-4 with Better Human Alignment](https://arxiv.org/abs/2303.16634)，arXiv 2303.16634，2023-03。直接打分的两个问题和概率加权式 1 见第 2 节；采样 20 次估计概率见 3.1 节；对模型生成文本的偏好见第 4 节
 - Panickssery、Bowman、Feng，[LLM Evaluators Recognize and Favor Their Own Generations](https://arxiv.org/abs/2404.13076)，arXiv 2404.13076，2024-04。主要结论见第 1 节；交换顺序取平均见 2.2 节；顺序反转比例见 2.5 节；线性相关见图 1 和第 3 节
-- Cohen，A Coefficient of Agreement for Nominal Scales，Educational and Psychological Measurement 20(1):37-46，1960-04，[doi:10.1177/001316446002000104](https://doi.org/10.1177/001316446002000104)。kappa 的原始定义
-- Rogan、Gladen，Estimating prevalence from the results of a screening test，American Journal of Epidemiology 107:71-76，1978，[doi:10.1093/oxfordjournals.aje.a112510](https://doi.org/10.1093/oxfordjournals.aje.a112510)。从筛查阳性率按灵敏度和特异度校正患病率
 - Angelopoulos、Bates、Fannjiang、Jordan、Zrnic，[Prediction-Powered Inference](https://arxiv.org/abs/2301.09633)，arXiv 2301.09633，2023-01。均值估计和 rectifier 见第 1 节 “Warmup: Mean estimation”
 - Anthropic（Grace、Hadfield、Olivares、De Jonghe），[Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)，2026-01。三类评分器、一维一个隔离评委、返回 Unknown、和人工专家校准

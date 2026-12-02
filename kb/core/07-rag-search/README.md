@@ -1261,7 +1261,6 @@ assert round(ndcg(fused, 3), 4) == 0.9197          # (1 + 1/log2 4) / (1 + 1/log
 
 - 论文精读：[Search-R1](../../papers/08-search-r1.md)
 - Lewis 等，[Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks](https://arxiv.org/abs/2005.11401)，arXiv 2005.11401，2020-05
-- Robertson、Zaragoza，[The Probabilistic Relevance Framework: BM25 and Beyond](https://www.nowpublishers.com/article/Details/INR-019)，Foundations and Trends in Information Retrieval 3(4)，2009（RSJ 权重、饱和、软长度归一化、参数范围）
 - Apache Lucene，[BM25Similarity](https://lucene.apache.org/core/9_9_0/core/org/apache/lucene/search/similarities/BM25Similarity.html) 文档与[源码](https://github.com/apache/lucene/blob/main/lucene/core/src/java/org/apache/lucene/search/similarities/BM25Similarity.java)（默认 k1 = 1.2、b = 0.75，IDF 写法），2026-11 查阅
 - Karpukhin 等，[Dense Passage Retrieval for Open-Domain Question Answering](https://arxiv.org/abs/2004.04906)（DPR），arXiv 2004.04906，2020-04
 - Khattab、Zaharia，[ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT](https://arxiv.org/abs/2004.12832)，arXiv 2004.12832，2020-04

@@ -740,6 +740,4 @@ print(f"J = {J:.2f}，4 个点变 {4*J:.2f} 个点；MDE（2,000 题配对）≈
 - Zheng 等，[Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena](https://arxiv.org/abs/2306.05685)，arXiv 2306.05685，2023-06（位置偏差、冗长偏差、自我偏好）
 - Zhu 等，[Establishing Best Practices for Building Rigorous Agentic Benchmarks](https://arxiv.org/abs/2507.02825)，arXiv 2507.02825，2025-07（Agentic Benchmark Checklist）
 - Merrill 等，[Terminal-Bench: Benchmarking Agents on Hard, Realistic Tasks in Command Line Interfaces](https://arxiv.org/abs/2601.11868)，arXiv 2601.11868，2026-01（参考解能过、空 Agent 会失败）
-- Wilson，[Probable Inference, the Law of Succession, and Statistical Inference](https://doi.org/10.1080/01621459.1927.10502953)，*JASA* 22(158):209–212，1927（第 11.3 节隔离判据用的 Wilson 区间）
-- Rogan、Gladen，[Estimating Prevalence from the Results of a Screening Test](https://doi.org/10.1093/oxfordjournals.aje.a112510)，*American Journal of Epidemiology* 107(1):71–76，1978（评委通过率反解）
 - 第 3.2 节的沙箱并发、5.1 节的队列模拟、5.3 节的样本量换算、5.4 节的翻转概率与判定阈值、10 节的评分锚点，都是推导；第 11 节全部数字由代码验证。题意、题量和沙箱时长的具体取值是演示假设，不是任何公司的实际配置。

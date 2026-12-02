@@ -1021,7 +1021,6 @@ Recall@3=0.667  MRR=1.000  nDCG@6=0.864  (DCG=4.66, IDCG=5.39)
 - Malkov、Yashunin，[Efficient and robust approximate nearest neighbor search using Hierarchical Navigable Small World graphs](https://arxiv.org/abs/1603.09320)，arXiv 1603.09320，2016-03（HNSW；2018 年发表于 IEEE TPAMI）
 - Jégou、Douze、Schmid，[Product Quantization for Nearest Neighbor Search](https://ieeexplore.ieee.org/document/5432202)，IEEE TPAMI 2011（PQ；DOI 10.1109/TPAMI.2010.57）
 - Johnson、Douze、Jégou，[Billion-scale similarity search with GPUs](https://arxiv.org/abs/1702.08734)，arXiv 1702.08734，2017-02（Faiss；`nlist ≈ 4√N` 等经验值见其 wiki）
-- Charikar，[Similarity Estimation Techniques from Rounding Algorithms](https://doi.org/10.1145/509907.509965)，STOC 2002（随机超平面 LSH，二值化的理论基础）
 - Faiss 文档，[Guidelines to choose an index](https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index)（索引选型与 `nlist` 经验值）、[Faiss wiki](https://github.com/facebookresearch/faiss/wiki)，2026-11 查阅
 - Qdrant 文档，[Filtering](https://qdrant.tech/documentation/concepts/filtering/)（基于基数估计的 pre-filter / post-filter 策略切换），2026-11 查阅
 - pgvector 文档，[Filtering](https://github.com/pgvector/pgvector#filtering)（iterative index scan 与 `hnsw.ef_search` 的关系），2026-11 查阅

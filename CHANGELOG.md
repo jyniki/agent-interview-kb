@@ -26,6 +26,7 @@
 - README 新增“项目深挖”一节和触发说法，写清 `--daily-minutes` 太少时 6 周排不完、学习教练会先排高频章节，安装改为先给 `./install.sh claude`，并说明 project 模式目前只在 dsh 上完整走查过；05 篇写清改简历后要两步才能让冲突消失；方法篇索引补上追问链库和 06；06 篇统一标题为“AI 辅助编程面试轮”。
 - harness/04、harness/05 两段计时示例放宽上界，机器忙时不再偶发失败。
 - **最低 Python 版本改为 3.10**（原来是 3.9）。CI 的单元测试改在 3.10、3.12、3.13 上跑，不再需要固定 `ubuntu-24.04`。
+- **资料列表只留前沿和必读**：删掉 12 条教科书级经典文献的条目（BM25、Little 定律、The Tail at Scale、随机超平面 LSH、Cohen's kappa、Krippendorff's alpha、Wilson 区间、Rogan–Gladen），正文里仍写出人名和年份；method/04 删掉一条泛泛的面试焦虑研究。CONTRIBUTING 写明这条规则。
 - `project scan` 的文本输出把“顶层”改为“目录结构（前 2 层，最多 200 项）”，原来的说法和实际列出的内容不符。
 
 ### 面试方法
