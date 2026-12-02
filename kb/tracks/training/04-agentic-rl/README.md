@@ -113,6 +113,8 @@ BPE 类分词器会把常见的字符组合合成一个 token。工具标签和�
 
 **截断要区分原因**：动作或长度上限造成的截断，可以参考 DAPO 的超长处理（见 [03 章](../03-grpo-family/README.md#4-dapo四个工程改进)）；工具超时造成的截断是环境问题，应该丢弃或重跑，不应该给模型负奖励。
 
+环境换成屏幕时，工具结果就是截图：一条轨迹十几张图，图像 token 同样要 mask，步数更长，奖励常常要靠检查器或 VLM 评委。这类 GUI Agent 的在线 RL（DigiRL、WebRL、UI-TARS-2）见 [10 GUI Agent 训练第 5 节](../10-gui-agent-training/README.md#5-gui-agent-的在线-rl)。
+
 ## 3 工具返回的 loss mask
 
 ### 3.1 从轨迹概率推出 mask

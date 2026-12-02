@@ -1,13 +1,13 @@
 # RAG、搜索与 Deep Research
 
-> 层级：通用层 · 预计 200 分钟 · 题目：[questions.md](questions.md)
+> 层级：通用层 · 预计 225 分钟 · 题目：[questions.md](questions.md)
 > 前置：[04 工具调用、MCP 与 Skills](../04-tool-use-mcp/README.md)、[05 规划与推理](../05-planning-reasoning/README.md)
 
 ## 1 这一章解决什么问题
 
 模型的参数知识有截止日期，也不知道你公司的内部文档。RAG（检索增强生成）先检索相关资料，再让模型依据资料回答。它是 Agent 岗面试里最常见的工程题：几乎每个人都做过，所以追问会很细。切块多大？BM25 的 k1 和 b 是干什么的？为什么不能把两路分数直接相加？交叉编码器为什么准、贵在哪？怎么证明改动让效果变好了？
 
-只会说“向量库加 top-k 拼 prompt”的回答，在这些追问下会很快露底。这一章从检索的基本公式讲起，把每一步的机制、失败方式和验证方法讲清楚，再往上讲 Agentic RAG 和 Deep Research。
+只会说“向量库加 top-k 拼 prompt”的回答，在这些追问下会很快露底。这一章从检索的基本公式讲起，把每一步的机制、失败方式和验证方法讲清楚，再往上讲 Agentic RAG 和 Deep Research。面试还常问一个更靠前的问题：为什么要检索，不直接把知识微调进模型？第 11 节专门回答它，把 RAG 和微调、继续预训练、知识编辑、长上下文放在一起比。
 
 本库没有单独的搜索方向，这一章是全库唯一讲检索的章节。Search Agent 怎么用 RL 训练，见 [training/04 Agentic RL](../../tracks/training/04-agentic-rl/README.md)；多 Agent 的结构和成本，见 [08 多 Agent 系统](../08-multi-agent/README.md)。
 
@@ -20,6 +20,7 @@
 - 对比几种切块方法，用一个例子说明固定长度切块为什么会丢掉跨块的指代；
 - 讲出 HyDE、IRCoT、Self-RAG、CRAG 各解决什么问题；
 - 按 Lost in the Middle 的结论排布上下文，设计 Deep Research 的停止条件；
+- 说清为什么微调不擅长加入新事实，按更新频率、引用和权限、缺口是知识还是行为，在检索、微调、继续预训练、长上下文之间做选择；
 - 设计 RAG 评测：检索侧用 Recall@k、MRR、nDCG，生成侧用忠实度和引用准确率。
 
 **本章符号**（后文沿用）：
@@ -52,7 +53,7 @@ flowchart LR
 
 | 环节 | 常见失败 | 表现 | 本章位置 |
 |---|---|---|---|
-| 解析 | 表格、PDF 版面、扫描件解析错 | 检索到了也读不懂 | 第 3.3、12 节 |
+| 解析 | 表格、PDF 版面、扫描件解析错 | 检索到了也读不懂 | 第 3.3、13 节 |
 | 切块 | 一个完整意思被切断；块里缺上下文 | 召回的块“看起来相关但答不了” | 第 3 节 |
 | 嵌入 | 专有名词、编号、代码在向量空间里区分不开 | 搜“错误码 E1023”召回一堆别的错误码 | 第 4.2 节 |
 | 召回 | 用户问法和文档写法差别大 | 相关文档没进候选集 | 第 4、6 节 |
@@ -192,7 +193,7 @@ assert recall_at_1(fixed_overlap(8, 2)) < 1.0
 
 ### 3.3 复杂文档：表格、附件和版面结构
 
-**问题**：合同、财报、产品手册里有表格、多级标题、附件和扫描页。直接抽成纯文本再切块，会出现第 12 节第 1 条的现象：表头和数值分家、多栏串栏、附件里的条款不知道属于哪份主文件。答案即使对了，也指不回原文的哪一页、哪一格。
+**问题**：合同、财报、产品手册里有表格、多级标题、附件和扫描页。直接抽成纯文本再切块，会出现第 13 节第 1 条的现象：表头和数值分家、多栏串栏、附件里的条款不知道属于哪份主文件。答案即使对了，也指不回原文的哪一页、哪一格。
 
 **原则**：解析时保留结构，切块时把结构写进块里，块上带定位元数据，引用时用元数据指回原文。
 
@@ -1051,7 +1052,192 @@ Ragas（Es 等，2023-09）提出了一套不需要人工标注参考答案的�
 
 Deep Research 类任务没有唯一答案。BrowseComp（Wei 等，2025-04）用 1266 道“很难找、但答案短且容易核对”的问题测浏览 Agent 的检索能力；它不测长文写作。长报告的评测通常用评委模型按事实准确、引用准确、完整性、来源质量打分，再加人工抽检。Anthropic 的文章提到，早期从约 20 条代表真实使用的查询起步就能看出大改动的效果。
 
-## 11 数值例子
+## 11 检索还是把知识训进模型
+
+**问题**：模型不知道某些事实，有几条路可选：检索后放进上下文（RAG），在这些事实上做 SFT 或 LoRA，在领域语料上继续预训练，直接改权重（知识编辑），或者把整个知识库塞进长上下文。面试常问“为什么不直接微调”，只答“微调贵”不够。真正的区别在于知识放在哪里、怎么更新、能不能引用，以及微调本身就不擅长加入新事实。
+
+先分清缺的是什么。模型缺**知识**，是指它不知道某个事实（新产品的保修期、上周的价格调整）。模型缺**行为**，是指它知道或能读到事实，但答的方式不对（格式、语气、该拒答时不拒答、不会引用）。后训练主要改行为，见 [core/11 第 2 节](../11-post-training-basics/README.md#2-后训练的几个阶段)。下文讲知识这一侧。
+
+### 11.1 几条路各改了什么
+
+| | 知识放在哪 | 改一条事实要做什么 | 能引用、能按权限过滤吗 | 主要问题 |
+|---|---|---|---|---|
+| RAG | 外部索引 | 改索引里的块（第 13 节第 9 条） | 能，检索层按权限过滤（第 4.6 节） | 召回不到就答不了；每次查询多一次检索和更长的输入 |
+| SFT、LoRA | 权重 | 重新训练，还要防遗忘 | 不能，权重里分不出来源，也分不出用户 | 新事实学得慢，学进去还会增加幻觉（11.2 节） |
+| 继续预训练（含合成数据） | 权重 | 重做一轮继续预训练 | 不能 | 要大量多样的表述，成本高（11.3 节） |
+| 知识编辑 | 权重的局部 | 按条编辑 | 不能 | 相关事实不跟着变（11.4 节） |
+| 长上下文 | 每次请求的输入 | 改输入文档 | 能引用；按权限过滤要按用户拼不同的上下文 | 每次请求都要处理全部文档，长了会被淹没（11.5 节） |
+
+### 11.2 为什么微调不擅长加入新事实
+
+三组证据从不同角度指向同一个结论：模型的事实知识主要来自预训练，在少量文档上做微调很难把新事实变成能回答问题的知识。
+
+**直接对比 RAG 和微调**。Ovadia 等（arXiv 2312.05934）在 Llama2、Mistral、Orca2 三个 7B 模型上比较无监督微调（在知识文本上继续训 next-token loss）和 RAG。最能说明问题的是“时事”任务：用 2023 年 8 月到 11 月的美国事件构造 910 道选择题，都是模型预训练时没见过的。表 2 里 Mistral 7B 的准确率：基座 0.481，加 RAG 0.875，普通微调 0.504，在 10 份改写上微调 0.588，改写微调再加 RAG 0.830。三个模型都是只用 RAG 最好；Llama2 普通微调后从 0.353 降到 0.219，比不微调还差。第 6 节的解释是：知识要“以多种方式重复”，只记住句子不等于知道内容。训练 loss 在每个 epoch 结束后骤降（图 3），作者把它归为在背训练文本、过拟合。
+
+**新知识学得慢，学进去会增加幻觉**。Gekhman 等（arXiv 2405.05904，EMNLP 2024）用 PaLM 2-S 在 EntityQuestions 上做闭卷问答微调。他们先用采样估计模型对每道题的掌握程度（SliCK，第 3 节）：多次采样全都答不对的题记为 Unknown，相当于新知识。结论有三条：
+
+1. Unknown 的样本比 Known 的样本拟合得慢得多。在早停点，大部分 Known 样本已经拟合，Unknown 只拟合了一小部分（第 4.3 节）。
+2. 拟合 Unknown 样本会降低测试准确率。第 4.4 节的线性拟合里，拟合 Unknown 的系数是 −8.3，拟合 Known 的是 +7.3，R² = 0.86。所以训到收敛比早停差，Unknown 占比越高差得越多（第 4.1 节）。
+3. 去掉 Unknown 样本后，早停时的准确率几乎不变，过拟合风险却小了很多（第 4.2 节、第 8 节）。最有用的是模型“有时答对”的那部分样本（MaybeKnown，第 5 节）。
+
+作者的解读是：模型的事实知识主要来自预训练，微调教它更有效地使用已有知识。常见的引申是：在新事实上逼模型给出答案，等于教它在不知道时也要编一个答案。
+
+**同一事实要见很多次、换很多种说法**。Allen-Zhu、Li 用合成的人物传记做受控实验（Physics of Language Models 3.1，arXiv 2309.14316）：10 万个虚构人物，每人 6 个属性。每人只有一篇固定写法的传记时，预训练能把传记背下来，但之后用一半人的问答做微调，另一半人的问答准确率只有 9.7%；每人 5 篇不同写法、句序打乱的传记，准确率升到 96.6%（Result 2、3，图 3）。探针实验显示，没有多样表述时，属性只在传记里紧挨着它的前一个位置上能线性读出，从人名的位置读不出来（Result 4、5）。同一系列的 3.3（arXiv 2404.05405）给出容量的量级：每条知识在训练中见过 1000 次时，模型能存约每参数 2 bit（第 5 节 Result 1）；只见过 100 次时约降到每参数 1 bit（第 6 节 Result 4）。
+
+把这三组证据放在一起：几百条新事实、每条在训练数据里出现一两次，正是最难学进权重的情况。下面 11.7 节的玩具实验演示了同一个现象。
+
+### 11.3 非要训进去：合成数据继续预训练
+
+既然缺的是“多次、多样的表述”，一个办法是用模型把小语料扩写成大语料，再继续预训练。Yang 等（Synthetic continued pretraining，arXiv 2409.07431）的 EntiGraph 先从文档里抽实体，再让模型写“随机选出的几个实体之间有什么关系”的文本：
+
+- 源语料是 QuALITY 的 265 篇文章和短书，共 1.3M token；用 gpt-4-turbo 扩写成 455M token，在 Llama 3 8B Base 上继续预训练 2 个 epoch，同时回放 RedPajama 数据（第 3、4.1 节）。
+- 闭卷问答（4,609 道选择题）准确率从基座的 39.49% 升到 56.22%；直接在原文上继续预训练反而低于基座（第 4.2 节、图 2）。准确率随合成 token 数大致呈对数线性增长。
+- 有检索时两者能叠加：基座加 RAG 是 60.35%，EntiGraph 模型加 RAG 是 62.60%（第 5 节表 3）。EntiGraph 单独带来的提升约是 RAG 提升的 80%。
+
+代价是：1.3M token 的源语料换来 455M token 的合成数据和一轮继续预训练，源文档每改一次都要重来。所以它适合的是**稳定、要在没有检索时也能用**的领域知识，不适合天天变的事实。继续预训练在训练流程里的位置（中训练、学习率退火、数据配比）见 [training/01 第 6 节](../../tracks/training/01-trajectory-data/README.md#6-中训练与后训练的分工)。
+
+### 11.4 知识编辑：改得了一条，带不动一片
+
+知识编辑直接定位并修改存储某条事实的权重。MEMIT（Meng 等，arXiv 2210.07229，2022-10）能在 GPT-J（6B）和 GPT-NeoX（20B）上一次编辑上千条关联。问题在于事实之间有联系。Cohen 等（arXiv 2307.12976，TACL 2024）构造了 5K 条编辑的 RippleEdits 基准：改了“A 是 B 的儿子”，“A 是 B 女儿的兄弟”也应该跟着变。摘要报告现有编辑方法都改不出一致的知识，反而是把新事实写进上下文的简单基线得分最高。所以在工程上，知识编辑适合少量、孤立的纠错，不适合维护一个会变的知识库。
+
+### 11.5 长上下文：知识库小时不用检索
+
+知识库小于约 20 万 token 时，Contextual Retrieval 文章建议直接全放进 prompt，配合 prompt 缓存（第 3.2 节）。这样省掉切块和召回，也就没有“召回不到”这个失败点。限制有三个：
+
+- **成本和延迟**：每次请求都要处理全部文档。前缀缓存能省掉重复的 Prefill，但文档一改缓存就失效，见 [inference/08 第 7.1 节](../../tracks/inference/08-long-context-serving/README.md#71-前缀缓存在长上下文下更值钱)；长输入的 Decode 每步还要读全部 KV，见 [inference/08 第 3 节](../../tracks/inference/08-long-context-serving/README.md#3-长-decodekv-读取随上下文线性增长)。
+- **质量**：相关信息在中间时用得差（第 9.1 节、[inference/08 第 8 节](../../tracks/inference/08-long-context-serving/README.md#8-长上下文的质量风险lost-in-the-middle)），无关内容越多，关键信息的注意力权重越低（[core/03 第 2.2 节](../03-prompt-context/README.md#22-注意力稀释一个-softmax-推导)）。
+- **权限**：所有用户共用一份上下文时，做不到按用户过滤文档；要过滤就得按权限组拼不同的上下文，缓存也按组分开。
+
+### 11.6 混合：训行为，检索事实
+
+常见的组合是：用微调教模型**怎么用**检索结果，事实本身留在索引里。
+
+**RAFT**（Zhang 等，arXiv 2403.10131）在领域问答上做检索感知的微调。每条训练样本是问题、若干文档和一段带引用的推理答案（第 3 节）：
+
+- 一部分样本的文档里有含答案的“黄金文档”，外加干扰文档；其余样本只有干扰文档，目标答案不变。论文实验常用 1 篇黄金文档加 4 篇干扰文档（第 5.1 节）。
+- 答案先写推理，用 `##begin_quote##` 和 `##end_quote##` 原样引用文档里的句子，再给结论。
+- 含黄金文档的比例 P 是超参数，论文在三个数据集上的最优值分别是 40%、60%、100%（第 4.4 节图 5）。训练时只给黄金文档，比带着干扰文档训效果差（第 5.1 节图 6）。
+
+表 1 里一个值得注意的现象：只做领域微调的模型（DSF）再加 RAG，在五个数据集里有四个反而变差，例如 HotpotQA 从 6.38 降到 4.41；RAFT 在同样的检索设置下是 35.28。Ovadia 等也看到“微调再加 RAG”不如只用 RAG。由此可以推出（这是推断，两篇论文都没有专门验证）：微调时没见过检索结果的模型，不一定会用检索结果；要组合，训练数据就要按推理时的样子带上检索文档和干扰项。EntiGraph 模型加 RAG 仍有提升（11.3 节），说明训进权重和检索本身不冲突。
+
+实践中的分工：
+
+- 输出格式、语气、工具调用写法、引用格式、资料不够时说不知道：放微调，见 [core/11](../11-post-training-basics/README.md)。
+- 会变的事实、需要出处的事实、按用户可见范围不同的事实：放检索。
+- 领域术语多、模型连问题都读不懂：考虑继续预训练补底子（11.3 节），事实仍然走检索。
+
+### 11.7 一个最小实验：曝光次数、更新代价和回放
+
+下面的代码把“模型”简化成一个线性联想记忆 W：每条事实是一对（键向量，答案向量），训练让 W·键 接近答案。它的容量受维度限制，事实之间会互相干扰，这一点和真实模型类似；具体数字不能类比到真实模型。检索的一方把（键，答案）原样存成表，按最近邻查。训练语料里每条事实出现的次数服从 Zipf 分布，模拟“少数事实常见、大部分事实只出现一次”。
+
+```python
+import numpy as np
+
+# 玩具设定（都是假设，只用来看趋势）：
+# - 一条事实 = (键, 答案)。键是 d_k 维单位向量，代表“实体加关系”；答案是 n_ans 个候选之一。
+# - “训进模型”：一个线性联想记忆 W，形状 (d_v, d_k)，W·键 ≈ 答案向量，逐条 SGD（delta 规则）训练。
+#   它的容量受 d_k 限制，事实之间会互相干扰，这一点和真实模型类似，具体数字不可类比。
+# - “检索”：把 (键, 答案) 原样存成一张表，按最近邻查键，读出答案。
+# - 训练语料里每条事实出现的次数服从 Zipf：第 i 条出现 round(200 / i) 次，至少 1 次。
+rng = np.random.default_rng(0)
+d_k, d_v, n_fact, n_ans = 128, 32, 300, 40
+
+def unit(x):
+    return x / np.linalg.norm(x, axis=-1, keepdims=True)
+
+keys = unit(rng.normal(size=(n_fact, d_k)))        # (n_fact, d_k)
+answers = unit(rng.normal(size=(n_ans, d_v)))      # (n_ans, d_v)，候选答案的向量
+truth = rng.integers(0, n_ans, size=n_fact)        # (n_fact,)，每条事实的答案编号
+expo = np.maximum(1, np.round(200 / np.arange(1, n_fact + 1))).astype(int)  # (n_fact,)
+
+def train(W, stream, target, lr=0.1):
+    for i in stream:                                # 每一步看一条事实，W ← W − lr·(W·k − v)·kᵀ
+        k = keys[i]
+        W -= lr * np.outer(W @ k - answers[target[i]], k)
+    return W
+
+def answer_of(W, q):                                # q: (m, d_k) → (m,)
+    return np.argmax((q @ W.T) @ answers.T, axis=1)
+
+stream = rng.permutation(np.repeat(np.arange(n_fact), expo))
+W = train(np.zeros((d_v, d_k)), stream, truth)
+hit_param = answer_of(W, keys) == truth
+buckets = {"1 次": expo == 1, "2~9 次": (expo >= 2) & (expo <= 9), ">=10 次": expo >= 10}
+acc = {b: hit_param[m].mean() for b, m in buckets.items()}
+
+# 1) 训进参数：见得越多记得越牢；只出现一次的长尾事实几乎记不住
+assert acc["1 次"] < 0.2 < acc["2~9 次"] < 0.7 < acc[">=10 次"] == 1.0
+assert buckets["1 次"].sum() > n_fact / 2           # 而长尾占了一半以上的事实
+
+# 2) 检索：命中率和事实在语料里出现过几次无关。查询带“换了说法”的噪声
+table_keys, table_ans = keys.copy(), truth.copy()
+q = unit(keys + 2.0 * rng.normal(size=keys.shape) / np.sqrt(d_k))
+top1 = np.argmax(q @ table_keys.T, axis=1)
+hit_retr = table_ans[top1] == truth
+assert all(hit_retr[m].mean() > 0.95 for m in buckets.values())
+assert (answer_of(W, q) == truth).mean() < hit_retr.mean()
+
+# 3) 更新 10 条已经记牢的事实（比如价格改了）
+changed = rng.choice(np.where(hit_param & (expo >= 10))[0], size=10, replace=False)
+others = np.setdiff1d(np.where(hit_param)[0], changed)   # 原来答对、这次没改的事实
+new = truth.copy()
+new[changed] = (truth[changed] + rng.integers(1, n_ans, size=10)) % n_ans
+
+#   a) 只在新事实上微调 30 轮：新事实学会了，原来答对的其他事实丢了约三成
+W_ft = train(W.copy(), np.tile(changed, 30), new)
+assert (answer_of(W_ft, keys[changed]) == new[changed]).mean() == 1.0
+keep_ft = (answer_of(W_ft, keys[others]) == new[others]).mean()
+assert keep_ft < 0.8
+
+#   b) 混入旧事实回放：基本不忘，但训练步数从 300 涨到 500 多，而且要留着旧数据
+mix = np.concatenate([np.tile(changed, 30), np.repeat(others, 3)])
+W_rp = train(W.copy(), rng.permutation(mix), new)
+keep_rp = (answer_of(W_rp, keys[others]) == new[others]).mean()
+assert keep_rp > 0.95 and len(mix) > 500
+
+#   c) 检索：改表里的 10 行，其他行一个字节都不动
+table_ans[changed] = new[changed]
+assert (table_ans[changed] == new[changed]).all() and (table_ans[others] == truth[others]).all()
+
+# 4) 非要训进去：把长尾事实各“改写”成 10 份（Allen-Zhu、Li 的知识增强、EntiGraph 的思路）。
+#    玩具里改写只体现为多见几次，真实改写还提供不同的说法。长尾记住了，
+#    但参数容量是固定的：总共多了约 1500 次曝光，原来 2~9 次那一档被挤掉一大半
+tail = np.where(buckets["1 次"])[0]
+expo_aug = expo.copy()
+expo_aug[tail] = 10
+W_aug = train(np.zeros((d_v, d_k)), rng.permutation(np.repeat(np.arange(n_fact), expo_aug)), truth)
+hit_aug = answer_of(W_aug, keys) == truth
+assert hit_aug[tail].mean() > 0.8 > acc["1 次"] * 4
+assert hit_aug[buckets["2~9 次"]].mean() < acc["2~9 次"] - 0.2
+
+print({b: round(float(v), 2) for b, v in acc.items()},
+      "检索命中", round(float(hit_retr.mean()), 3),
+      "只训新事实后保留", round(float(keep_ft), 2), "加回放后保留", round(float(keep_rp), 2),
+      "增强后长尾", round(float(hit_aug[tail].mean()), 2), "增强后 2~9 次", round(float(hit_aug[buckets["2~9 次"]].mean()), 2))
+```
+
+几个结论和上文的对应关系：
+
+1. 只出现一次的事实记住的比例约 10%，见过 10 次以上的全部记住。这和 11.2 节“新事实学得慢、要多次曝光”方向一致。
+2. 检索的命中率和事实在语料里出现过几次无关，查询带噪声时仍在 95% 以上；同样的带噪查询直接问 W，准确率低得多。
+3. 改 10 条事实：只在新事实上微调，新事实学会了，原来答对的其他事实丢了约三成（灾难性遗忘）；混入旧事实回放能保住，但要留着旧数据，训练量变大。检索只改表里 10 行。
+4. 把长尾事实增强成 10 份，长尾记住了，但容量固定，中间那档被挤掉一大半。真实模型容量大得多，但每参数能存的知识有上限，这是 11.2 节 Physics of Language Models 3.3 的结论。
+
+### 11.8 怎么选
+
+先做一个诊断：把含正确答案的文档直接放进上下文（相当于检索完美），看模型能不能答对。能答对，缺的是知识，问题在检索，先修检索；放了文档还答错或格式不对，缺的是行为，考虑微调。这是工程上的判断方法，不是哪篇论文的结论。
+
+| 维度 | 偏向检索 | 偏向训进模型 |
+|---|---|---|
+| 更新频率 | 天、周级别更新；要能立即删除 | 几个月不变 |
+| 引用和权限 | 要给出处；不同用户可见范围不同 | 不需要出处，所有用户看到的一样 |
+| 数据量 | 任意；小于约 20 万 token 时可以直接放进长上下文 | 要有足够多样的表述，或能合成（11.3 节） |
+| 延迟和成本 | 能接受每次查询多一次检索、输入更长 | 查询量极大、延迟要求极严，愿意付训练成本 |
+| 缺口类型 | 缺知识（放进文档就能答对） | 缺行为（放进文档也答不好）：格式、语气、怎么用资料 |
+
+大多数企业知识库问答落在左列：检索放事实，必要时用 RAFT 式的微调教模型读资料、引用和拒答。题目见 [core-rag-013](questions.md#core-rag-013-什么时候用检索什么时候把知识训进模型) 和 [core-rag-014](questions.md#core-rag-014-为什么在新事实上微调效果差还会增加幻觉非要把知识训进模型该怎么做)。
+
+## 12 数值例子
 
 用一组能手算的数字把 BM25、RRF 和三个检索指标走一遍。
 
@@ -1131,7 +1317,7 @@ assert recall(fused, 3) == 1.0 and mrr(fused) == 1.0
 assert round(ndcg(fused, 3), 4) == 0.9197          # (1 + 1/log2 4) / (1 + 1/log2 3) = 1.5 / 1.6309
 ```
 
-## 12 工程细节与常见坑
+## 13 工程细节与常见坑
 
 每条写现象、原因、排查、处理。
 
@@ -1205,9 +1391,9 @@ assert round(ndcg(fused, 3), 4) == 0.9197          # (1 + 1/log2 4) / (1 + 1/log
 - 排查：看轨迹里的检索次数分布和重复查询比例；按问题类型统计成本。
 - 处理：按复杂度给预算；检测重复查询；连续几轮无新内容就停；到预算时用已有结果作答并注明没覆盖的部分。
 
-## 13 对比与取舍
+## 14 对比与取舍
 
-### 13.1 检索方式
+### 14.1 检索方式
 
 | | BM25 | 双塔稠密 | ColBERT | 交叉编码器 |
 |---|---|---|---|---|
@@ -1218,11 +1404,12 @@ assert round(ndcg(fused, 3), 4) == 0.9197          # (1 + 1/log2 4) / (1 + 1/log
 | 擅长 | 精确词、编号 | 同义改写 | 细粒度匹配 | 精排 |
 | 用在 | 召回 | 召回 | 召回或重排 | 重排 |
 
-### 13.2 什么时候用什么
+### 14.2 什么时候用什么
 
 | 场景 | 建议 |
 |---|---|
-| 知识库很小（Contextual Retrieval 文章的参考是 20 万 token 以内） | 不做检索，全放进 prompt，配合 prompt 缓存 |
+| 知识库很小（Contextual Retrieval 文章的参考是 20 万 token 以内） | 不做检索，全放进 prompt，配合 prompt 缓存；代价和权限问题见第 11.5 节 |
+| 想“把知识微调进模型” | 先判断缺的是知识还是行为；事实放检索，格式和用法放微调，见第 11.8 节 |
 | 文档结构清楚（手册、Wiki、代码） | 按结构切，块前加标题路径 |
 | 大量编号、型号、代码标识符 | 必须有 BM25 路，混合检索 |
 | 用户问法口语化、和文档措辞差别大 | 稠密检索；查询改写或 HyDE |
@@ -1231,7 +1418,7 @@ assert round(ndcg(fused, 3), 4) == 0.9197          # (1 + 1/log2 4) / (1 + 1/log
 | 开放研究问题 | Deep Research，先定预算和停止条件 |
 | 代码库问答 | 考虑 grep 和读文件，不一定要向量索引 |
 
-### 13.3 融合方法
+### 14.3 融合方法
 
 | 方法 | 做法 | 优点 | 缺点 |
 |---|---|---|---|
@@ -1240,7 +1427,7 @@ assert round(ndcg(fused, 3), 4) == 0.9197          # (1 + 1/log2 4) / (1 + 1/log
 | RRF | 只看名次，Σ 1/(k + r) | 不用调参，对尺度不敏感 | 丢掉了分数的间距信息 |
 | 合并后统一重排 | 两路候选取并集交给交叉编码器 | 最准 | 重排成本随候选数增长 |
 
-## 14 自测清单
+## 15 自测清单
 
 - [ ] 画出 RAG 链路，说出每个环节的一种失败和排查顺序
 - [ ] 从 RSJ 权重推出 BM25 的 IDF，说出为什么经典形式会出现负值、Lucene 怎么改
@@ -1254,6 +1441,8 @@ assert round(ndcg(fused, 3), 4) == 0.9197          # (1 + 1/log2 4) / (1 + 1/log
 - [ ] 画出 GraphRAG 的建索引和全局查询流程，说出它和向量 RAG 各适合什么问题
 - [ ] 说出 HyDE、IRCoT、Self-RAG、CRAG 各解决什么问题
 - [ ] 说出 Lost in the Middle 的结论和上下文排布的做法
+- [ ] 说出微调不擅长加入新事实的三组证据，以及 RAFT 和合成数据继续预训练各补了什么
+- [ ] 按更新频率、引用和权限、数据量、成本、缺口类型，判断一个场景该检索还是训进模型
 - [ ] 画出 Deep Research 的流程，说出四类停止条件
 - [ ] 写出 Recall@k、MRR、nDCG 的定义，说出 Ragas 三个指标各怎么算
 
@@ -1276,6 +1465,14 @@ assert round(ndcg(fused, 3), 4) == 0.9197          # (1 + 1/log2 4) / (1 + 1/log
 - Microsoft，[GraphRAG Query overview](https://microsoft.github.io/graphrag/query/overview/)，官方文档，2026-12 查阅（global、local、DRIFT、basic 四种查询）
 - Auer 等，[Docling Technical Report](https://arxiv.org/abs/2408.09869)，arXiv 2408.09869，2024-08（第 3.2 节版面分析和 TableFormer、第 3.3 节装配与导出、OCR 耗时）
 - Anthropic，[Citations](https://platform.claude.com/docs/en/build-with-claude/citations)，官方文档，2026-12 查阅（字符区间、页码区间、内容块下标三种定位）
+- Ovadia 等，[Fine-Tuning or Retrieval? Comparing Knowledge Injection in LLMs](https://arxiv.org/abs/2312.05934)，arXiv 2312.05934，2023-12（v3 2024-01）。第 4.3 节时事数据集，表 2，第 6 节改写数量与解释
+- Gekhman 等，[Does Fine-Tuning LLMs on New Knowledge Encourage Hallucinations?](https://arxiv.org/abs/2405.05904)，arXiv 2405.05904，2024-05（EMNLP 2024）。第 3 节 SliCK，第 4.1 到 4.4 节拟合速度、早停与过滤，第 5 节 MaybeKnown
+- Allen-Zhu、Li，[Physics of Language Models: Part 3.1, Knowledge Storage and Extraction](https://arxiv.org/abs/2309.14316)，arXiv 2309.14316，2023-09（v3 2024-07）。Result 2 到 5：无增强时 9.7%，multi5+permute 时 96.6%，探针
+- Allen-Zhu、Li，[Physics of Language Models: Part 3.3, Knowledge Capacity Scaling Laws](https://arxiv.org/abs/2404.05405)，arXiv 2404.05405，2024-04。第 5 节 Result 1（1000 次曝光约 2 bit/参数），第 6 节 Result 4（100 次约 1 bit/参数）
+- Yang 等，[Synthetic continued pretraining](https://arxiv.org/abs/2409.07431)，arXiv 2409.07431，2024-09（v2 2024-10）。第 3 节 QuALITY 设定，第 4.2 节图 2，第 5 节表 3 与 RAG 叠加
+- Zhang 等，[RAFT: Adapting Language Model to Domain Specific RAG](https://arxiv.org/abs/2403.10131)，arXiv 2403.10131，2024-03（v2 2024-06）。第 3 节数据构造，表 1，第 4.4 节图 5，第 5.1 节图 6
+- Meng 等，[Mass-Editing Memory in a Transformer](https://arxiv.org/abs/2210.07229)（MEMIT），arXiv 2210.07229，2022-10。摘要：GPT-J、GPT-NeoX 上上千条编辑
+- Cohen 等，[Evaluating the Ripple Effects of Knowledge Editing in Language Models](https://arxiv.org/abs/2307.12976)，arXiv 2307.12976，2023-07（TACL 2024）。摘要：RippleEdits 5K 条编辑，上下文编辑基线最好
 - Anthropic，[How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)，2025-06-13
 - Liu 等，[Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172)，arXiv 2307.03172，2023-07
 - Es 等，[Ragas: Automated Evaluation of Retrieval Augmented Generation](https://arxiv.org/abs/2309.15217)，arXiv 2309.15217，2023-09

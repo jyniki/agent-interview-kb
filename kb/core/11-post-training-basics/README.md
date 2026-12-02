@@ -1,6 +1,6 @@
 # 后训练入门：SFT 与偏好优化
 
-> 层级：通用层 · 预计 190 分钟 · 题目：[questions.md](questions.md)
+> 层级：通用层 · 预计 195 分钟 · 题目：[questions.md](questions.md)
 > 前置：[01 LLM 与 Transformer 基础](../01-llm-foundations/README.md)（自回归语言模型、交叉熵 loss、注意力）
 > 相关：[12 强化学习入门](../12-rl-basics/README.md)（PPO、KL 约束）、[training/02 DPO 及其变体](../../tracks/training/02-preference-optimization/README.md)、[training/07 训练系统](../../tracks/training/07-training-systems/README.md)（显存估算）
 
@@ -20,6 +20,8 @@
 - 写出 Bradley-Terry 奖励模型的 loss 和梯度，说清 InstructGPT 为什么把 C(K,2) 对放进同一个 batch 元素；
 - 在白板上从 KL 约束的奖励最大化逐步推到 DPO loss，写出梯度的权重项；
 - 用 numpy 验证上面这些结论，知道训练出问题时看哪些指标。
+
+还有一个前置问题：要解决的到底是不是后训练能解决的问题。后训练改的是行为，不是加入新事实的可靠办法，判断方法见下面第 2 节末尾。
 
 DPO 的变体（IPO、KTO、SimPO、ORPO）和长度偏差在 [training/02](../../tracks/training/02-preference-optimization/README.md)；Agent 轨迹数据的合成与配比在 [training/01](../../tracks/training/01-trajectory-data/README.md)；PPO 本身在 [12 强化学习入门](../12-rl-basics/README.md)。本章只链接，不展开。
 
@@ -50,6 +52,8 @@ DPO 的变体（IPO、KTO、SimPO、ORPO）和长度偏差在 [training/02](../.
 | DPO | (prompt, 好回答, 差回答) | 直接从偏好对学策略 | 离线数据，受数据分布限制 |
 
 一句话：SFT 教“怎么答”，偏好优化教“哪种答法更好”。LoRA 和 QLoRA 不是独立的阶段，它们是任何一个阶段都能用的“只训练一小部分参数”的方式。
+
+**表里没有“补知识”这一项**。模型不知道某些事实（新产品参数、内部制度）时，在这些事实上做 SFT 或 LoRA 效果差：Gekhman 等（arXiv 2405.05904）发现模型不知道的事实拟合得慢，拟合进去反而降低闭卷问答的准确率；Ovadia 等（arXiv 2312.05934）在模型没见过的时事题上，微调始终不如检索。动手前先做一个检查：把含答案的文档直接放进上下文，模型能答对，缺的是知识，该修检索；仍然答错或格式不对，缺的才是行为，适合后训练。证据、合成数据继续预训练和 RAFT 这类“训行为、检索事实”的组合见 [core/07 第 11 节](../07-rag-search/README.md#11-检索还是把知识训进模型)。
 
 ## 3 SFT：chat template、loss mask 与 packing
 
@@ -237,6 +241,8 @@ print("max |污染误差| =", np.abs(out_a - ref2).max().round(3))
 混合精度 Adam 下，每个参数要存 FP16 权重、FP16 梯度、FP32 主权重和两份 FP32 动量，合计约 16 字节（推导见 [training/07 第 2.1 节](../../tracks/training/07-training-systems/README.md)）。推理只要 2 字节。所以全参微调的模型状态是推理权重的约 8 倍，而且每个任务都要存一份完整权重。
 
 LoRA 冻结原权重，只训一小组新参数。冻结的参数不需要梯度和优化器状态。
+
+LoRA 省的是显存和存储，不改变“微调学不好新事实”这件事。Biderman 等（第 9 节第 13 条）在继续预训练设定下也发现 LoRA 在目标域学得比全参少。想往模型里加知识时，先看 [core/07 第 11 节](../07-rag-search/README.md#11-检索还是把知识训进模型)。
 
 ### 4.2 前向、初始化与梯度
 
@@ -1035,6 +1041,8 @@ for k, v in out.items():
 | 表达能力 | 不受限 | 增量的秩 ≤ r | 同 LoRA，基座有量化误差 |
 | 适合 | 数据多、要大改行为、显存够 | 大多数指令微调和偏好优化 | 显存非常紧，单卡要训大模型 |
 
+三种方式都是改行为的工具。要加入的是会变的事实、要给出处或要按用户过滤的内容，三种都不合适，应放检索，见 [core/07 第 11 节](../07-rag-search/README.md#11-检索还是把知识训进模型)。
+
 ### 10.2 PPO 式 RLHF 与 DPO
 
 | | PPO 式 RLHF | DPO |
@@ -1064,6 +1072,7 @@ DPO 和 RLHF 的等价只在最优解层面成立：两者优化同一个 KL 约
 ## 11 自测清单
 
 - [ ] 说出 SFT、奖励模型、PPO、DPO 各自的输入和学到的东西
+- [ ] 说出为什么不该用 SFT 或 LoRA 加入新事实，以及怎么判断缺的是知识还是行为
 - [ ] 解释 chat template 不一致会怎样，`add_generation_prompt` 训练和推理各设什么
 - [ ] 写出带 mask 的交叉熵，说清 logits 和 labels 为什么错一位，HF 的 loss 在哪里错位
 - [ ] 说出预测 assistant 第一个 token 的是哪个位置，它的 label 是什么
@@ -1091,6 +1100,8 @@ DPO 和 RLHF 的等价只在最优解层面成立：两者优化同一个 KL 约
 - Shenfeld 等，[RL's Razor: Why Online Reinforcement Learning Forgets Less](https://arxiv.org/abs/2509.04259)，arXiv 2509.04259，2025-09。第 4 节遗忘与 E_{x~τ}[KL(π_0‖π)] 的拟合，第 5.1 节 on-policy 与负样本的 2×2 对照
 - Chen 等，[Retaining by Doing: The Role of On-Policy Data in Mitigating Forgetting](https://arxiv.org/abs/2510.18874)，arXiv 2510.18874，2025-10（ICML 2026）。第 2.3 节 SFT 与 RL 的遗忘对比，第 4.1 节 KL 正则与优势估计的消融，第 4.2 节近似 on-policy 数据，附录 A.5 KL 与遗忘的相关性
 - Jin 等，[RL Is Neither a Panacea Nor a Mirage: Understanding Supervised vs. Reinforcement Learning Fine-Tuning for LLMs](https://arxiv.org/abs/2508.16546)，arXiv 2508.16546，2025-08。第 1、3.2 节分布外表现在 SFT 早期见顶，摘要：过拟合的 SFT 检查点难被 RL 恢复
+- Gekhman 等，[Does Fine-Tuning LLMs on New Knowledge Encourage Hallucinations?](https://arxiv.org/abs/2405.05904)，arXiv 2405.05904，2024-05（EMNLP 2024）。第 4.3、4.4 节：模型不知道的事实拟合慢，拟合后测试准确率下降
+- Ovadia 等，[Fine-Tuning or Retrieval? Comparing Knowledge Injection in LLMs](https://arxiv.org/abs/2312.05934)，arXiv 2312.05934，2023-12。表 2：新事实上无监督微调不如 RAG
 - Krell 等，[Efficient Sequence Packing without Cross-contamination](https://arxiv.org/abs/2107.02027)，arXiv 2107.02027，2021-07（v2 2022-10）。padding 比例见第 2 节；mask 和位置调整见 3.2 节；消融见 4.2.1 节
 - Brown 等，[Language Models are Few-Shot Learners](https://arxiv.org/abs/2005.14165)，arXiv 2005.14165，2020-05。GPT-3 175B 的层数和 d_model 见表 2.1
 - Rajbhandari 等，[ZeRO: Memory Optimizations Toward Training Trillion Parameter Models](https://arxiv.org/abs/1910.02054)，arXiv 1910.02054，2019-10。混合精度 Adam 每参数 16 字节见 3.1 节

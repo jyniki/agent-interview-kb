@@ -34,7 +34,7 @@ flowchart TB
 
 目录编号是章节的固定 ID，发布后不改，所以和阅读顺序不一致。阅读顺序以下表为准，和 [core.json](core/core.json) 一致；学习教练也按这个顺序排计划。时间按一般水平估计，不含复习。
 
-**通用层**（[索引](core/README.md)，16 章，合计 2810 分钟）
+**通用层**（[索引](core/README.md)，16 章，合计 2840 分钟）
 
 | 顺序 | 章节 | 分钟 |
 |---|---|---|
@@ -59,7 +59,7 @@ flowchart TB
 
 | 方向 | 索引 | 前置章节 | 章数 | 小时 |
 |---|---|---|---|---|
-| training | [training/README.md](tracks/training/README.md) | core/01、11、12、09 | 9 | 28.1 |
+| training | [training/README.md](tracks/training/README.md) | core/01、11、12、09 | 10 | 31.2 |
 | harness | [harness/README.md](tracks/harness/README.md) | core/02、03、04、09 | 8 | 22.9 |
 | evaluation | [evaluation/README.md](tracks/evaluation/README.md) | core/02、09 | 6 | 16 |
 | inference | [inference/README.md](tracks/inference/README.md) | core/01 | 8 | 22 |
@@ -94,8 +94,8 @@ flowchart TB
 
 | 部分 | 数量 | 题数 | 说明 |
 |---|---|---|---|
-| 通用层 | 16 章 | 172 | 所有方向都要学 |
-| training | 9 章 | 93 | |
+| 通用层 | 16 章 | 174 | 所有方向都要学 |
+| training | 10 章 | 103 | |
 | harness | 8 章 | 93 | |
 | evaluation | 6 章 | 64 | |
 | inference | 8 章 | 75 | |
@@ -104,6 +104,6 @@ flowchart TB
 | [论文精读](papers/README.md) | 13 篇 | 不出题 | 从相关章节的资料列表链接过来 |
 | [面试方法](method/README.md) | 6 篇，另有项目追问链库 | 不出题 | 示例都是虚构的；追问链供学习教练的 project 模式使用 |
 
-知识章按技术文档标准写：原理从定义推导，配可运行的最小实现（只用标准库和 numpy，结尾用 assert 验证正文的结论或数字）、数值例子、常见坑（现象、原因、排查、处理）和对比取舍。每章约 600–1400 行，按一般水平估计学完全部知识章约 136 小时（不含复习）。
+知识章按技术文档标准写：原理从定义推导，配可运行的最小实现（只用标准库和 numpy，结尾用 assert 验证正文的结论或数字）、数值例子、常见坑（现象、原因、排查、处理）和对比取舍。每章约 600–1400 行，按一般水平估计学完全部知识章约 139 小时（不含复习）。
 
 可信度方面能保证的是：每条结论都给出出处，引用论文时写到章节或图表编号；变化快的官方文档（SDK、协议、价格）标注了查阅日期；跨章共用的数字（如 H100 带宽、KV Cache 大小）由 `tools/check_facts.py` 机器检查是否一致，正文代码由 `tools/run_snippets.py` 逐段运行。脚本不检查内容是否与原文一致，仍可能有错。发现错误或过时内容，欢迎按 [CONTRIBUTING](../CONTRIBUTING.md) 提交修正。

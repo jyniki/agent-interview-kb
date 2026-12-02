@@ -1,6 +1,6 @@
 # 轨迹数据：合成、蒸馏、配比与中训练
 
-> 层级：垂类 · training · 预计 195 分钟 · 题目：[questions.md](questions.md)
+> 层级：垂类 · training · 预计 200 分钟 · 题目：[questions.md](questions.md)
 > 前置：[core/11 后训练入门](../../../core/11-post-training-basics/README.md)（SFT 数据格式、chat template、loss mask、packing）
 > 相关：[03 GRPO 及其变体](../03-grpo-family/README.md)（长度偏差）、[04 Agentic RL](../04-agentic-rl/README.md)（RL 阶段工具返回的 mask）、[05 奖励与 Verifier](../05-reward-verifier/README.md)（过滤用的验证器从哪来）
 
@@ -503,6 +503,8 @@ OLMo 2（arXiv 2501.00656）写得比较完整：
 | 学习率 | 从预训练的学习率继续，退火到 0 | 单独设，通常远小于预训练峰值 |
 | 风险 | 配比不当会伤基础能力 | 量小、易过拟合，教不进新知识 |
 
+**补领域知识时，数据要换着说法重复**。表里“后训练教不进新知识”的证据见 [core/07 第 11.2 节](../../../core/07-rag-search/README.md#112-为什么微调不擅长加入新事实)。在领域语料上继续预训练也有同样的问题：语料小、每个事实只出现一两次时，模型学不进去。Yang 等（Synthetic continued pretraining，arXiv 2409.07431）用 EntiGraph 把 1.3M token 的源语料扩写成 455M token 的合成文本，在 Llama 3 8B 上继续预训练并回放通用数据，闭卷问答从 39.49% 升到 56.22%；直接在原文上继续训反而低于基座（第 4.2 节）。这和中训练用合成数学数据是同一个思路。会变的事实仍然放检索，取舍见 [core/07 第 11 节](../../../core/07-rag-search/README.md#11-检索还是把知识训进模型)。
+
 **为什么退火阶段适合放目标数据**。学习率大的时候，参数在损失面上来回振荡，最后留下的是“大量数据的平均方向”；学习率降到 0 的过程中，参数沿当前数据的梯度收敛到一个局部的低点。所以退火期见到的数据对最终权重影响大，少量 token 就能看出一个数据源有没有用。这是经验性的解释，OLMo 2 的 microannealing 正是利用了这一点：用短退火逐个评估数据源，比每次都完整重训便宜得多。
 
 **为什么 souping 有用**。OLMo 2 给的理由是“找到更好的局部极小值”，并引用了模型合并的工作（Matena and Raffel 2022、Wortsman 等 2022）。下面是常见的解释，不是论文的结论：几次退火从同一个预训练 checkpoint 出发，只是数据顺序不同，它们落在同一个低损失区域的不同位置，权重平均后通常仍在这个区域里，还能抵消各自对数据顺序的偶然依赖。从不同起点训出来的模型直接平均，没有这个保证。
@@ -971,7 +973,7 @@ for i in range(len(etas)):
 - [ ] 说出 APIGen 三层校验各查什么，和 ToolACE 的双层校验差在哪
 - [ ] 推出 MinHash 估计 Jaccard 的原理和 LSH 的候选概率公式
 - [ ] 说出配比怎么定、按样本和按 token 算有什么差别，为什么“同模板加量”不算 scaling
-- [ ] 说出中训练和后训练各补什么，并用 OLMo 2 的做法举例
+- [ ] 说出中训练和后训练各补什么，并用 OLMo 2 的做法举例；说出小领域语料为什么要合成改写后再继续预训练
 - [ ] 写出 Agent SFT 的 loss mask 规则，按失败类型说出失败调用怎么处理
 
 ## 资料
@@ -994,4 +996,5 @@ for i in range(len(etas)):
 - Shao 等，[DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models](https://arxiv.org/abs/2402.03300)，arXiv 2402.03300，2024-02。第 5.2 节统一框架。
 - DeepSeek-AI，[DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning](https://arxiv.org/abs/2501.12948)，arXiv 2501.12948，2025-01（v2 2026-01）。附录 B.3.3、B.4.3、F.1。
 - Team OLMo 等，[2 OLMo 2 Furious](https://arxiv.org/abs/2501.00656)，arXiv 2501.00656，2024-12。第 2.3、4.4.2 节：中训练、souping、microanneal。
+- Yang 等，[Synthetic continued pretraining](https://arxiv.org/abs/2409.07431)，arXiv 2409.07431，2024-09（v2 2024-10）。第 4.1、4.2 节：EntiGraph 合成语料、回放、闭卷问答结果。
 - Kimi Team，[Kimi K2: Open Agentic Intelligence](https://arxiv.org/abs/2507.20534)，arXiv 2507.20534，2025-07。

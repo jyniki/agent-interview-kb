@@ -13,7 +13,7 @@
     {
       "id": "training/01-trajectory-data",
       "title": "轨迹数据：合成、蒸馏、配比与中训练",
-      "minutes": 195,
+      "minutes": 200,
       "weight": 3
     },
     {
@@ -63,6 +63,13 @@
       "title": "长上下文训练",
       "minutes": 180,
       "weight": 2
+    },
+    {
+      "id": "training/10-gui-agent-training",
+      "title": "GUI Agent 训练：Grounding、原生 GUI 模型与在线 RL",
+      "minutes": 180,
+      "weight": 2,
+      "tags": ["training", "harness", "evaluation"]
     }
   ]
 }

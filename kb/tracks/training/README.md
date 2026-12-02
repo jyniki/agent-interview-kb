@@ -15,8 +15,9 @@
 | 7 | [RL 训练框架、并行与显存估算](07-training-systems/README.md) | 205 | 中 |
 | 8 | [MoE 训练](08-moe-training/README.md) | 180 | 中 |
 | 9 | [长上下文训练](09-long-context-training/README.md) | 180 | 中 |
+| 10 | [GUI Agent 训练：Grounding、原生 GUI 模型与在线 RL](10-gui-agent-training/README.md) | 180 | 中 |
 
-合计 1685 分钟，约 28.1 小时，不含复习。“面试频率”对应 track.json 的 `weight`：3 为高，2 为中，1 为低。时间紧时先读“高”的章节。
+合计 1870 分钟，约 31.2 小时，不含复习。“面试频率”对应 track.json 的 `weight`：3 为高，2 为中，1 为低。时间紧时先读“高”的章节。
 
 **相关设计题**：[07 Agentic RL 训练平台](../../design/07-agentic-rl-platform/README.md)、[08 让开源模型学会调用企业内部工具](../../design/08-tool-agent-post-training/README.md)。
 

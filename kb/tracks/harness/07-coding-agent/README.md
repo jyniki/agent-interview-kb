@@ -670,6 +670,8 @@ print("原子创建只放行一个；先查后写的版本两个都领到")
 
 **常见组合**：网页任务优先无障碍树加元素引用，配合截图看视觉状态；桌面应用以截图为主，能拿到无障碍信息时补充；下拉框、滚动条这类鼠标难操作的控件，Anthropic 文档建议改用键盘快捷键。
 
+这一节讲 Harness 怎么读界面、怎么下发动作。纯截图方案的“点不准”要靠模型本身解决：grounding 模型怎么训、坐标输出格式怎么选、原生 GUI 模型的训练阶段和在线 RL，见 [training/10 GUI Agent 训练](../../training/10-gui-agent-training/README.md)。
+
 ### 7.2 OSWorld 怎么设定任务和判分
 
 OSWorld 是在真实虚拟机里跑的桌面任务 Benchmark。这里只讲它的设定，因为 Computer-Use Agent 的 Harness 基本要照着它的结构搭。和 WebArena、Terminal-Bench 的横向对比见 [evaluation/04 第 6 节](../../evaluation/04-benchmarks/README.md#6-环境类网页桌面终端)。

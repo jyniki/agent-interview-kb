@@ -39,7 +39,7 @@
     {
       "id": "core/07-rag-search",
       "title": "RAG、搜索与 Deep Research",
-      "minutes": 200
+      "minutes": 225
     },
     {
       "id": "core/14-embedding-retrieval",
@@ -69,7 +69,7 @@
     {
       "id": "core/11-post-training-basics",
       "title": "后训练入门：SFT 与偏好优化",
-      "minutes": 190
+      "minutes": 195
     },
     {
       "id": "core/12-rl-basics",
