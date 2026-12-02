@@ -4,7 +4,15 @@
 
 ## [Unreleased]
 
-项目深挖：面试里追问最多的是项目，这一版让学习教练能按用户自己的项目追问，并补上简历和 AI 辅助编程两篇方法。
+## [0.6.0] - 2026-12-02
+
+项目深挖：学习教练能按用户自己的项目追问；补上简历与选项目、AI 辅助编程面试轮；新增知识注入与 GUI Agent 训练两块前沿内容；资料列表只留前沿和必读。
+
+### 升级前要知道
+
+- **最低 Python 版本改为 3.10**（原来是 3.9）。CI 的单元测试改在 3.10、3.12、3.13 上跑，不再需要固定 `ubuntu-24.04`。
+- 学习记录和画像不受影响。`export --all` 的备份格式 `version` 从 1 升到 2，多了 `projects` 字段。
+- 章节编号顺延：core/07 原第 11–14 节 → 第 12–15 节；method/02 原第 9、10 节 → 第 10、11 节。题号和章节 ID 没有变化。
 
 ### 学习教练（skill 0.5.0）
 
@@ -16,13 +24,22 @@
   - 扫描代码仓库时，README 首行里像密钥的片段会被隐去；跳过的密钥文件还包括 SSH 私钥、`.netrc`、`*credentials*`、`service-account*.json`、`*.keystore` 等；目录本身不是仓库根时会提示 git 信息来自上层仓库。读 .docx 时拒绝带 DOCTYPE 或实体声明的文件。项目名不区分大小写。
 - SKILL.md 规则：项目模式下追问来自追问链，可以结合用户确认过的事实表追问细节，不编造事实表里没有的内容，回答和事实表冲突时当场指出；不改用户的简历文件和代码仓库，改法给用户、由用户自己改。
 
-### 新增内容
+### 面试方法
+
+- 新增 `kb/method/project-chains.md`：18 条项目追问链，执行链路、路由与拆分、上下文与记忆、容错与终止、RAG 细节、服务化与成本 6 组，每组 2 条常规链加 1 条反方链，共 68 层。每层写看什么、过关标准、常见卡点，并链到能回答这一层的题。
+- 新增 `05-resume-and-projects.md`：选什么项目、事实表怎么填、简历每一行过“口径、比过什么、哪部分是你做的”三个问题、用 `project check` 找出简历和实际的冲突、四个打分维度的 0/1/2 标准。
+- 新增 `06-ai-coding-round.md`：AI 辅助编程面试轮考什么、45 分钟怎么分配、三道限时练习（复用现有手撕题）的强弱对比、审查生成代码的清单。
+- `02-project-pitch.md` 新增第 9 节“按项目类型的追问链”，原第 9、10 节顺延为第 10、11 节。
+- 题库新增 harness-code-013（限时用 Coding Agent 完成一个功能）。
+
+### 知识库内容
 
 - **检索还是把知识训进模型**：core/07 新增第 11 节（原第 11–14 节顺延为第 12–15 节），讲检索、微调、合成数据继续预训练、知识编辑、长上下文各改了什么，为什么在新事实上微调学得慢还会增加幻觉，RAFT 式混合，以及按“缺的是知识还是行为、更新频率、引用与权限、数据量、成本”选的决策表；附 numpy 演示。core/11 在决定要不要微调的几处补上“SFT/LoRA 改的是行为和格式，不是可靠的加知识手段”并链过去；training/01 中训练一节补合成数据继续预训练。新题 core-rag-013、core-rag-014；项目追问链 chain-rag-90 第 3 层不再是“对应：无”。
 - **GUI Agent 训练**：training 方向新增第 10 章，讲 GUI Agent 难训在哪（步级成功率连乘）、grounding 模型怎么训和评（ScreenSpot 与 ScreenSpot-Pro、坐标与元素编号、数据合成、规则奖励 RL）、原生 GUI 模型的训练阶段与动作空间、在线 RL 的环境、奖励来源、VLM 评委被钻空子的条件和长程信用分配；附 4 段 numpy 演示和 10 道题（train-gui-001 至 010）。harness/07、training/04、training/06、evaluation/04 在相应位置链过来。
 - 知识章节从 47 章增加到 48 章，题目从 594 道增加到 606 道。
+- **资料列表只留前沿和必读**：删掉 12 条教科书级经典文献的条目（BM25、Little 定律、The Tail at Scale、随机超平面 LSH、Cohen's kappa、Krippendorff's alpha、Wilson 区间、Rogan–Gladen），正文里仍写出人名和年份；method/04 删掉一条泛泛的面试焦虑研究。CONTRIBUTING 写明这条规则。之后全库按这条规则又过了一遍，再删 23 条：标注一致性的 Fleiss、Landis–Koch、Dawid–Skene，MinHash（Broder 1997），三法则与二项区间综述，二选一负载均衡，RRF，PQ、HNSW、FAISS，roofline，Macaroons，熔断与指数退避加抖动、事件溯源、分布式锁的博客，CUPED、always-valid 推断、可复用留出集。正文里仍写出人名和年份。学习教练做法背后的研究引用（method/04 第 8 节、scoring.md 的“依据”）也去掉了，改为直接说明每条做法的原因。现在资料列表约 85% 是 2022 年以后的材料；2017–2021 年的保留条目都是正文据以推导或核对数字的原始论文（Transformer、PPO、GAE、ZeRO、GQA 来源的 MQA、Chinchilla 前的 Kaplan scaling law 等）。
 
-### 整体检查后的修正
+### 其他修正
 
 - `export --all` 的备份现在包含项目事实表（备份格式 `version` 升到 2）。
 - 字段已有确认过的值时，用另一个来源写入不同说法（比如记下简历上的写法）只用来比对、报冲突，不再顶掉确认值；要换掉确认值加 `--confirmed`。
@@ -31,17 +48,7 @@
 - core/07 GraphRAG 的成本改正为“比直接对原文做 map-reduce 少约 38 到 43 倍”（原写的 9 到 43 倍，下限其实是 C0 和 C1 之比）；core/11 对 Retaining by Doing 的转述补上例外（Llama 在 IFEval 上去掉 KL 遗忘变多，REINFORCE 的遗忘高于 GRPO）。
 - README 新增“项目深挖”一节和触发说法，写清 `--daily-minutes` 太少时 6 周排不完、学习教练会先排高频章节，安装改为先给 `./install.sh claude`，并说明 project 模式目前只在 dsh 上完整走查过；05 篇写清改简历后要两步才能让冲突消失；方法篇索引补上追问链库和 06；06 篇统一标题为“AI 辅助编程面试轮”。
 - harness/04、harness/05 两段计时示例放宽上界，机器忙时不再偶发失败。
-- **最低 Python 版本改为 3.10**（原来是 3.9）。CI 的单元测试改在 3.10、3.12、3.13 上跑，不再需要固定 `ubuntu-24.04`。
-- **资料列表只留前沿和必读**：删掉 12 条教科书级经典文献的条目（BM25、Little 定律、The Tail at Scale、随机超平面 LSH、Cohen's kappa、Krippendorff's alpha、Wilson 区间、Rogan–Gladen），正文里仍写出人名和年份；method/04 删掉一条泛泛的面试焦虑研究。CONTRIBUTING 写明这条规则。之后全库按这条规则又过了一遍，再删 23 条：标注一致性的 Fleiss、Landis–Koch、Dawid–Skene，MinHash（Broder 1997），三法则与二项区间综述，二选一负载均衡，RRF，PQ、HNSW、FAISS，roofline，Macaroons，熔断与指数退避加抖动、事件溯源、分布式锁的博客，CUPED、always-valid 推断、可复用留出集。正文里仍写出人名和年份。学习教练做法背后的研究引用（method/04 第 8 节、scoring.md 的“依据”）也去掉了，改为直接说明每条做法的原因。现在资料列表约 85% 是 2022 年以后的材料；2017–2021 年的保留条目都是正文据以推导或核对数字的原始论文（Transformer、PPO、GAE、ZeRO、GQA 来源的 MQA、Chinchilla 前的 Kaplan scaling law 等）。
 - `project scan` 的文本输出把“顶层”改为“目录结构（前 2 层，最多 200 项）”，原来的说法和实际列出的内容不符。
-
-### 面试方法
-
-- 新增 `kb/method/project-chains.md`：18 条项目追问链，执行链路、路由与拆分、上下文与记忆、容错与终止、RAG 细节、服务化与成本 6 组，每组 2 条常规链加 1 条反方链，共 68 层。每层写看什么、过关标准、常见卡点，并链到能回答这一层的题。
-- 新增 `05-resume-and-projects.md`：选什么项目、事实表怎么填、简历每一行过“口径、比过什么、哪部分是你做的”三个问题、用 `project check` 找出简历和实际的冲突、四个打分维度的 0/1/2 标准。
-- 新增 `06-ai-coding-round.md`：AI 辅助编程面试轮考什么、45 分钟怎么分配、三道限时练习（复用现有手撕题）的强弱对比、审查生成代码的清单。
-- `02-project-pitch.md` 新增第 9 节“按项目类型的追问链”，原第 9、10 节顺延为第 10、11 节。
-- 题库新增 harness-code-013（限时用 Coding Agent 完成一个功能），共 594 道。
 
 ## [0.5.0] - 2026-12-01
 
@@ -188,7 +195,8 @@
 - `tools/check_links.py`：检查外部链接，CI 每周运行一次。
 - 单元测试、CI、隐私检查钩子、安装脚本、issue 与 PR 模板。
 
-[Unreleased]: https://github.com/jyniki/agent-interview-kb/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/jyniki/agent-interview-kb/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/jyniki/agent-interview-kb/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/jyniki/agent-interview-kb/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/jyniki/agent-interview-kb/compare/v0.2.0...v0.4.0
 [0.2.0]: https://github.com/jyniki/agent-interview-kb/releases/tag/v0.2.0
