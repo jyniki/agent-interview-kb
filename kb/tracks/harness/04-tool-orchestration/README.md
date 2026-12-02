@@ -1318,7 +1318,6 @@ assert 128 - len("jira__") == 122
 - Model Context Protocol，[Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)、[Cancellation](https://modelcontextprotocol.io/specification/2026-07-28/basic/utilities/cancellation)、[schema.ts（ToolAnnotations）](https://github.com/modelcontextprotocol/specification/blob/main/schema/2026-07-28/schema.ts)，规范 2026-07-28 版，查阅于 2026-11
 - Gan、Sun，[RAG-MCP: Mitigating Prompt Bloat in LLM Tool Selection via Retrieval-Augmented Generation](https://arxiv.org/abs/2505.03275)，arXiv 2505.03275，2025-05
 - Kim 等，[An LLM Compiler for Parallel Function Calling](https://arxiv.org/abs/2312.04511)，arXiv 2312.04511（v3，2024-06），ICML 2024
-- Marc Brooker（AWS），[Exponential Backoff and Jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)，AWS Architecture Blog，2015-03-04；模拟器代码 [aws-samples/aws-arch-backoff-simulator](https://github.com/aws-samples/aws-arch-backoff-simulator)，查阅于 2026-11
 - Marc Brooker（AWS），[Timeouts, retries, and backoff with jitter](https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter)，Amazon Builders' Library，2019-12
 - Google，[Addressing Cascading Failures](https://sre.google/sre-book/addressing-cascading-failures/)、[Handling Overload](https://sre.google/sre-book/handling-overload/)，Site Reliability Engineering 第 22 章、第 21 章，查阅于 2026-11
 - Stripe，[Idempotent requests](https://docs.stripe.com/api/idempotent_requests)，API 文档，查阅于 2026-11

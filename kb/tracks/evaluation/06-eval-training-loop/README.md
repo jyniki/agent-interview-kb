@@ -597,7 +597,6 @@ assert table[20] / table[5] < 3                           # 候选数乘 4，题
 
 - Anthropic（Grace、Hadfield、Olivares、De Jonghe），[Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)，2026-01
 - Anthropic（Ken Aizawa 等），[Writing effective tools for agents — with agents](https://www.anthropic.com/engineering/writing-tools-for-agents)，2025-09
-- Dwork、Feldman、Hardt、Pitassi、Reingold、Roth，[Generalization in Adaptive Data Analysis and Holdout Reuse](https://arxiv.org/abs/1506.02629)，arXiv 1506.02629，2015-06（v2 2015-09）。Thresholdout 见第 4 节和图 1，合成数据实验见第 5 节
 - Yang、Chiang、Zheng、Gonzalez、Stoica，[Rethinking Benchmark and Contamination for Language Models with Rephrased Samples](https://arxiv.org/abs/2311.04850)，arXiv 2311.04850，2023-11
 - Zhang 等，[A Careful Examination of Large Language Model Performance on Grade School Arithmetic](https://arxiv.org/abs/2405.00332)，arXiv 2405.00332，2024-05
 - Recht、Roelofs、Schmidt、Shankar，[Do ImageNet Classifiers Generalize to ImageNet?](https://arxiv.org/abs/1902.10811)，arXiv 1902.10811，2019-02

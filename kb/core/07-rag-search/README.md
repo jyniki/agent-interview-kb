@@ -1265,7 +1265,6 @@ assert round(ndcg(fused, 3), 4) == 0.9197          # (1 + 1/log2 4) / (1 + 1/log
 - Karpukhin 等，[Dense Passage Retrieval for Open-Domain Question Answering](https://arxiv.org/abs/2004.04906)（DPR），arXiv 2004.04906，2020-04
 - Khattab、Zaharia，[ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT](https://arxiv.org/abs/2004.12832)，arXiv 2004.12832，2020-04
 - Nogueira、Cho，[Passage Re-ranking with BERT](https://arxiv.org/abs/1901.04085)，arXiv 1901.04085，2019-01
-- Cormack、Clarke、Büttcher，[Reciprocal Rank Fusion outperforms Condorcet and Individual Rank Learning Methods](https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf)，SIGIR 2009
 - Anthropic，[Introducing Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval)，2024-09-19
 - Gao 等，[Precise Zero-Shot Dense Retrieval without Relevance Labels](https://arxiv.org/abs/2212.10496)（HyDE），arXiv 2212.10496，2022-12
 - Trivedi 等，[Interleaving Retrieval with Chain-of-Thought Reasoning for Knowledge-Intensive Multi-Step Questions](https://arxiv.org/abs/2212.10509)（IRCoT），arXiv 2212.10509，2022-12

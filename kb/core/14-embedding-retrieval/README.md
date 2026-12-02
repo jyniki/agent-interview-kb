@@ -1018,9 +1018,6 @@ Recall@3=0.667  MRR=1.000  nDCG@6=0.864  (DCG=4.66, IDCG=5.39)
 - Karpukhin 等，[Dense Passage Retrieval for Open-Domain Question Answering](https://arxiv.org/abs/2004.04906)，arXiv 2004.04906，2020-04（DPR，双塔与非对称检索）
 - Wang 等，[Text Embeddings by Weakly-Supervised Contrastive Pre-training](https://arxiv.org/abs/2212.03533)，arXiv 2212.03533，2022-12（E5 与 `query:` / `passage:` 前缀）
 - Kusupati 等，[Matryoshka Representation Learning](https://arxiv.org/abs/2205.13147)，arXiv 2205.13147，2022-05（可变维度 embedding）
-- Malkov、Yashunin，[Efficient and robust approximate nearest neighbor search using Hierarchical Navigable Small World graphs](https://arxiv.org/abs/1603.09320)，arXiv 1603.09320，2016-03（HNSW；2018 年发表于 IEEE TPAMI）
-- Jégou、Douze、Schmid，[Product Quantization for Nearest Neighbor Search](https://ieeexplore.ieee.org/document/5432202)，IEEE TPAMI 2011（PQ；DOI 10.1109/TPAMI.2010.57）
-- Johnson、Douze、Jégou，[Billion-scale similarity search with GPUs](https://arxiv.org/abs/1702.08734)，arXiv 1702.08734，2017-02（Faiss；`nlist ≈ 4√N` 等经验值见其 wiki）
 - Faiss 文档，[Guidelines to choose an index](https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index)（索引选型与 `nlist` 经验值）、[Faiss wiki](https://github.com/facebookresearch/faiss/wiki)，2026-11 查阅
 - Qdrant 文档，[Filtering](https://qdrant.tech/documentation/concepts/filtering/)（基于基数估计的 pre-filter / post-filter 策略切换），2026-11 查阅
 - pgvector 文档，[Filtering](https://github.com/pgvector/pgvector#filtering)（iterative index scan 与 `hnsw.ef_search` 的关系），2026-11 查阅

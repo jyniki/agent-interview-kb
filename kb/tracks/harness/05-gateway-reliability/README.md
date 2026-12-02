@@ -1425,8 +1425,6 @@ assert [first_token_timeout * k for k in (1, 2, 3)] == [3.0, 6.0, 9.0]
 - OpenAI，[Prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching)，官方文档，查阅于 2026-11
 - Envoy，[Circuit breaking](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)、[Outlier detection](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/outlier)，官方文档，查阅于 2026-11
 - LiteLLM，[Router - Load Balancing](https://docs.litellm.ai/docs/routing)，官方文档，查阅于 2026-11
-- Martin Fowler，[CircuitBreaker](https://martinfowler.com/bliki/CircuitBreaker.html)，2014-03
-- Marc Brooker（AWS），[Exponential Backoff and Jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)，AWS Architecture Blog，2015-03
 - Marc Brooker（AWS），[Timeouts, retries, and backoff with jitter](https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter)，Amazon Builders' Library，2019-12
 - Google，[Handling Overload](https://sre.google/sre-book/handling-overload/)（第 21 章）、[Addressing Cascading Failures](https://sre.google/sre-book/addressing-cascading-failures/)（第 22 章），Site Reliability Engineering，查阅于 2026-11
 - Anthropic，[Effort](https://platform.claude.com/docs/en/build-with-claude/effort)，2026-12 查阅（档位、默认值、改档对缓存的影响）
@@ -1436,7 +1434,6 @@ assert [first_token_timeout * k for k in (1, 2, 3)] == [3.0, 6.0, 9.0]
 - Python，[Developing with asyncio](https://docs.python.org/3/library/asyncio-dev.html)、[Coroutines and Tasks](https://docs.python.org/3/library/asyncio-task.html)（`asyncio.to_thread`）、[Synchronization Primitives](https://docs.python.org/3/library/asyncio-sync.html)（`asyncio.Lock`）、[concurrent.futures](https://docs.python.org/3/library/concurrent.futures.html)，官方文档，2026-12 查阅
 - AWS，[Best practices for handling concurrent updates in DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/BestPractices_ImplementingVersionControl.html)、[DynamoDB and optimistic locking with version number](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBMapper.OptimisticLocking.html)，DynamoDB 开发者指南，2026-12 查阅
 - Stripe，[Idempotent requests](https://docs.stripe.com/api/idempotent_requests)，API 文档，2026-12 查阅
-- Martin Kleppmann，[How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)，2016-02-08
 - Zilliz，[GPTCache](https://github.com/zilliztech/GPTCache)，GitHub README，查阅于 2026-11
 - Ong 等，[RouteLLM: Learning to Route LLMs with Preference Data](https://arxiv.org/abs/2406.18665)，arXiv 2406.18665，2024-06（HTML 全文查阅于 2026-11）
 - Liuliming，[2025–2026 国内大厂 Agent 面经：从 RAG 到 Harness Engineering](https://keepkeen.github.io/blog/china-agent-interview-guide-2025-2026/)，2026-08

@@ -1207,9 +1207,6 @@ print(f"误拦会话 {blocked_sessions:.0f} → {blocked_sessions_low:.0f}；期
 - Beurer-Kellner 等，[Design Patterns for Securing LLM Agents against Prompt Injections](https://arxiv.org/abs/2506.08837)，arXiv 2506.08837，2025-06
 - Debenedetti 等，[Defeating Prompt Injections by Design](https://arxiv.org/abs/2503.18813)，arXiv 2503.18813，2025-03（第 5 节系统组成，图 5 到图 7 的策略与依赖图，第 7 节侧信道）
 - Debenedetti 等，[AgentDojo: A Dynamic Environment to Evaluate Prompt Injection Attacks and Defenses for LLM Agents](https://arxiv.org/abs/2406.13352)，arXiv 2406.13352，2024-06
-- Birgisson 等，[Macaroons: Cookies with Contextual Caveats for Decentralized Authorization in the Cloud](https://research.google/pubs/macaroons-cookies-with-contextual-caveats-for-decentralized-authorization-in-the-cloud/)，NDSS 2014
 - Manakul 等，[SelfCheckGPT: Zero-Resource Black-Box Hallucination Detection for Generative Large Language Models](https://arxiv.org/abs/2303.08896)，arXiv 2303.08896，2023-03（第 5 节五种变体，第 6 节数据）
-- Marc Brooker，[Exponential Backoff And Jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)，AWS Architecture Blog，2015-03-04；公式见 [aws-arch-backoff-simulator](https://github.com/aws-samples/aws-arch-backoff-simulator) 的 `src/backoff_simulator.py`，2026-11 查阅
-- Martin Fowler，[CircuitBreaker](https://martinfowler.com/bliki/CircuitBreaker.html)，2014-03-06
 - Perez 等，[Red Teaming Language Models with Language Models](https://arxiv.org/abs/2202.03286)，arXiv 2202.03286，2022-02
 - Mazeika 等，[HarmBench: A Standardized Evaluation Framework for Automated Red Teaming and Robust Refusal](https://arxiv.org/abs/2402.04249)，arXiv 2402.04249，2024-02

@@ -775,9 +775,7 @@ print(f"SRM p={p_srm:.2f}; z {z_raw:.2f}→{z_cv:.2f}, p {p_raw:.3f}→{p_cv:.4f
 ## 资料
 
 - Anthropic（Grace、Hadfield、Olivares、De Jonghe），[Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)，2026-01
-- Deng、Xu、Kohavi、Walker，[Improving the Sensitivity of Online Controlled Experiments by Utilizing Pre-Experiment Data](https://ai.stanford.edu/~ronnyk/2013-02CUPEDImprovingSensitivityOfControlledExperiments.pdf)，WSDM 2013（CUPED，第 3.2 节式 4-5、第 4 节）
 - Deng、Knoblich、Lu，[Applying the Delta Method in Metric Analytics: A Practical Guide with Novel Ideas](https://arxiv.org/abs/1803.06336)，arXiv 1803.06336，2018（第 3 节，式 5-6）
-- Johari、Pekelis、Walsh，[Always Valid Inference: Continuous Monitoring of A/B Tests](https://arxiv.org/abs/1512.04922)，arXiv 1512.04922，v3 2019-07（定义 1、定理 1、式 7-8、第 6.1 节）
 - Fabijan 等（Microsoft Experimentation Platform），[Diagnosing Sample Ratio Mismatch in A/B Testing](https://www.microsoft.com/en-us/research/articles/diagnosing-sample-ratio-mismatch-in-a-b-testing/)，2020-09
 - Machmouchi、Gupta、Zhang、Fabijan（Microsoft Experimentation Platform），[Patterns of Trustworthy Experimentation: Pre-Experiment Stage](https://www.microsoft.com/en-us/research/articles/patterns-of-trustworthy-experimentation-pre-experiment-stage/)，2020-07
 - Cosgrove、Townsend、Litz（Microsoft Experimentation Platform），[Deep Dive Into Variance Reduction](https://www.microsoft.com/en-us/research/articles/deep-dive-into-variance-reduction/)，2022-11

@@ -1060,8 +1060,6 @@ print(round(se_u, 4), round(se_p, 4), round(r, 3), round(p_exact, 3), n_need)
 - Evan Miller，[Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations](https://arxiv.org/abs/2411.00640)，arXiv 2411.00640，2024-11。本章第 6 节的式 1-4、7-10，969 题、13.2% → 7.5%、1/6 → 1/9、(1 + 2/K)/3、温度的例子、DROP 簇标准误约 3 倍，均出自此文
 - Yao、Shinn、Razavi、Narasimhan，[τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains](https://arxiv.org/abs/2406.12045)，arXiv 2406.12045，2024-06
 - Chen 等，[Evaluating Large Language Models Trained on Code](https://arxiv.org/abs/2107.03374)，arXiv 2107.03374，2021-07
-- L. D. Brown、T. T. Cai、A. DasGupta，[Interval Estimation for a Binomial Proportion](https://doi.org/10.1214/ss/1009213286)，Statistical Science 16(2)，2001-05
-- J. A. Hanley、A. Lippman-Hand，[If nothing goes wrong, is everything all right? Interpreting zero numerators](https://pubmed.ncbi.nlm.nih.gov/6827763/)，JAMA 249(13)，1983-04
 - OpenAI，[Introducing SWE-bench Verified](https://openai.com/index/introducing-swe-bench-verified/)，2024-08（2025-02 更新）
 
 第 2.1 节的代价分解、第 3.1 节的分层加权、第 4.1 节的评分器误判压缩、第 5.1 节 pass^k 的分布例子、第 6.5 节的设计效应、第 6.7 节的边跑边看数字，是本章的推导或模拟，不是上述论文的结论。

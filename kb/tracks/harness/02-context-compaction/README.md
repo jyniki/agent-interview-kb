@@ -1211,7 +1211,6 @@ print(k_star, S, round(cached), first, period)
 - Anthropic，[Compaction at a token threshold](https://platform.claude.com/docs/en/build-with-claude/compaction-threshold)，Claude API 文档，2026-11 查阅
 - Anthropic，[How the agent loop works](https://code.claude.com/docs/en/agent-sdk/agent-loop)，Claude Agent SDK 文档，2026-11 查阅
 - Yichao Ji，[Context Engineering for AI Agents: Lessons from Building Manus](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus)，Manus 博客，2025-07-18
-- Martin Fowler，[Event Sourcing](https://martinfowler.com/eaaDev/EventSourcing.html)，2005-12-12
 - Nelson F. Liu 等，[Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172)，arXiv 2307.03172，2023-07
 - vLLM，[Automatic Prefix Caching](https://docs.vllm.ai/en/latest/design/prefix_caching.html)，设计文档，2026-11 查阅
 - LangChain，[Persistence](https://docs.langchain.com/oss/python/langgraph/persistence)、[Checkpointers](https://docs.langchain.com/oss/python/langgraph/checkpointers)、[Interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts)，LangGraph 文档，2026-11 查阅

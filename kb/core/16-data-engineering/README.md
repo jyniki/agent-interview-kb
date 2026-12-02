@@ -1050,16 +1050,12 @@ assert abs(kept_good / n2 - 0.900) < 0.002 and abs(n4 / n0 - 0.215) < 0.001
 以下资料均于 2026-11-30 查阅核对。
 
 - Lee 等，[Deduplicating Training Data Makes Language Models Better](https://arxiv.org/abs/2107.06499)，arXiv 2107.06499，v1 2021-07-14，v2 2022-03-24。核对 v2 PDF：摘要与第 1 节（超过 1% 的输出为背诵、约 10 倍、验证集 4% 以上重叠、61 词句子重复 6 万多次）、第 4.1 节（k = 50 token）、第 4.2 节（5-gram、签名 9000、编辑相似度 0.8）、第 5 节与表 2 到表 4
-- Broder，[On the resemblance and containment of documents](https://doi.org/10.1109/SEQUEN.1997.666900)，Compression and Complexity of SEQUENCES 1997，pp. 21–29（MinHash，仅引用）
 - Brown 等，[Language Models are Few-Shot Learners](https://arxiv.org/abs/2005.14165)，arXiv 2005.14165，2020-05-28。核对第 4 节与附录 C（13-gram 过滤、200 字符窗口、10 段、高频 13-gram 忽略、N 取第 5 百分位长度且在 8 到 13 之间、长文档过滤的 bug、DROP 的例子）
 - Rae 等，[Scaling Language Models: Methods, Analysis & Insights from Training Gopher](https://arxiv.org/abs/2112.11446)，arXiv 2112.11446，2021-12-08。核对附录 A.1.1 的质量过滤、重复过滤、文档去重（13-gram、Jaccard 0.8）、测试集过滤，以及表 A1 的阈值
 - Penedo 等，[The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale](https://arxiv.org/abs/2406.17557)，arXiv 2406.17557，v1 2024-06-25，v2 2024-10-31。核对 v2 PDF：第 3.3 节（基础过滤）、第 3.4 节（MinHash 参数、全局与按快照去重）、第 3.5 节（C4 规则的消融）、第 3.6 节（三条自定义规则及删除比例）、第 4 节（FineWeb-Edu 的标注、阈值 3、F1 82%）
 - Wenzek 等，[CCNet: Extracting High Quality Monolingual Datasets from Web Crawl Data](https://arxiv.org/abs/1911.00359)，arXiv 1911.00359，2019-11-01。核对第 3.2 节（段落归一化与哈希去重，重复段落占 70%）、第 3.4 节（5-gram KenLM 困惑度、三等分）
 - Joulin 等，[Bag of Tricks for Efficient Text Classification](https://arxiv.org/abs/1607.01759)，arXiv 1607.01759，2016-07-06（fastText，仅引用）
 - Yang 等，[Rethinking Benchmark and Contamination for Language Models with Rephrased Samples](https://arxiv.org/abs/2311.04850)，arXiv 2311.04850，2023-11-08（改写题检测，仅核对标题与日期；具体数字见 evaluation/04）
-- Fleiss，Measuring nominal scale agreement among many raters，Psychological Bulletin 76(5):378–382，1971（[DOI 10.1037/h0031619](https://doi.org/10.1037/h0031619)；按 Crossref 元数据核对，原文未能核对，公式按标准定义自行推导）
-- Landis、Koch，The Measurement of Observer Agreement for Categorical Data，Biometrics 33(1)，1977，起始页 159（[DOI 10.2307/2529310](https://doi.org/10.2307/2529310)；κ 分档，仅引用）
-- Dawid、Skene，Maximum Likelihood Estimation of Observer Error-Rates Using the EM Algorithm，Applied Statistics 28(1)，1979，起始页 20（[DOI 10.2307/2346806](https://doi.org/10.2307/2346806)；仅引用，原文未能核对）
 - Longpre 等，[The Data Provenance Initiative: A Large Scale Audit of Dataset Licensing & Attribution in AI](https://arxiv.org/abs/2310.16787)，arXiv 2310.16787，2023-10-25。核对摘要（1800 多个数据集，许可证缺失率 70% 以上、错误率 50% 以上）
 - Gebru 等，[Datasheets for Datasets](https://arxiv.org/abs/1803.09010)，arXiv 1803.09010，2018-03-23（仅引用）
 - 知识章：[training/01 轨迹数据](../../tracks/training/01-trajectory-data/README.md)（MinHash/LSH 推导）、[papers/02 DeepSeekMath](../../papers/02-deepseekmath-grpo.md)（语料管线与 10-gram 去污染）、[evaluation/02 LLM-as-Judge](../../tracks/evaluation/02-llm-as-judge/README.md)（Cohen's κ 推导）、[evaluation/04 Benchmark](../../tracks/evaluation/04-benchmarks/README.md)（污染的行为检测）

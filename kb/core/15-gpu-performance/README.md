@@ -1074,7 +1074,6 @@ MoE all-to-all per GPU 224 MiB leaves; NVLink 1.04 ms, IB 9.4 ms
 
 ## 资料
 
-- Williams, Waterman, Patterson，[Roofline: An Insightful Visual Performance Model for Floating-Point Programs and Multicore Architectures](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2008/EECS-2008-134.html)，UC Berkeley 技术报告 UCB/EECS-2008-134，2008-10（第 3 节定义与公式，第 4 节 ceiling）；正式版 Communications of the ACM 52(4)，2009。2026-11 查阅技术报告
 - Micikevicius 等，[FP8 Formats for Deep Learning](https://arxiv.org/abs/2209.05433)，arXiv 2209.05433，2022-09（第 2 节缩放与饱和，第 3 节 Table 1 与特殊值），2026-11 查阅
 - Dao 等，[FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135)，arXiv 2205.14135，2022-05（第 2.1 节 A100 存储层级，第 3.1 节 Algorithm 1，第 3.2 节定理 2、命题 3，图 2），2026-11 查阅
 - NVIDIA，[H100 Tensor Core GPU 产品页](https://www.nvidia.com/en-us/data-center/h100/)（Tensor Core 算力、显存、带宽、NVLink、PCIe），2026-11 查阅
