@@ -107,7 +107,7 @@ if __name__ == "__main__":
     out, nb = clip_by_global_norm(bad, max_norm)
     assert out is None and not np.isfinite(nb)
 
-    # 9) loss scaling 下要先除回 scale 再裁剪：否则阈值被放大了 S 倍，等于没裁剪
+    # 9) loss scaling 下要先除回 scale 再裁剪：否则范数被放大 S 倍，对真实梯度的阈值缩成 max_norm/S，裁得过小
     S = 1024.0
     scaled = [g * S for g in grads]
     wrong, _ = clip_by_global_norm(scaled, max_norm)

@@ -242,7 +242,7 @@ Y = diag(s_X) · (X̄_INT8 · W̄_INT8) · diag(s_W)
      ↑ 每个 token 一个                 ↑ 每个输出通道一个
 ```
 
-所以激活只能 per-tensor 或 per-token，权重只能 per-tensor 或 per-output-channel。离群值偏偏是**沿输入通道**（C_in，内维）分布的：某几个通道在每个 token 上都大。per-token 量化时，每个 token 那一行里都有离群通道，每行的 s 都被拉大，等于没解决问题。按输入通道量化激活能解决，但 s 落在内维上，没法在累加之后乘回去。
+所以激活只能 per-tensor 或 per-token，权重只能 per-tensor 或 per-output-channel。离群值偏偏是**沿输入通道**（C_in，内维）分布的：某几个通道在每个 token 上都大。per-token 量化时，每个 token 那一行里都有离群通道，每行的 s 都被拉大，等于没解决问题。按输入通道量化激活能解决，但每个通道一个 s 落在内维上，没法在一次整段累加之后乘回去。折中是分块缩放：把 C_in 切成 32 到 128 的小块，每块一个 scale，块内整数累加、乘上该块的 scale 再跨块相加。MX 格式和 NVFP4 在硬件里直接支持块缩放（块大小 32 和 16，第 4.4 节），DeepSeek-V3 的 FP8 训练按 1×128 分块、在 CUDA Core 上做块间的缩放累加。它能缓解离群值，但分不到单个通道的粒度，INT8 per-channel 的激活缩放仍然做不了。
 
 SmoothQuant 给了一个直观的量：通道 i 的最大幅度是 m_i，整个矩阵的最大值是 m，INT8 per-tensor 量化下通道 i 只有约 2^8 · m_i / m 个有效刻度。离群值比普通值大约 100 倍时，普通通道只剩 2 到 3 个刻度。
 
@@ -370,7 +370,7 @@ BF16 时 w = 16，I = b。W4A16 时 w ≈ 4.25（含分组开销），I ≈ 3.76
 2. **W4A16 更早撞上算力墙。** W4A16 的矩阵乘仍以 BF16 算力执行。I = 295 时对应 b = 295 · 4.25 / 16 ≈ 78。超过这个 batch，再省字节也没用。
 3. **Prefill 通常不加速。** prompt 2000 个 token 时 b = 2000，BF16 和 W4A16 都受算力限制，时间一样。真实 kernel 里反量化是额外计算，W4A16 还可能更慢。要让算力受限的阶段变快，需要 W8A8：H100 的 INT8/FP8 稠密算力约为 BF16 的 2 倍。
 
-AWQ 论文的瓶颈分析给出了同样的图景：在 RTX 4090 上用 batch 1 跑 Llama-2-7B，生成阶段是带宽受限的，W4A16 把算术强度提高了约 4 倍。GPTQ 论文报告，3 位 OPT-175B 在单张 A100 上的每 token 延迟是 FP16（5 张卡）的约 1/3.25，几乎全部来自它的“量化矩阵 × 全精度向量”kernel。
+AWQ 论文的瓶颈分析给出了同样的图景：在 RTX 4090 上用 batch 1 跑 Llama-2-7B，生成阶段是带宽受限的，W4A16 把算术强度提高到 4 倍。GPTQ 论文报告，3 位 OPT-175B 在单张 A100 上的每 token 延迟是 FP16（5 张卡）的约 1/3.25，几乎全部来自它的“量化矩阵 × 全精度向量”kernel。
 
 长上下文 Agent 请求还有第二个瓶颈：每步要读全部 KV。权重量化不减少这部分字节，见 4.3 节最后一段和第 7 节。
 
@@ -656,7 +656,7 @@ for i = 0, B, 2B, ...:                                 每个块
     W[:, i+B:] ← W[:, i+B:] − E · H⁻¹[i:i+B, i+B:]     块结束，一次性补偿后面所有列
 ```
 
-论文的设置和结果：校准数据是 C4 里随机 128 段、每段 2048 token 的文本；逐个 Transformer 块量化，每块的输入用“已经量化完的前面各块”的输出算，误差会被后面的块看到。论文报告一张 A100 约 4 个 GPU 小时量化 175B 模型到 3 或 4 位；4 位时 OPT-175B 和 BLOOM-176B 的困惑度只比全精度高不超过 0.25，3 位时 RTN 崩溃而 GPTQ 仍可用。分组能进一步改善精度：g1024（约多 0.02 位）平均改善约 0.2，g128（约多 0.15 位）再改善约 0.1。
+论文的设置和结果：校准数据是 C4 里随机 128 段、每段 2048 token 的文本；逐个 Transformer 块量化，每块的输入用“已经量化完的前面各块”的输出算，误差会被后面的块看到。论文报告一张 A100 约 4 个 GPU 小时量化 175B 模型到 3 或 4 位；4 位时 OPT-175B 和 BLOOM-176B 的困惑度只比全精度高不超过 0.25，3 位时 RTN 崩溃而 GPTQ 仍可用。分组能进一步改善精度：g1024（约多 0.02 位）平均改善约 0.2，g128（约多 0.15 位）再改善约 0.1。这里的 0.15 位和第 2.3 节的 0.25 位口径不同：论文 2 位实验写明每组存 FP16 scale 加低位零点（g128 时约 2.2 位），零点不按 FP16 存；第 2.3 节按 FP16 scale 加 FP16 零点算，32/128 = 0.25。
 
 ### 5.2 实现：简化 GPTQ 对比 RTN
 
@@ -754,7 +754,7 @@ print(f"3-bit 输出误差 GPTQ / RTN = {r:.3f}")
 
 ### 5.3 AWQ：按激活保护显著通道
 
-**观察。** AWQ 论文在 OPT-6.7B 上做 INT3-g128 实验：只把约 1% 的权重保留为 FP16，困惑度就从 RTN 的 43.2 降到 13.0。关键是怎么选这 1%：按**激活**幅度选（对应输入通道的平均 |x| 大）有效，按权重自身的大小选几乎没用。原因是输出误差 = 权重误差 × 激活，激活大的通道把权重误差放大得最多。
+**观察。** AWQ 论文在 OPT-6.7B 上做 INT3-g128 实验：只把 1% 的显著权重保留为 FP16，困惑度就从 RTN 的 43.2 降到 13.0（图 2）。关键是怎么选这 1%：按**激活**幅度选（对应输入通道的平均 |x| 大）有效，按权重自身的大小选几乎没用。原因是输出误差 = 权重误差 × 激活，激活大的通道把权重误差放大得最多。
 
 **混合精度不好用，改成等价缩放。** 1% FP16 要求 kernel 处理两种数据类型，硬件不友好。AWQ 改为把显著通道的权重乘以 s > 1，对应的激活除以 s：
 
@@ -771,7 +771,7 @@ y = Q(w · s) · (x / s)
 
 其中 Δ 是组的步长，由组内最大值决定。论文给出三个经验事实：RoundErr 近似均匀分布在 [0, 0.5]，期望约 0.25，和 s 无关；只放大组里一个元素通常不改变组的最大值，所以 Δ' ≈ Δ；Δ 和 x 用 FP16 表示，本身没有量化误差。于是新旧误差之比约为 (Δ'/Δ) · (1/s)，显著权重的误差降到约 1/s。
 
-**s 不能无限大。** s 变大后，越来越多组的最大值变成了被放大的显著权重，Δ' > Δ，同组的普通权重误差跟着变大。论文 Table 2：s = 2 时只有 8.2% 的组 Δ 变了，困惑度最好（23.54 降到 11.92）；s = 4 时 21.2% 的组 Δ 变了，困惑度反而回升到 12.36。
+**s 不能无限大。** s 变大后，越来越多组的最大值变成了被放大的显著权重，Δ' > Δ，同组的普通权重误差跟着变大。论文 Table 2：s = 2 时只有 8.2% 的组 Δ 变了，困惑度最好（23.54 降到 11.92）；s = 4 时 21.2% 的组 Δ 变了，困惑度反而回升到 12.36。这里的 RTN 基线是 23.54，和上面图 2 的 43.2 是同一个设置（OPT-6.7B INT3-g128），原文没解释两者的差别（见 [papers/13](../../../papers/13-awq.md) 第 6 节），比较时只在同一张图或表内比。
 
 **搜索缩放因子。** 显著和非显著通道要一起考虑。AWQ 的目标是缩放后的层输出误差最小：
 
@@ -997,7 +997,7 @@ KV 量化和权重量化有两点不同：
 
 记一个头的缓存 K、V 形状为 (T, d_h)。“按 token”是每个 token 的 d_h 个通道分组共用 s、z；“按通道”是每个通道沿 token 方向每 G 个分组。
 
-**Key 按通道。** KIVI 观察到 Key 里有固定的离群通道，某几个通道在所有 token 上都大，这和 LLM.int8() 观察到的激活离群通道一致。按 token 量化时，每个 token 那一行都包含离群通道，s 被拉大，普通通道的精度全丢了（和 3.2 节 per-token 激活量化失效是同一个原因）。按通道量化把离群值关在自己的组里。论文 Table 2 报告，per-token 量化 Key 的注意力分数相对误差约是 per-channel 的 5 倍。
+**Key 按通道。** KIVI 观察到 Key 里有固定的离群通道，某几个通道在所有 token 上都大，这和 LLM.int8() 观察到的激活离群通道一致。按 token 量化时，每个 token 那一行都包含离群通道，s 被拉大，普通通道的精度全丢了（和 3.2 节 per-token 激活量化失效是同一个原因）。按通道量化把离群值关在自己的组里。论文 Table 2 报告，per-token 量化 Key 的注意力分数相对误差接近 per-channel 的 5 倍（47.00 对 9.60）。
 
 **Value 按 token。** Value 没有明显的通道离群模式，单看重建误差，两种分法差不多。KIVI 的解释看注意力输出：
 
@@ -1005,9 +1005,9 @@ KV 量化和权重量化有两点不同：
 [A X_V]_i = Σ_j A_ij · [X_V]_j        第 i 行输出是各 token 的 Value 按注意力权重加权
 ```
 
-注意力很稀疏，输出主要由少数几个重要 token 的 Value 决定。按 token 量化把误差限制在每个 token 自己的向量里，其他 token 的量化不会影响重要 token 的精度。论文报告按 token 量化 Value 时，注意力输出的相对误差比按通道小近 15 倍。
+注意力很稀疏，输出主要由少数几个重要 token 的 Value 决定。按 token 量化把误差限制在每个 token 自己的向量里，其他 token 的量化不会影响重要 token 的精度。论文报告按 token 量化 Value 时，注意力输出的相对误差比按通道小近 15 倍（3.55 对 49.89）。
 
-**流式实现。** 按 token 量化天然适合流式：新 token 来了直接量化、追加。按通道量化要攒够 G 个 token 才能组成一组。KIVI 把缓存分成两部分：已分组量化的部分，和最近 R 个 token 的全精度“残差”部分。新 token 先进残差；残差攒满 R 个就整组量化，并入量化部分。注意力分数分两段算再拼接：
+**流式实现。** 按 token 量化天然适合流式：新 token 来了直接量化、追加。按通道量化要攒够 G 个 token 才能组成一组。KIVI 把缓存分成两部分：已分组量化的部分，和最近 R 个 token 的全精度“残差”部分。新 token 先进残差。Key 的残差攒满 R 个就整组按通道量化，并入量化部分，残差清空；Value 的残差是一个队列，达到 R 个时把最旧的 token 按 token 量化后并入量化部分。注意力分数分两段算再拼接：
 
 ```text
 A_g = q · Q(X_Kg)ᵀ         量化部分，用融合反量化的矩阵乘
@@ -1015,7 +1015,7 @@ A_r = q · X_Krᵀ            残差部分，全精度
 A = Concat([A_g, A_r])
 ```
 
-论文设置：2 位非对称，组大小 G = 32，残差长度 R = 128（R 要能被 G 整除）。残差部分最多 R 个 token，序列远长于 R 时显存开销可以忽略。论文报告 KIVI 让峰值显存（含模型权重）降为 1/2.6，batch 最多增大 4 倍，吞吐提升 2.35 到 3.47 倍。
+论文设置：2 位非对称，组大小 G = 32，残差长度 R = 128（R 要能被 G 整除）。残差部分最多 R 个 token，序列远长于 R 时显存开销可以忽略。论文报告 KIVI 让峰值显存（含模型权重）降为 1/2.6；在单张 A100-80GB 上用 Llama-2-7B 跑 ShareGPT 合成负载，峰值显存相近时 batch 最多增大 4 倍，吞吐提升 2.35 到 3.47 倍。
 
 ### 7.3 KVQuant：在 RoPE 之前量化 Key
 
@@ -1077,7 +1077,7 @@ def scores_err(Kq):
 eK_tok, eK_ch = scores_err(per_token(K, bits)), scores_err(per_channel(K, bits))
 assert eK_ch < eK_tok / 2
 
-# 2) Value：没有通道模式，两种分法的重建误差在同一量级。玩具数据复现不出 KIVI 表 2 里的 15 倍差距
+# 2) Value：没有通道模式，两种分法的重建误差在同一量级。玩具数据复现不出 KIVI 表 2 里近 15 倍的差距
 #    （那来自真实模型的稀疏注意力），这里只验证“Value 不需要按通道”
 eV_tok = rel(V, per_token(V, bits))
 eV_ch = rel(V, per_channel(V, bits))
@@ -1100,7 +1100,7 @@ print(f"Key 打分误差 per-token {eK_tok:.3f}  per-channel {eK_ch:.3f}")
 print(f"Value 重建误差 per-token {eV_tok:.3f}  per-channel {eV_ch:.3f}  等效位宽 {eff_bits}")
 ```
 
-运行结果：Key 的注意力分数相对误差 per-token 1.03，per-channel 0.20，差 5 倍左右。Value 的重建误差两种分法都是 0.39，验证了“Value 没有通道模式”。这组玩具数据复现不出论文 15 倍的输出误差差距，那需要真实模型的稀疏注意力和 Value 分布。流式实现和离线一次性分组的结果完全一致，因为 R = 128 是 G = 32 的整数倍。最后一行是位宽账：2 位加上每 32 个元素一组 FP16 scale 和 zero，等效 3 位，即名义上的“2 bit”实际只压到 BF16 的 3/16。
+运行结果：Key 的注意力分数相对误差 per-token 1.03，per-channel 0.20，差 5 倍左右。Value 的重建误差两种分法都是 0.39，验证了“Value 没有通道模式”。这组玩具数据复现不出论文近 15 倍的输出误差差距，那需要真实模型的稀疏注意力和 Value 分布。流式实现和离线一次性分组的结果完全一致，因为 R = 128 是 G = 32 的整数倍。最后一行是位宽账：2 位加上每 32 个元素一组 FP16 scale 和 zero，等效 3 位，即名义上的“2 bit”实际只压到 BF16 的 3/16。
 
 ### 7.5 FP8 KV 和代价
 
@@ -1124,7 +1124,7 @@ print(f"Value 重建误差 per-token {eV_tok:.3f}  per-channel {eV_ch:.3f}  等�
 
 以下都是论文报告，换模型和任务不一定成立：
 
-- Liu 等，Quantization Hurts Reasoning?（2025-04）：在 DeepSeek-R1 蒸馏系列、QwQ-32B、Qwen3-8B 上，W8A8 量化在各任务和尺寸上基本无损，W4A16 或 KV 量化接近无损（论文总结为下降不超过 1%，但 1.5B 小模型上超过 1%）；更低位宽风险明显。任务越难掉得越多，AIME-120 的下降最多是 GSM8K 的 4 倍。KV 降到 3 bit 时，1.5B 和 7B 模型下降超过 5%。轻微掉点的量化模型没有出现输出变长，激进的低位宽量化在小模型上会让输出变长。论文还发现，量化后的大模型在精度和延迟的权衡上好于未量化的小模型；对推理模型来说，校准数据的领域对精度影响很大，而且影响程度取决于量化方法，这和以前在预训练模型上“对校准数据领域不敏感”的结论不同。
+- Liu 等，Quantization Hurts Reasoning?（2025-04）：在 DeepSeek-R1 蒸馏系列、QwQ-32B、Qwen3-8B 上，W8A8 量化在各任务和尺寸上基本无损（摘要说的无损配置只有 W8A8 和 W4A16）；KV 量化到 4 bit 时，14B、32B 无损，1.5B 平均下降 1.4%、7B 下降 1.0%；更低位宽风险明显。任务越难掉得越多，AIME-120 的下降最多是 GSM8K 的 4 倍。KV 降到 3 bit 时，1.5B 和 7B 模型下降超过 5%。轻微掉点的量化模型没有出现输出变长，激进的低位宽量化在小模型上会让输出变长。论文还发现，量化后的大模型在精度和延迟的权衡上好于未量化的小模型；对推理模型来说，校准数据的领域对精度影响很大，而且影响程度取决于量化方法，这和以前在预训练模型上“对校准数据领域不敏感”的结论不同。
 - Dong 等，ACBench（2025-05）：评测 GPTQ、AWQ 和剪枝对 Agent 能力的影响。4 bit 量化下工作流生成和工具调用只下降 1% 到 3%，但真实应用类任务下降 10% 到 15%。
 
 ### 8.2 为什么 Agent 更敏感
@@ -1177,7 +1177,7 @@ print(f"Value 重建误差 per-token {eV_tok:.3f}  per-channel {eV_ch:.3f}  等�
 **6. FP8 KV 没做校准**
 
 - 现象：开了 `--kv-cache-dtype fp8` 后短任务正常，长上下文检索和长轨迹任务掉点。
-- 原因：vLLM 不做校准时缩放因子是 1.0，K、V 的实际范围和 FP8 的表示范围（E4M3 最大 448）没有对齐，小值的相对精度变差；滑动窗口等层对 KV 量化更敏感。
+- 原因：vLLM 不做校准时缩放因子是 1.0。FP8 是浮点格式，在正规数范围内每个值的相对误差都约为 2^−4（E4M3 3 位尾数），和 INT8 不同，不会因为 scale 偏大让小值整体丢刻度；scale 不对齐带来的问题在两端：超过 448 的值被饱和截断，低于正规数下限（约 2^−6）的小值落进次正规数区或变成 0，相对精度变差。滑动窗口等层对 KV 量化更敏感。
 - 排查：用 llm-compressor 校准 scale；用 `--kv-cache-dtype-skip-layers` 跳过敏感层；单独回归长上下文任务。
 
 **7. RoPE 之后再按通道量化 Key**
@@ -1207,7 +1207,7 @@ print(f"Value 重建误差 per-token {eV_tok:.3f}  per-channel {eV_ch:.3f}  等�
 | W8A16 / INT8 权重 | per-channel RTN | 想要几乎无损、只省一半权重显存 | 加速有限 |
 | W4A16 | GPTQ、AWQ | 小 batch、显存紧、Decode 为主 | 高并发和 Prefill 不加速；小模型、难任务掉点 |
 | W8A8 INT8 | SmoothQuant | 高并发、长 prompt，硬件有 INT8 Tensor Core | 激活离群值；需要校准 α |
-| W8A8 FP8 | 原生 FP8 | Hopper 及以后的 GPU，高吞吐服务 | 硬件依赖；scale 校准 |
+| W8A8 FP8 | 原生 FP8 | 有 FP8 Tensor Core 的 GPU（Ada、Hopper 及以后），高吞吐服务 | 硬件依赖；scale 校准 |
 | FP4（NVFP4、MXFP4） | 块缩放 E2M1 | Blackwell，权重和激活都 4 位，Prefill 也想加速 | 只有 Blackwell 起才有 FP4 矩阵乘；MXFP4 的 2 的幂缩放误差偏大 |
 | KV FP8 | vLLM `fp8` | 长上下文、高并发，最省事的一步 | 不校准时长上下文掉点 |
 | KV 2 到 4 bit | KIVI、KVQuant | 极长上下文 | kernel 支持；误差随长度累积 |
@@ -1240,7 +1240,7 @@ print(f"Value 重建误差 per-token {eV_tok:.3f}  per-channel {eV_ch:.3f}  等�
 - 论文精读：[AWQ](../../../papers/13-awq.md)
 - Frantar 等，[GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers](https://arxiv.org/abs/2210.17323)，arXiv 2210.17323，2022-10（式 (1) 到 (5)、Algorithm 1、第 4 节实验设置）
 - IST-DASLab，[gptq 官方仓库](https://github.com/IST-DASLab/gptq)（README 的 `--act-order`、`--static-groups`；`gptq.py` 的阻尼和死神经元处理），main 分支，2026-11 查阅
-- Lin 等，[AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration](https://arxiv.org/abs/2306.00978)，arXiv 2306.00978，2023-06（式 (1) 到 (5)、Table 1 到 3、图 3）
+- Lin 等，[AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration](https://arxiv.org/abs/2306.00978)，arXiv 2306.00978，2023-06，核对 v6（式 (1) 到 (5)、Table 1 到 3、图 2、图 3）
 - MIT HAN Lab，[llm-awq 的 `auto_scale.py`](https://github.com/mit-han-lab/llm-awq/blob/main/awq/quantize/auto_scale.py)（n_grid = 20 和缩放归一化），main 分支，2026-11 查阅
 - Xiao 等，[SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models](https://arxiv.org/abs/2211.10438)，arXiv 2211.10438，2022-11（第 3 节、式 (2) 到 (4)、Table 7）
 - Dettmers 等，[LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale](https://arxiv.org/abs/2208.07339)，arXiv 2208.07339，2022-08（第 1 节离群特征分析、第 3.2 节混合精度分解）
@@ -1251,7 +1251,7 @@ print(f"Value 重建误差 per-token {eV_tok:.3f}  per-channel {eV_ch:.3f}  等�
 - Bengio 等，[Estimating or Propagating Gradients Through Stochastic Neurons for Conditional Computation](https://arxiv.org/abs/1308.3432)，arXiv 1308.3432，2013-08（直通估计）
 - Nagel 等，[Overcoming Oscillations in Quantization-Aware Training](https://arxiv.org/abs/2203.11086)，arXiv 2203.11086，2022-03，ICML 2022
 - Liu 等，[LLM-QAT: Data-Free Quantization Aware Training for Large Language Models](https://arxiv.org/abs/2305.17888)，arXiv 2305.17888，2023-05
-- Liu 等，[KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache](https://arxiv.org/abs/2402.02750)，arXiv 2402.02750，2024-02（第 3.2 节、Table 2、Algorithm 1、第 4 节设置）
+- Liu 等，[KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache](https://arxiv.org/abs/2402.02750)，arXiv 2402.02750，2024-02，核对 v2（第 3.2 节、Table 2、Algorithm 1、第 4 节设置）
 - Hooper 等，[KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization](https://arxiv.org/abs/2401.18079)，arXiv 2401.18079，2024-01（第 3.2 到 3.4 节）
 - Liu 等，[Quantization Hurts Reasoning? An Empirical Study on Quantized Reasoning Models](https://arxiv.org/abs/2504.04823)，arXiv 2504.04823，2025-04（第 1 节结论列表、第 4.2 节校准数据）
 - Dong 等，[Can Compressed LLMs Truly Act? An Empirical Evaluation of Agentic Capabilities in LLM Compression](https://arxiv.org/abs/2505.19433)，arXiv 2505.19433，2025-05

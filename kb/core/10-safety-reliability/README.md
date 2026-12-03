@@ -1008,7 +1008,7 @@ print("retry and breaker checks passed")
 期望尝试次数  = 1 + q + q² + q³ = 1.417
 ```
 
-平时多花 42% 的调用换来不到 1% 的失败率，划算。但下游彻底挂了时（q = 1），每次都会打满 4 次。如果执行器、工具 SDK、下游各重试 4 次，最底层看到的是 4³ = 64 倍流量。Brooker 举的例子是五层各尝试三次，放大 3⁵ = 243 倍。这就是“重试只放一层”加熔断的原因。
+平时多花 42% 的调用换来不到 1% 的失败率，划算。但下游彻底挂了时（q = 1），每次都会打满 4 次。如果执行器、工具 SDK、下游各尝试 4 次，最底层看到的是 4³ = 64 倍流量。Brooker 举的例子是五层各尝试三次，放大 3⁵ = 243 倍。这就是“重试只放一层”加熔断的原因。
 
 **护栏误拦**。单次误拦率 F = 2%：
 
@@ -1043,7 +1043,7 @@ def amplification(layers, attempts):
     return attempts ** layers
 
 assert amplification(1, 4) == 4
-assert amplification(3, 4) == 64          # 执行器、SDK、下游各重试 4 次
+assert amplification(3, 4) == 64          # 执行器、SDK、下游各尝试 4 次
 assert amplification(5, 3) == 243         # Brooker 的例子：五层各尝试三次
 
 # 3) 护栏的账：F = 2%，每天有多少会话至少被误拦一次

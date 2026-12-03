@@ -326,7 +326,7 @@ J(θ) = E_{a_t ~ π_behav} [ Σ_t  (π_prox / π_behav) · min( u_t · Â_t , cl
 u_t = π_θ(a_t | s_t) / π_prox(a_t | s_t)
 ```
 
-它把两件事拆开。π_prox / π_behav 是重要性比率，修正采样分布。u_t 是信任域的中心，clip 只限制 π_θ 相对 π_prox 走多远。原版 PPO 把两者合成一个 π_θ / π_old。在异步训练里，π_old 就是 π_behav，可能是好几步之前的策略。以它为 clip 中心，最新策略会被拉回旧的、质量较差的策略附近。比率本身已经离 1 很远，大量 token 被 clip，梯度为 0。
+它把两件事拆开。π_prox / π_behav 是重要性比率，修正采样分布。u_t 是信任域的中心，clip 只限制 π_θ 相对 π_prox 走多远。原版 PPO 把两者合成一个 π_θ / π_old。在异步训练里，π_old 就是 π_behav，可能是好几步之前的策略。以它为 clip 中心，最新策略会被拉回旧的、质量较差的策略附近。比率本身已经离 1 很远，大量 token 被 clip。PPO 的 min 只在比率朝优势方向越界时截断（Â > 0 且比率超过 1+ε，或 Â < 0 且比率低于 1−ε），这些 token 梯度为 0；朝反方向越界的 token 不截断，仍有梯度。
 
 AReaL 的 π_prox 直接取每步更新前的参数，训练端在全局 batch 到达时重算一次 token 概率得到它。clip 未触发时，解耦目标和直接用 π_θ / π_behav 数值相同（8.3 节验证）。
 
@@ -670,7 +670,7 @@ coupled = (pi[a] / mu[a]) * A
 u = pi[a] / pi_prox[a]
 decoupled = (pi_prox[a] / mu[a]) * min(u * A, np.clip(u, 1 - eps, 1 + eps) * A)
 assert abs(u - 1) < eps and np.isclose(coupled, decoupled)
-# 用 π_behav 当 clip 中心：比率本身已经离 1 很远，被 clip 后梯度为 0，新数据学不动
+# 用 π_behav 当 clip 中心：比率本身已经离 1 很远；这里 A > 0 且比率超过 1+ε，被 clip 后梯度为 0，新数据学不动
 r_behav = pi[a] / mu[a]
 assert r_behav > 1 + eps
 print("π_θ/π_behav = %.3f，被 clip；π_θ/π_prox = %.3f，在信任域内" % (r_behav, u))
@@ -997,7 +997,7 @@ print("工具 token 权重占比 %.3f，比值 每条平均 %.3f / 整组 %.3f" 
 **7. 异步训练效果比同步差**
 
 - 现象：换成异步后吞吐上去了，同样步数下验证指标更低；clip 比例比同步时高很多。
-- 原因：样本滞后。用 π_behav 做 clip 中心时，比率本身就离 1 很远，大量 token 被 clip，有效梯度变少；不设滞后上限时，旧样本的比率方差很大（5.3、5.4 节）。
+- 原因：样本滞后。用 π_behav 做 clip 中心时，比率本身就离 1 很远，大量 token 被 clip，其中朝优势方向越界的 token 梯度为 0，有效梯度变少；不设滞后上限时，旧样本的比率方差很大（5.3、5.4 节）。
 - 排查：按样本滞后步数分桶，统计 clip 比例和 log 比率分位数；看实际滞后的最大值，不只看配置的 η。
 - 处理：限制滞后（AReaL 的 η）；用解耦目标，clip 中心放在最近的策略上；逐 token 记录采样时的 log 概率和版本。
 

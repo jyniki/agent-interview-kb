@@ -96,7 +96,7 @@ H100 SXM 产品页的 BF16 Tensor Core 是 1,979 TFLOPS，脚注写明 with spar
 R = 990e12 / 3.35e12 ≈ 295.5 FLOP/B
 ```
 
-这和 [inference/02 第 4.1 节](../../tracks/inference/02-batching-pd/README.md#41-算术强度从一步的账推出瓶颈)用的是同一组数。那一节用这个拐点推出：Prefill 2,000 token 的强度约 2,000，受算力限制，下界约 33 ms；Decode batch=1 的强度约 1，受带宽限制，下界约 4.9 ms。
+这和 [inference/02 第 4.1 节](../../tracks/inference/02-batching-pd/README.md#41-算术强度从一步的账推出瓶颈)用的是同一组数。那一节用这个拐点推出：Prefill 2,000 token 的强度约 1,012（h = 4096，按第 2.4 节的公式算上激活读写；只算权重时约 2,000），在拐点右边，受算力限制，下界约 33 ms；Decode batch=1 的强度约 1，受带宽限制，下界约 4.9 ms。
 
 两个口径要注意：
 
@@ -268,7 +268,7 @@ NVIDIA 的 Blackwell 页面只给整机（HGX B200、DGX B200，8 卡）或超�
 读这张表的几点：
 
 - **B200 和 GB200 的每 GPU 算力不一样**。两份页面给的是不同系统，GB200 的数略高。本章不推测原因（页面没写），算哪套系统就用哪份页面的数。HGX B200 页没有列显存带宽，带宽取 DGX B200 页。
-- **BF16 拐点和 H100 同量级**。算力约 2.27 倍，带宽约 2.39 倍，拐点从 295.5 变成约 281。所以第 2.4、2.5 节的结论（线性层要几百个 token 才受算力限制）在 Blackwell 上照样成立。Decode 仍受带宽限制，只是带宽大了约 2.4 倍：70B BF16 一步读权重的下界从 41.8 ms 降到 17.5 ms。
+- **BF16 拐点和 H100 同量级**。算力约 2.27 倍，带宽约 2.39 倍，拐点从 295.5 变成约 281。所以第 2.4、2.5 节的结论（线性层要几百个 token 才受算力限制）在 Blackwell 上照样成立。Decode 仍受带宽限制，只是带宽大了约 2.4 倍：70B BF16 一步读权重的下界从 41.8 ms 降到 17.5 ms。41.8 ms 是按单卡带宽读完 140 GB 权重的时间，而 H100 单卡只有 80 GB，放不下这些权重，实际要至少 2 卡张量并行；每卡只读自己那份，下界按卡数缩短，另加通信。B200 单卡 180 GB，放得下。
 - **FP4 的拐点是 BF16 的 4 倍**。FP4 稠密 9 PFLOPS，拐点约 1,125 FLOP/B（BF16 约 281）；但权重每元素只有半字节，线性层的强度也乘 4。和第 2.3 节 FP8 的情况一样，按 token 数算的拐点几乎不变（h = 4096 时都是 327 个 token）。
 - **稀疏和稠密别混**。FP4 那一行官方同时给了两个数，其余行只给稀疏。拿 18 PFLOPS 去算拐点和 MFU，会错一倍。
 - **NVLink 5 的 1.8 TB/s 是双向合计**。2024-03-18 的 Blackwell 发布新闻稿原话是“每 GPU 1.8TB/s bidirectional throughput”，18 条链路，所以每方向 900 GB/s、每条每方向 50 GB/s。H100 的 900 GB/s 也是双向合计（第 4.3 节），每方向 450 GB/s。Blackwell 每方向的 900 GB/s 和 Hopper 双向合计的 900 GB/s 数字相同、口径不同，比较时要对齐。
@@ -372,7 +372,7 @@ FP4 E2M1 一行来自 OCP MX 规范 v1.0（2023-09）第 5.3.3 节 Table 5：没
 
 两组关系值得记住：
 
-- **BF16 是截短的 FP32**：指数一样是 8 位，范围相同；尾数从 23 位截到 7 位。FP32 转 BF16 只要舍掉低 16 位，不会上溢或下溢。
+- **BF16 是截短的 FP32**：指数一样是 8 位，范围相同；尾数从 23 位截到 7 位。FP32 转 BF16 只要舍掉低 16 位，正规数范围内直接截断不会上溢或下溢；但常用的是就近舍入，BF16 最大值约 3.39×10³⁸，不小于约 3.396×10³⁸ 的有限 FP32 值会进位成 inf。
 - **E5M2 是截短的 FP16**：指数一样是 5 位，最小正规数都是 2⁻¹⁴；尾数从 10 位截到 2 位。论文第 3.1 节说这让 E5M2 和 FP16 之间的转换很直接。
 
 ### 3.2 E4M3 的最大值为什么是 448
@@ -797,7 +797,7 @@ FlashAttention：Θ(N²d² / M)       次 HBM 访问
 这个结论有两个推论：
 
 - **FlashAttention 的 HBM 访问仍然随 N² 增长**，只是系数小了 d²/M 量级。它省掉的是 N×N 矩阵的读写和存储，没有把注意力的计算量变成线性。
-- **SRAM 越大，块越大，读得越少**。论文图 2 中间那幅：块从 64 增大到 512，HBM 读写下降，运行时间下降，块再大以后时间被别的因素限制。
+- **SRAM 越大，块越大，读得越少**。论文图 2 中间那幅：块从 64 增大到 512，HBM 读写一直下降；运行时间在 256 之前跟着下降，论文原话是 beyond 256, the runtime is bottlenecked by other factors (e.g., arithmetic operations)。
 
 ### 5.4 实现：数一遍 HBM 读写
 
@@ -894,7 +894,7 @@ std 4456448 elems, flash 800768 elems, ratio 5.57; Tc=3; I_std=30.1, I_flash=167
 下面四个估算是面试里常见的形式：给定模型和硬件，算显存够不够、通信要多久。硬件取第 4.3 节的量级：NVLink 每方向 450 GB/s，IB NDR 每卡 50 GB/s，每卡 80 GB、按 90% 可用（假设值）。通信只算带宽项，不算延迟和重叠。
 
 1. **70B 稠密模型 BF16 推理，32 条会话各 8K 上下文，要几张卡**。模型取 80 层、8 个 KV 头、head_dim 128。权重 70e9 × 2 = 140 GB；每 token KV = 2 × 80 × 8 × 128 × 2 = 327,680 B，32 × 8192 个 token 共 85.9 GB；合计 225.9 GB，按每卡 72 GB 可用要 4 张。只放权重 2 张就够，是 KV 把它推到 4 张。张量并行度一般取 2 的幂，并且要能整除头数。KV 公式见 [inference/01 第 3 节](../../tracks/inference/01-kv-cache-memory/README.md#3-显存估算权重kv激活)。
-2. **7B 模型数据并行，BF16 梯度 14 GB 的 all-reduce**。单机 8 卡走 NVLink：2 × 7/8 × 14 GB / 450 GB/s ≈ 54.4 ms。4 机 32 卡组成一个大环，瓶颈在机间链路：2 × 31/32 × 14 GB / 50 GB/s ≈ 542.5 ms，慢约 10 倍。实际训练会把梯度分桶、和反向重叠，并用分层的算法（机内先归约，机间只传一份），所以露在外面的时间比这小。
+2. **7B 模型数据并行，BF16 梯度 14 GB 的 all-reduce**。单机 8 卡走 NVLink：2 × 7/8 × 14 GB / 450 GB/s ≈ 54.4 ms。4 机 32 卡时瓶颈在机间链路。如果只有一个环、每台机器只用一张 NIC 出机，2 × 31/32 × 14 GB / 50 GB/s ≈ 542.5 ms，慢约 10 倍。但 DGX H100 每张 GPU 配一张 NIC，NCCL 会建 8 个环并行，每个环只传 1/8 的数据、走不同的 NIC：2 × 31/32 × 14/8 GB / 50 GB/s ≈ 67.8 ms，只比单机慢约 1.25 倍。实际训练会把梯度分桶、和反向重叠，并用分层的算法（机内先归约，机间只传一份），所以露在外面的时间比这小。
 3. **张量并行 8 卡，每层 2 次激活 all-reduce**。4096 个 token × hidden 8192 × 2 B = 64 MiB 一次，每层约 522 µs，80 层的一次前向约 41.8 ms。同样的量走 IB 要约 376 ms，这就是 TP 不跨机的原因。每层 2 次的来历见 [training/07 第 3.2 节](../../tracks/training/07-training-systems/README.md#32-张量并行megatron-的列切和行切)。
 4. **MoE 专家并行 8 卡的 all-to-all**。每卡 4096 个 token、top-8、hidden 4096、BF16：每卡发出 4096 × 8 × 4096 × 2 B = 256 MiB，路由均匀时 1/8 留在本卡，224 MiB 要出去。dispatch 加 combine 两次，走 NVLink 约 1.04 ms，走 IB 约 9.4 ms，而且每个 MoE 层都要来一次。
 
@@ -926,9 +926,11 @@ assert math.ceil(weights / (HBM * USABLE)) == 2      # 只放权重要 2 张，K
 # 2) 数据并行的梯度同步：7B 模型 BF16 梯度 14 GB
 g = 7e9 * 2
 t_node = ring_allreduce_time(g, 8, NVL)              # 单机 8 卡走 NVLink
-t_flat = ring_allreduce_time(g, 32, IB)              # 4 机 32 卡一个大环，瓶颈在跨机链路
+t_flat = ring_allreduce_time(g, 32, IB)              # 4 机 32 卡只有一个环、每机一张 NIC 出机
 assert round(t_node * 1e3, 1) == 54.4 and round(t_flat * 1e3, 1) == 542.5
-assert 9 < t_flat / t_node < 11                      # 跨机慢约 10 倍：带宽差 9 倍，(N−1)/N 再差一点
+assert 9 < t_flat / t_node < 11                      # 单 NIC 时慢约 10 倍：带宽差 9 倍，(N−1)/N 再差一点
+t_multi = ring_allreduce_time(g / 8, 32, IB)         # DGX 每卡一张 NIC：8 个环并行，每个环传 1/8
+assert round(t_multi * 1e3, 1) == 67.8 and 1.2 < t_multi / t_node < 1.3
 
 # 3) 张量并行的激活 all-reduce：每层前向 2 次，每次 s·b·h 个元素（training/07 第 3.2 节）
 tokens, h, layers = 4096, 8192, 80
@@ -950,7 +952,7 @@ assert round(t_nvl * 1e3, 2) == 1.04 and round(t_ib * 1e3, 1) == 9.4
 assert dispatch / (tok_per_gpu * hid * 2) == topk
 
 print(f"70B: weights {weights / GB:.0f} GB + KV {kv / GB:.1f} GB = {need / GB:.1f} GB -> {cards} cards")
-print(f"7B grad all-reduce: 8 GPU NVLink {t_node * 1e3:.1f} ms, 32 GPU over IB {t_flat * 1e3:.0f} ms")
+print(f"7B grad all-reduce: 8 GPU NVLink {t_node * 1e3:.1f} ms, 32 GPU over IB 1 NIC {t_flat * 1e3:.0f} ms, 8 NICs {t_multi * 1e3:.1f} ms")
 print(f"TP=8 per layer {per_layer * 1e6:.0f} us, x{layers} layers {per_layer * layers * 1e3:.1f} ms")
 print(f"MoE all-to-all per GPU {leave / 2 ** 20:.0f} MiB leaves; NVLink {t_nvl * 1e3:.2f} ms, IB {t_ib * 1e3:.1f} ms")
 ```
@@ -959,7 +961,7 @@ print(f"MoE all-to-all per GPU {leave / 2 ** 20:.0f} MiB leaves; NVLink {t_nvl *
 
 ```text
 70B: weights 140 GB + KV 85.9 GB = 225.9 GB -> 4 cards
-7B grad all-reduce: 8 GPU NVLink 54.4 ms, 32 GPU over IB 542 ms
+7B grad all-reduce: 8 GPU NVLink 54.4 ms, 32 GPU over IB 1 NIC 542 ms, 8 NICs 67.8 ms
 TP=8 per layer 522 us, x80 layers 41.8 ms
 MoE all-to-all per GPU 224 MiB leaves; NVLink 1.04 ms, IB 9.4 ms
 ```

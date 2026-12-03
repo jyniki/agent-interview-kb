@@ -94,7 +94,7 @@ flowchart LR
 | 试次之间的共享状态 | 上一次试次留下的文件或缓存 | 必须消掉：每个试次从干净环境开始 |
 | 评分器 | 模型评委本身有随机性 | 固定评委版本，必要时多评几次 |
 
-前四种是被评系统真实存在的随机性，评测要测出它，不是消掉它。第五种是评测 harness 的 bug。Anthropic 的文章提到一个例子：之前试次留下的 git 历史让 Claude 在后续试次里占了便宜。第六种是测量误差，要和前四种分开估计。
+前三种是被评系统真实存在的随机性，评测要测出它，不是消掉它。第四种（环境）看评测目的：测 Agent 本身的能力时用 mock 或快照固定下来，测真实环境下的表现时保留并记录。第五种是评测 harness 的 bug。Anthropic 的文章提到一个例子：之前试次留下的 git 历史让 Claude 在后续试次里占了便宜。第六种是测量误差，要和前四种分开估计。
 
 需要复现某一次失败时，不要指望重跑。记录完整轨迹再回放工具结果，见 [Trace 与回放](../../tracks/harness/06-tracing-replay/README.md)。
 
@@ -509,7 +509,7 @@ Anthropic 的文章还区分了两类评测集：**能力评测**从通过率低
 
 把这张表按判分方式归类，就是三种：跑测试（SWE-bench）、检查环境终态（τ-bench、OSWorld）、比对短答案（GAIA、BrowseComp）。遇到没见过的 Benchmark，先问它怎么判分，局限基本能从判分方式推出来：跑测试的怕测试不全或太窄，查终态的看不到过程，比短答案的只能出“有唯一短答案”的题。
 
-**Benchmark 会过时**。OpenAI 在 [Why we no longer evaluate SWE-bench Verified](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/)（2026-02）里说明停报的原因：在审计的 138 道难题里，至少 59.4% 有实质问题（测试有缺陷或题面不清），多数会拒绝功能正确的提交；受测的前沿模型都能在部分任务上复述标准补丁或题目细节，说明训练时见过。这两个问题让分数更多反映“见没见过”，而不是能力。教训是：公开 Benchmark 适合粗筛，最终要看和自己业务一致的私有评测集。
+**Benchmark 会过时**。OpenAI 在 [Why we no longer evaluate SWE-bench Verified](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/)（2026-02）里说明停报的原因：审计了 o3 在 64 次运行里没能稳定解出的 138 道题，59.4% 的测试设计或题面有实质问题，很难甚至无法解出（文章摘要的说法是“至少 59.4% 的测试会拒绝功能正确的提交”）；受测的前沿模型都能在部分任务上复述标准补丁或题目细节，说明训练时见过。这两个问题让分数更多反映“见没见过”，而不是能力。教训是：公开 Benchmark 适合粗筛，最终要看和自己业务一致的私有评测集。
 
 污染怎么检测、Benchmark 为什么会饱和，见 [evaluation/04 第 7 节](../../tracks/evaluation/04-benchmarks/README.md#7-污染与饱和)。
 

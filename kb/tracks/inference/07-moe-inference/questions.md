@@ -118,7 +118,7 @@
 - DeepSpeed-MoE 的分层 all-to-all 把跳数从 O(p) 降到 O(G + p/G)，通信量翻倍，小 batch 时划算。
 
 **追问链**：
-1. 通信这么长怎么藏？→ 两个微批重叠：一个微批算注意力时，另一个做 dispatch、MoE、combine。
+1. 通信这么长怎么藏？→ 两个微批重叠：一个微批算注意力时，另一个做 dispatch、MoE、combine。DeepSeek-V3 在 Prefill 已采用，Decode 上论文写的是还在探索。
 2. dispatch 和 combine 精度一样吗？→ DeepSeek-V3 训练时 dispatch 前量化成 FP8，combine 保留 BF16。
 3. 和 TP 一起用时能省什么？→ TP 组内数据相同，all-to-all 只需在 TP rank 相同的卡之间做，延迟从 O(p) 降到 O(p/L)（DeepSpeed-MoE）。
 
@@ -169,7 +169,7 @@
 
 **追问链**：
 1. Decode 为什么只给 MoE 部分很少的 SM？→ 每卡只加载一个专家，访存少，MoE 部分少用 SM 不影响整体，把算力留给注意力。
-2. 动态冗余是什么？→ 每卡放更多专家（如 16 个），每步只激活 9 个，每层 all-to-all 前现算全局最优路由；Decode 上还在探索。
+2. 动态冗余是什么？→ 每卡放更多专家（如 16 个），每步只激活 9 个，每层 all-to-all 前现算全局最优路由；论文在 Prefill 部分（3.4.1 节）提出，写明还在探索，不是已上线的做法。
 3. 不做 PD 分离、同一套 EP 跑混合负载会怎样？→ 两种 kernel 只能选一种；vLLM 文档说 DeepEP kernel 在混合负载下可能表现很差。
 
 **易错点**：

@@ -79,18 +79,18 @@ self(s) = d(s) − | ∪_{c ∈ children(s)} [start_c, end_c] |
 self(s) = d(s) − Σ_{c ∈ children(s)} d(c)          （子 Span 不重叠时）
 ```
 
-把所有 Span 的自身耗时加起来，每一段时间恰好被算一次：它只属于覆盖它的最深那个 Span。所以：
+如果同一个父 Span 下的子 Span 互不重叠（没有并行），每一段时间只属于覆盖它的最深那个 Span，把所有 Span 的自身耗时加起来，每一段时间恰好被算一次。所以：
 
 ```text
-Σ_{s ∈ Trace} self(s) = d(root)
+Σ_{s ∈ Trace} self(s) = d(root)          （没有并行时）
 ```
 
-这是推导，第 2.4 节的代码会验证。它给出两个用法：
+有并行时这个等式不成立：同一段时间被几个并行的子 Span 同时覆盖，就被算了几次，Σ self(s) 大于 d(root)。下面并行子 Agent 的例子里，父 Span 自身耗时 1 秒，3 个子 Span 各 10 秒，加总 31 秒，根 Span 只有 11 秒。这是推导，第 2.4 节的代码会验证两种情况。它给出两个用法：
 
 - **按类型汇总**：Σ d(s) over 所有 `chat` Span，是“花在模型上的总时间”。Σ d(s) over 所有 `execute_tool` Span，是工具时间。根 Span 的自身耗时就是 Harness 自己的开销（解析、路由、压缩）。
 - **并行时别直接相减**：主 Agent 同时派出 3 个子 Agent，每个跑 10 秒，父 Span 只跑了 11 秒。Σ d(c) = 30 秒，比父 Span 还长，直接相减得负数。要用区间并集：并集是 10 秒，自身耗时是 1 秒。
 
-想找“缩短哪一段能让任务变快”，要看关键路径：从根 Span 出发，每层选结束最晚的那个子 Span 往下走。并行的子 Agent 里，只有最慢的那个在关键路径上。
+想找“缩短哪一段能让任务变快”，要看关键路径。在一个 Span 内部，从它的结束时刻往回走：先取结束最晚的子 Span，再取在它开始之前结束、且结束最晚的子 Span，依此类推，直到 Span 的开始时刻；对取到的每个子 Span 再递归做同样的事。串行的子 Span 因此全部在关键路径上；并行的子 Agent 里，只有最慢的那个在关键路径上。
 
 ### 2.3 跨进程传播
 
@@ -208,10 +208,11 @@ par = [{"span_id": "p", "parent": None, "start": 0.0, "end": 11.0}] + \
       [{"span_id": f"c{i}", "parent": "p", "start": 0.5, "end": 10.5} for i in range(3)]
 assert 11.0 - sum(dur(c) for c in par[1:]) < 0        # 错误算法
 assert abs(self_time(par)["p"] - 1.0) < 1e-9          # 并集：自身耗时 1 秒
+assert abs(sum(self_time(par).values()) - 31.0) < 1e-9  # 有并行时自身耗时加总 31 秒 > 根 Span 11 秒
 print("ok", by_kind)
 ```
 
-这段代码验证了三件事：Span 按父 ID 能拼回一棵树；自身耗时加总等于根 Span 时长；并行子 Span 要用区间并集。它也展示了真实 SDK 的一个行为：孩子先结束、先上报，根 Span 最后才到。尾部采样要等根 Span 到了才能做决定，原因就在这里（第 5.2 节）。
+这段代码验证了三件事：Span 按父 ID 能拼回一棵树；没有并行时自身耗时加总等于根 Span 时长，有并行时会超过；并行子 Span 要用区间并集。它也展示了真实 SDK 的一个行为：孩子先结束、先上报，根 Span 最后才到。所以尾部采样要等一段时间、尽量收齐 Span 再做决定；Tail Sampling Processor 并不识别根 Span，而是收到 Trace 后固定等 `decision_wait`，晚于这个窗口到达的 Span（包括根 Span）就赶不上决定（第 5.1、5.2 节）。
 
 ## 3 一条 Step 记录有哪些字段
 

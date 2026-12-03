@@ -33,7 +33,7 @@
 <rect x="24" y="344" width="160" height="86" rx="8" fill="#0f172a"/>
 <rect x="24" y="344" width="160" height="86" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
 <text x="104.0" y="372.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">预热池</text>
-<text x="104.0" y="392.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">按 p99 留 66 个</text>
+<text x="104.0" y="392.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">90 秒就绪留 10 个</text>
 <text x="104.0" y="411.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">检出分支和依赖</text>
 <rect x="236" y="160" width="360" height="96" rx="8" fill="#0f172a"/>
 <rect x="236" y="160" width="360" height="96" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>

@@ -13,13 +13,13 @@
 | 5 | [04 工具调用、MCP 与 Skills](04-tool-use-mcp/README.md) | 165 | 02 |
 | 6 | [05 规划与推理](05-planning-reasoning/README.md) | 170 | 02 |
 | 7 | [06 记忆系统](06-memory/README.md) | 160 | 02 |
-| 8 | [07 RAG、搜索与 Deep Research](07-rag-search/README.md) | 200 | 02 |
+| 8 | [07 RAG、搜索与 Deep Research](07-rag-search/README.md) | 225 | 02 |
 | 9 | [14 Embedding 与向量检索基础](14-embedding-retrieval/README.md) | 150 | 07 |
 | 10 | [08 多 Agent 系统](08-multi-agent/README.md) | 150 | 02 |
 | 11 | [09 评测与 Benchmark](09-evaluation/README.md) | 150 | 02 |
 | 12 | [10 安全与可靠性](10-safety-reliability/README.md) | 150 | 02 |
 | 13 | [16 数据工程：清洗、去重、去污染与标注质量](16-data-engineering/README.md) | 180 | 01 |
-| 14 | [11 后训练入门：SFT 与偏好优化](11-post-training-basics/README.md) | 190 | 01 |
+| 14 | [11 后训练入门：SFT 与偏好优化](11-post-training-basics/README.md) | 195 | 01 |
 | 15 | [12 强化学习入门：从策略梯度到 PPO](12-rl-basics/README.md) | 200 | 11 |
 | 16 | [13 Agent 系统设计方法](13-system-design/README.md) | 190 | 09、10 |
 

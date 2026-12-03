@@ -13,7 +13,7 @@
 
 - 从“反向传播要存什么”推出每参数 16 字节和每层 `sbh(34 + 5as/h)` 字节，说出各种重计算省了哪一项；
 - 推出 ring all-reduce 每卡发送 `2(N−1)/N` 倍数据，再推出 ZeRO 各级的 2Ψ 和 3Ψ；
-- 说清 Megatron 的列切和行切为什么每层前向、反向各 2 次 all-reduce，序列并行为什么不增加通信；
+- 说清 Megatron 的列切和行切为什么每层前向、反向各 2 次 all-reduce，序列并行为什么基本不增加通信、反向多出的那次 all-gather 从哪来；
 - 推出流水线气泡 `(p−1)/m` 和交错调度的 `1/v`，知道 1F1B 省的是显存不是气泡；
 - 说出 RL 框架里训练引擎和推理引擎怎么协同、权重怎么同步、共卡时显存怎么分；
 - 解释 FP16 的下溢阈值、loss scaling 的规则，以及 BF16 为什么通常不用它；
@@ -518,9 +518,9 @@ TP：      … → g（all-reduce）→ dropout、残差、LayerNorm（每卡全
 TP + SP： … → ḡ（reduce-scatter）→ dropout、残差、LayerNorm（每卡 s/t 个 token）→ g（all-gather）→ 下一块 …
 ```
 
-论文里新算子的定义：g 前向 all-gather、反向 reduce-scatter；ḡ 前向 reduce-scatter、反向 all-gather。一层前向、反向合计：TP 是 4 次 all-reduce，TP + SP 是 4 次 all-gather 加 4 次 reduce-scatter。因为一次 ring all-reduce 本来就是一次 reduce-scatter 加一次 all-gather，两者的通信带宽相同，**序列并行不增加通信量**，激活从 `sbh(10 + 24/t + …)` 降到整层除以 t。
+论文里新算子的定义：g 前向 all-gather、反向 reduce-scatter；ḡ 前向 reduce-scatter、反向 all-gather。一层前向、反向合计：TP 是 4 次 all-reduce，TP + SP 是 4 次 all-gather 加 4 次 reduce-scatter。因为一次 ring all-reduce 本来就是一次 reduce-scatter 加一次 all-gather，两者的通信带宽相同，**序列并行本身的集合通信不比 TP 多**，激活从 `sbh(10 + 24/t + …)` 降到整层除以 t。
 
-还有一个细节：第一个线性层需要完整的 Y（all-gather 之后的结果）。论文只存本卡那 s/t 份，反向时再 all-gather 一次，和计算 Y 的梯度重叠，隐藏延迟。
+还有一个细节：第一个线性层需要完整的 Y（all-gather 之后的结果）。论文只存本卡那 s/t 份，反向时再 all-gather 一次，所以严格说反向多了一次 all-gather。论文让它和计算 Y 的梯度重叠，隐藏延迟；不重叠时这次通信会露在关键路径上。
 
 ### 3.4 实现：用 numpy 模拟列切和行切
 
@@ -776,7 +776,7 @@ N_d 很大时 ≈ 4Ψ，论文称 4 倍缩减
 | 阶段 | 每步做什么 | 通信量 |
 |---|---|---|
 | 普通 DP | 梯度 all-reduce = reduce-scatter + all-gather | 2Ψ |
-| ZeRO-1 | 和普通 DP 一样 all-reduce 梯度，各卡只用自己那份更新 | 2Ψ |
+| ZeRO-1 | 梯度 reduce-scatter（Ψ），各卡只更新自己那份参数，再 all-gather 参数（Ψ）。和普通 DP 的 all-reduce 是同样两步，只是第二步 gather 的是更新后的参数 | 2Ψ |
 | ZeRO-2 | 梯度 reduce-scatter（Ψ），更新后 all-gather 参数（Ψ） | 2Ψ |
 | ZeRO-3 | 前向 all-gather 参数（Ψ），反向再 all-gather 一次（Ψ），梯度 reduce-scatter（Ψ） | 3Ψ，基线的 1.5 倍 |
 
@@ -852,7 +852,7 @@ assert 2 * (1024 - 1) / 1024 > 1.99
 psi, n = 1 << 12, 8
 grads = [rng.normal(size=psi) for _ in range(n)]
 
-dp = Ring(n); dp.all_reduce(grads)                         # 普通 DP / ZeRO-1：all-reduce 梯度
+dp = Ring(n); dp.all_reduce(grads)                         # 普通 DP：all-reduce 梯度；ZeRO-1 的 reduce-scatter 梯度 + all-gather 参数发送量相同
 z2 = Ring(n)                                               # ZeRO-2：reduce-scatter 梯度，更新后 all-gather 参数
 owned = z2.reduce_scatter(grads)
 params = z2.all_gather({r: (c, np.zeros_like(v)) for r, (c, v) in owned.items()}, psi)
@@ -1490,7 +1490,7 @@ assert restart == 1700
 | ZeRO-2 | + 梯度 | 2Ψ + 14Ψ/N_d | 几乎没有，通信仍是 2Ψ |
 | ZeRO-3 / FSDP 全分片 | + 参数 | 16Ψ/N_d | 通信 3Ψ，要靠预取和计算重叠 |
 | 张量并行 | 模型状态和块内激活 | 模型状态除以 t | 每层 4 次 all-reduce，要机内带宽 |
-| 序列并行（配合 TP） | 剩下的 10sbh 激活 | 整层激活除以 t | 不增加通信量 |
+| 序列并行（配合 TP） | 剩下的 10sbh 激活 | 整层激活除以 t | 集合通信与 TP 相同；为省激活，反向多一次 all-gather，靠和计算重叠隐藏 |
 | 流水线并行 | 模型状态按段切 | 模型状态除以 p；激活不除 | 气泡 (p−1)/m |
 | FlashAttention / 选择性重计算 | 注意力矩阵 5as/h | 每层 34sbh | 少量重算 |
 | 全量重计算 | 几乎全部激活 | 每层 2sbh | 多一次前向，论文报告 30% 到 40% 时间 |
@@ -1523,7 +1523,7 @@ assert restart == 1700
 - [ ] 推出 ring all-reduce 每卡发送 2(N−1)/N · D
 - [ ] 写出 ZeRO-1/2/3 的每卡显存公式，推出 2Ψ、2Ψ、3Ψ，算出 7.5B、64 卡的四个数
 - [ ] 说出 TP 切 MLP 时 A 按列、B 按行的原因，写出 f、g 两个算子，说出每层 all-reduce 次数
-- [ ] 说出序列并行为什么不增加通信
+- [ ] 说出序列并行为什么基本不增加通信，以及反向多出的那次 all-gather
 - [ ] 推出 PP 的气泡占比，说出 1F1B 和交错调度各改了什么
 - [ ] 说出 FSDP 的 FlatParameter、三次通信、分片因子，以及 FSDP2 的变化
 - [ ] 讲清 3D-HybridEngine 的分组为什么能零冗余，比较共卡和分离部署

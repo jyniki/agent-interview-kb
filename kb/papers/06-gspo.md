@@ -44,7 +44,7 @@ E_{z~π_tar}[ f(z) ] = E_{z~π_beh}[ (π_tar(z) / π_beh(z)) · f(z) ]      （�
 | `ε` | clip 范围；5.1 节左右两侧分别设值 |
 | `sg[·]` | stop-gradient，取数值但不传梯度，对应 PyTorch 的 detach |
 
-论文在 PPO 公式后说明全文省略 KL 正则项，“as it is not the focus of this paper”（第 2 节）。式 1 到式 17 都不含 KL。实验是否用了 KL 项，论文没写，未能核对。
+论文在 PPO 公式后说明全文省略 KL 正则项，“as it is not the focus of this paper”（第 2 节）。式 1 到式 17 都不含 KL。实验是否用了 KL 项，论文没写。
 
 ### 2.1 预备知识：PPO 和 GRPO（第 2 节，式 1 到式 3）
 

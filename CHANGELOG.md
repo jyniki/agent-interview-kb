@@ -8,6 +8,15 @@
 
 - **新增 27 张架构图和流程图**，全部由 `tools/diagrams/build.py` 生成（仓库配图共 48 张）：知识地图、6 道系统设计题的架构、8 篇论文精读的方法图，以及 core/01、07、12 和 harness、inference、training、evaluation 方向 12 章的结构或数据流图。原来正文里的 11 段 mermaid 图换成了 SVG，图里的数字都在正文里出现过。
 - 知识地图里的分钟数、章数和前置章节从 `core.json`、`track.json` 读出；同时修正阅读顺序表里两行过期的分钟数：07 RAG 由 200 改为 225，11 后训练入门由 190 改为 195（合计 2840 分钟不变）。
+- **全库内容审读后的修正**，覆盖 core、四个方向、8 道设计题、13 篇论文精读、method 和 coding 共 121 个文件。论文数字、API 行为和库行为都对照原文、官方文档或源码核过；算术和模拟问题用脚本复算后再改。主要几类：
+  - **结论变了的**：design/08 的重训周期模拟里，暴露成本原来与重训周期无关（公式错误），修正后 r = 0.85 时每季重训最省、一年一次最贵；design/07 按 AReaL 原文改为 η = 0 退化为同步，约束改为 η·B ≥ N\*，64 卡要 η = 1；design/01 的缓存分键模拟原来把公共问题的键并进了分键组，修正后结论改为共用键能救回 13 个点；design/03 规则层拦截量、子 Agent 缓存写入、成本占比等一串数字重算。
+  - **与原文不符的**：SimPO 推导的符号、IPO 第二个例子（D3）的结论、τ-bench 奖励漏了输出检查、CogAgent 加速比、DigiRL 配置、Code Llama 与 RoPE ABF 的归属、SWE-bench Lite 仓库数（论文称 11 个，发布的数据集含 12 个）与补丁顺序（论文附录与现行 harness 不同）、Search-R1 提升数字（按 v5 摘要，注明 v1 不同）、DeepSeek-V3 动态冗余专家与 Decode 微批重叠（原文是“正在探索”）、Qwen3 模板在工具循环里保留思考、vLLM 温度阈值、`budget_tokens` 是目标值、effort 作用于全部输出、MCP 授权可选、Claude Code `/path` 规则、`text_editor_20250429` 去掉 `undo_edit`、KIVI 和 AWQ 的个别数字。
+  - **章内或跨章矛盾**：ZeRO-1 通信、序列并行通信、FSDP 峰值显存、跨机 all-reduce 时间、Σself 与关键路径在并行时的求法、尾部采样的等待条件、网关的三个令牌桶、BFCL relevance 的判法、HNSW 访问量与 N 的关系等，按同章的推导统一。
+  - **手撕题**：code-model-011 的 BPE 例子按参考实现重跑后改正计数和合并顺序，solutions 补 assert；code-model-024 裁剪方向、code-model-019 nan 出在反向、code-model-023 全 mask 行的处理一并改正。
+  - **不写无法确认的内容**：删掉正文里没有出处的推测（如 UI-TARS-2 转向在线 RL 的动机、按假设 9/52 算的 Wilson 区间、GPTQ 3 位口径的自行推导、AWQ 的“约 1 TFLOPS”），以及“未能核对”“本章的读法”一类过程性标注。
+- core/README 和 training/README 阅读顺序表里的分钟数与 json 对齐：core 07 由 200 改为 225、11 由 190 改为 195，training 01 由 195 改为 200（training 合计 1875 分钟）。
+- design/02 架构图的预热池标注由“按 p99 留 66 个”改为“90 秒就绪留 10 个”，与正文第 5.3 节一致。
+- design-tooltrain-006 的标题改为“教师示范的全对率是多少、对 SFT 意味着什么”，题号不变，复习记录不受影响。
 
 ## [0.6.0] - 2026-12-02
 

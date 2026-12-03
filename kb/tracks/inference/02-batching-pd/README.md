@@ -41,7 +41,7 @@
 
 | 指标 | 定义 | 主要由谁决定 |
 |---|---|---|
-| TTFT（time to first token） | 请求到达到第一个 token 返回 | 排队时间 + Prefill 时间（PD 分离时再加 KV 传输） |
+| TTFT（time to first token） | 请求到达到第一个 token 返回 | 排队时间 + Prefill 时间（PD 分离且首 token 由 Decode 侧返回时，再加露出的 KV 传输；首 token 由 Prefill 侧直接返回时，传输落在第二个 token 之前，见第 7.3 节） |
 | TPOT（time per output token） | 一个请求首 token 之后的平均间隔：(总时延 − TTFT) / (输出长度 − 1) | Decode 单步时间 |
 | ITL（inter-token latency） | 相邻两个 token 之间的每一个间隔 | 单步时间，以及有没有 Prefill 插队 |
 | 吞吐 | 单位时间输出的 token 数或完成的请求数 | batch 大小、显存能放多少并发 |
@@ -791,7 +791,7 @@ vLLM 文档对 PD 分离的定位值得记住：它的作用是分别调 TTFT �
 走 400 Gb/s 网络（50 GB/s）：  ≈ 0.10 s
 ```
 
-一次性传输时，这段时间直接加在首 token 之后、第二个 token 之前。逐层传输时，只要每层的传输比每层的计算快，露在外面的就只剩最后一层：
+一次性传输时，这段时间加在哪里取决于首 token 由谁返回：Prefill 卡算完直接返回首 token（Splitwise 的做法）时，加在首 token 之后、第二个 token 之前；首 token 也由 Decode 卡返回时（常见的代理转发部署），直接加进 TTFT。逐层传输时，只要每层的传输比每层的计算快，露在外面的就只剩最后一层：
 
 ```text
 可以藏住的条件：E_kv·P / L / 链路带宽  ≤  t_prefill(P) / L
@@ -915,8 +915,8 @@ print(f"32K: {kv32k/1e9:.2f} GB, 100Gb/s {t100:.2f}s, 400Gb/s {t400:.2f}s; "
 
 ```text
 Prefill ≈ 156 ms；每层的 KV 是 147,456 × 8,192 / 36 ≈ 33.6 MB，传一层 ≈ 2.7 ms < 每层计算 4.3 ms
-露出的传输只剩最后一层 ≈ 2.7 ms → 新请求 TTFT ≈ 158 ms；老请求停顿 = 纯 Decode 一步 7.7 ms
-如果一次性传：1.21 GB / 12.5 GB/s ≈ 97 ms，第二个 token 要多等这么久
+露出的传输只剩最后一层 ≈ 2.7 ms → 新请求 TTFT ≈ 158 ms（按首 token 由 Decode 卡返回算；由 Prefill 卡直接返回时 TTFT ≈ 156 ms，这 2.7 ms 落在第二个 token 之前）；老请求停顿 = 纯 Decode 一步 7.7 ms
+如果一次性传：1.21 GB / 12.5 GB/s ≈ 97 ms，按同一口径 TTFT 要多等这么久；首 token 由 Prefill 卡返回时，是第二个 token 多等这么久
 ```
 
 ```python
@@ -954,7 +954,7 @@ b_ttft, b_gap = sum(steps), max(steps)
 # C PD 分离：Prefill 卡单独算，逐层传 KV（100 Gb/s）；Decode 卡上的 63 条不受影响
 pre = t_step(*chunk(0, P))
 per_layer_tx = E_KV * P / L / (100 * GBPS)
-c_ttft = pre + per_layer_tx                 # 每层传输比每层计算快，只露最后一层
+c_ttft = pre + per_layer_tx                 # 每层传输比每层计算快，只露最后一层；按首 token 由 Decode 卡返回算
 c_gap = t_dec
 
 for name, ttft, gap in (("A 整段", a_ttft, a_gap), ("B 分块", b_ttft, b_gap), ("C 分离", c_ttft, c_gap)):
@@ -1055,7 +1055,7 @@ B 用很小的 TTFT 代价换掉了停顿，这也是它成为默认做法的原
 
 **6. PD 分离后第二个 token 特别慢**
 
-- 现象：TTFT 正常，第一个 token 和第二个 token 之间隔了几十到几百毫秒，长 prompt 更明显。
+- 现象：TTFT 正常，第一个 token 和第二个 token 之间隔了几十到几百毫秒，长 prompt 更明显。这是首 token 由 Prefill 侧直接返回时的表现；首 token 由 Decode 侧返回时，同样的问题表现为长 prompt 的 TTFT 变长。
 - 原因：KV 一次性传输，传完 Decode 才能开始。Splitwise 测到一次性传输让第二个 token 延迟多 64%，逐层传输后只多 16.5%。也可能是跨节点带宽低于第 7.3 节的门槛，逐层传输藏不住。
 - 排查：单独记录 KV 传输开始、结束时刻；算 E_kv × P / 链路带宽，和每层计算时间比。
 - 处理：用支持逐层传输的 connector；P/D 放同节点走 NVLink；KV 用 FP8 传，减半；带宽不够时不分离。

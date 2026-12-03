@@ -73,7 +73,7 @@ flowchart LR
 
 两点说明。
 
-**解析这一关只在参数是字符串时才有**。OpenAI 的 `arguments` 是 JSON 字符串，流式输出时更要自己拼；Anthropic 返回的 `input` 已经是对象。开源引擎在 `auto` 模式下参数可能不合法，见 [inference/05](../../inference/05-agent-serving/README.md)。不管哪种，都在 Harness 里统一成“解析失败也是一个结果”。
+**解析这一关的工作量取决于接口形态**。OpenAI 的 `arguments` 是 JSON 字符串，流式输出时更要自己拼；Anthropic 非流式返回的 `input` 已经是对象，但流式输出时参数以 `input_json_delta` 的片段到达，同样要自己拼接、解析。工具名是否在本 Task 的快照里，不管哪种形态都要检查。开源引擎在 `auto` 模式下参数可能不合法，见 [inference/05](../../inference/05-agent-serving/README.md)。不管哪种，都在 Harness 里统一成“解析失败也是一个结果”。
 
 **关的顺序有讲究**。校验放在权限前面：参数不合法的调用不必去问人。权限放在并发闸门前面：被拒的调用不占并发额度。执行放在最后：前面任何一关不过，都不产生副作用。
 
@@ -676,7 +676,7 @@ Brooker 的例子是五层各尝试三次，3^5 = 243 倍。Agent 里的层次�
 
 抖动为什么能打散同时发起的重试，[core/10 第 7.2 节](../../../core/10-safety-reliability/README.md#72-指数退避为什么要加抖动) 有惊群模拟；本节讲 Harness 里的取值和重试预算。
 
-**退避**：Brooker 2015 年的文章（AWS Architecture Blog，[Exponential Backoff and Jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)）配套的模拟器代码里，第 n 次重试前的等待是：
+**退避**：Brooker 2015 年的文章（AWS Architecture Blog，[Exponential Backoff and Jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)）配套的模拟器代码里，重试前的等待如下（本章 n 从 0 起算，第 1 次重试 n = 0）：
 
 ```text
 指数退避        sleep = min(c, b · 2^n)
@@ -998,7 +998,7 @@ assert empty["items"] == [] and "确认关键词" in empty["hint"]
 
 ### 8.1 和 01 章的分工
 
-[01 第 7 节](../01-loop-and-harness/README.md#7-三种失败模式与检测)的 `Monitor` 管 Task 级的三种失败模式：完全重复（带结果）、来回打转、无新信息、无限重规划。它在调用执行之后看事件流。本章的检测放在执行之前：一个调用进了第 2 节的“校验”关，就判断要不要执行、执行前要提示什么。两者共用同一套参数规范化。
+[01 第 7 节](../01-loop-and-harness/README.md#7-三种失败模式与检测)的 `Monitor` 管 Task 级的三种失败模式（工具死循环、过早宣布完成、无限重规划），其中工具死循环用完全重复（带结果）、来回打转、无新信息三条规则检测。它在调用执行之后看事件流。本章的检测放在执行之前：一个调用进了第 2 节的“校验”关，就判断要不要执行、执行前要提示什么。两者共用同一套参数规范化。
 
 LLMCompiler 论文的附录 A 给了一个具体现象：在 HotpotQA 上，ReAct 搜索结果信息不够时会反复调用同一个函数，约 10% 的样例需要四次以上的调用，通常以死循环或发散告终。
 
@@ -1156,7 +1156,7 @@ assert schema_ok and p.check("refund", {"order_id": "ord_00000000"})[0] is False
 | 重试放大 | 只在执行器一层尝试 3 次 | 3 倍 | 推导，第 6.3 节 |
 | 重试预算 | 重试占比 < 10%，下游全挂 | 总流量 < 1 + 1/9 ≈ 1.11 倍 | Google SRE 书，推导见第 6.4 节 |
 | deadline 传递 | A 定 30 秒，自己用了 7 秒 | 给 B 的 deadline 是 23 秒 | Google SRE 书 |
-| 退避等待 | b = 0.1 s，c = 5 s，Full Jitter | 前 3 次重试期望等待 0.05 + 0.1 + 0.2 = 0.35 s；第 6 次重试起碰到上限 | 推导 |
+| 退避等待 | b = 0.1 s，c = 5 s，Full Jitter | 前 3 次重试（n = 0、1、2）期望等待 0.05 + 0.1 + 0.2 = 0.35 s；n = 6，即第 7 次重试起碰到上限 | 推导 |
 | DAG 耗时 | W = 7，C = 4，P = 3 | 下界 max(4, 7/3) = 4，加速比上限 7/4 = 1.75 | 推导，第 5.3 节 |
 | 检索选工具 | RAG-MCP 表 1 | prompt token 2133.84 → 1084（约减 49%），选择准确率 13.62% → 43.13% | 论文报告 |
 | 工具名长度 | 前缀 `jira__`，Claude API 上限 128 | 原名最多 122 个字符 | 推导 |
@@ -1183,7 +1183,7 @@ assert 30 - 7 == 23
 base, cap = 0.1, 5.0
 v = [min(cap, base * 2 ** n) for n in range(3)]
 assert v == [0.1, 0.2, 0.4] and abs(sum(x / 2 for x in v) - 0.35) < 1e-12
-# 到第几次重试碰到上限：base·2^n ≥ cap ⇒ n ≥ log2(50) ≈ 5.6
+# 什么时候碰到上限：base·2^n ≥ cap ⇒ n ≥ log2(50) ≈ 5.6，即 n = 6（n 从 0 起算，是第 7 次重试）
 assert math.ceil(math.log2(cap / base)) == 6
 
 # 5) DAG：5 个调用总工作量 7 个单位；关键路径 4；并发上限 P 时下界 max(关键路径, 工作量 / P)

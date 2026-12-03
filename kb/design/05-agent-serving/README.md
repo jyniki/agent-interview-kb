@@ -168,6 +168,9 @@ idle_h = NGPU * 24 * (1 - AVG_OVER_PEAK)            # 粗算：全天空闲的�
 print(f"离线 {OFF_TASKS:,} 任务：Decode {off_dec_h:.1f} + Prefill {off_pre_h:.1f} 卡·小时，"
       f"空闲 {idle_h:.0f} 卡·小时")
 assert round(dec_card_tps) == 1347 and round(off_dec_h, 1) == 12.4 and round(off_pre_h, 1) == 4.8
+# 上式假设离线任务也按会话顺序跑、轮间复用前缀；乱序灌入、每次调用整段重算时 Prefill 约 29.5 卡·小时
+off_pre_none_h = OFF_TASKS * sum(flops(0, c) for c in ctx) / RATE_F / 3600
+assert round(off_pre_none_h, 1) == 29.5 and off_dec_h + off_pre_none_h < idle_h
 assert round(idle_h) == 230
 # ---- 延迟：一次调用和一个任务的分解 ----
 t_hit = [flops(0, SYS) / RATE_F] + [flops(ctx[k - 1], ctx[k]) / RATE_F for k in range(1, TURNS)]
@@ -217,7 +220,7 @@ TTFT 计算下界：命中 第 2 轮 62 ms / 第 10 轮 83 ms；首轮 220 ms；
 | TTFT 计算下界 | 命中 62–83 ms，首轮 220 ms，第 10 轮不命中 873 ms | TTFT 达标靠命中；不命中的长会话贴着 1 秒 |
 | 任务端到端 | P50 68.4 s，P95 98.1 s，工具占 64% | 推理不是任务时长的大头，优化 TTFT 对端到端帮助有限 |
 | 每任务成本 | 自建摊销约 0.0074 美元；托管 API 复用时 0.0085、不复用 0.0279 美元（示例价） | 自建是否划算取决于利用率；不复用时托管 API 贵 3 倍多 |
-| 离线评测 | 约 17 卡·小时，全天空闲约 230 卡·小时 | 离线放进低谷就够，不需要专用卡 |
+| 离线评测 | 按会话顺序跑、复用前缀时约 17 卡·小时；每次调用都不命中时约 42 卡·小时；全天空闲约 230 卡·小时 | 离线放进低谷就够，不需要专用卡；复用省下的是低谷卡时，第 5.3 节按不命中的最坏情况算隔离 |
 
 这些都是下界估算。真实引擎的利用率、调度开销和 batch 波动会让实际值更差，上线前要用真实轨迹压测（第 8 节）。
 
@@ -289,21 +292,26 @@ moved = hit_tokens(cache, a2, "tenant-A")
 print(f"同租户命中 {same}；不加 salt 跨租户命中 {cross_plain}；加 salt 跨租户命中 {cross_salt}；"
       f"第 100 个 token 改动后命中 {moved}")
 assert (same, cross_plain, cross_salt, moved) == (6000, 4992, 0, 96)
-# 加 salt 的代价：本可跨租户共享的 5,000 token，每个首轮调用都要各算一遍
-first_turns, card_tps = 3.0, 30_183                 # 首轮调用/秒（第 3 节）；单卡 Prefill 线性部分 token/秒
-extra = first_turns * 5000 / card_tps
-print(f"放弃跨租户共享，多花 {extra:.2f} 张卡的 Prefill")
-assert round(extra, 2) == 0.50
+# 加 salt 的代价：同租户内仍然复用，B 的第二个首轮调用照样命中自己那份 5,000 token
+b2 = shared + [30_000 + i for i in range(1000)]
+cache |= set(block_hashes(b, "tenant-B"))
+assert hit_tokens(cache, b2, "tenant-B") == 4992
+# 所以多出来的只是每个副本上 B 那份前缀：算一次，再多存一份
+card_tps, KV, BUDGET = 30_183, 147_456, 51.6e9      # 单卡 Prefill 线性部分 token/秒；每 token KV 字节；单卡 KV 预算
+once_s = 5000 / card_tps
+dup_gb = 5000 * KV / 1e9
+print(f"每副本多算一次 {once_s:.2f} 秒，多存 {dup_gb:.2f} GB（KV 预算的 {dup_gb * 1e9 / BUDGET:.1%}）")
+assert round(once_s, 2) == 0.17 and round(dup_gb, 2) == 0.74
 ```
 
 运行结果：
 
 ```text
 同租户命中 6000；不加 salt 跨租户命中 4992；加 salt 跨租户命中 0；第 100 个 token 改动后命中 96
-放弃跨租户共享，多花 0.50 张卡的 Prefill
+每副本多算一次 0.17 秒，多存 0.74 GB（KV 预算的 1.4%）
 ```
 
-**代价**：两个租户恰好共用 5,000 token 的前缀时，加 salt 后各算一遍，每秒 3 个首轮调用多花约 0.5 张卡。本题两个租户的系统提示本来就不同，损失更小。同一租户内部不同用户之间要不要再分 salt，取决于用户之间的数据是否互相可见。
+**代价**：两个租户恰好共用 5,000 token 的前缀时，加 salt 后各存各的。同一租户内仍然复用，所以不是每个首轮调用都重算，而是每个副本上每个租户第一次用到时算一次（约 0.17 秒），之后多占一份 0.74 GB 的 KV，约为单卡 KV 预算的 1.4%、不到半个会话。这份副本被淘汰后要重算，所以真正的代价是 KV 空间。本题两个租户的系统提示本来就不同，损失更小。同一租户内部不同用户之间要不要再分 salt，取决于用户之间的数据是否互相可见。
 
 **何时不该用**：单租户、内部可信环境下不用加 salt；几乎都是单轮短请求的负载，复用收益本来就小，不值得为它约束业务方的提示格式。
 
@@ -384,7 +392,7 @@ assert res["两选一"][1] < CAP and res["最少会话"][1] < CAP
 
 ### 5.3 租户隔离：优先级为什么不够
 
-**问题**：离线评测一次塞进大量长 prompt，它不命中前缀（每条 12,750 token 全算），会占满批位和 KV，在线的 TTFT 和 TPOT 一起变差。
+**问题**：离线评测如果不按会话顺序跑，而是一次塞进大量长 prompt，就不命中前缀（每条 12,750 token 全算，第 3 节容量账里的最坏情况），会占满批位和 KV，在线的 TTFT 和 TPOT 一起变差。
 
 **方案**：四层，缺一层就漏：
 
@@ -693,7 +701,7 @@ Prefill 占卡时间：基线 16%，1.8× 时 29%，3.6× 时 59%
 
 - 每次调用都搬整段时，单次 1.88 GB、100 Gb/s 上要 150 ms，集群每秒要搬 451 Gb/s。多轮 Agent 下这笔账很难看。
 - Decode 侧保留会话、只搬本轮新增 1,500 token 时，单次 18 ms，集群 53 Gb/s。但这要求 Prefill 实例能读到 Decode 侧的历史 KV 来做下一轮的前缀复用，也就是一个跨实例的 KV 池，Mooncake 一类系统做的就是这件事，见 [inference/02 第 7.2 节](../../tracks/inference/02-batching-pd/README.md#72-三个代表系统)。
-- 链路门槛 71 Gb/s（逐层传输藏在 Prefill 后面所需的带宽）的推导见 [inference/02 第 7.3 节](../../tracks/inference/02-batching-pd/README.md#73-kv-传输量与带宽估算)。同一台机器内走 NVLink 远高于这个门槛，跨机走 100 Gb/s 网络则不够。
+- 链路门槛 71 Gb/s（逐层传输藏在 Prefill 后面所需的带宽）的推导见 [inference/02 第 7.3 节](../../tracks/inference/02-batching-pd/README.md#73-kv-传输量与带宽估算)。同一台机器内走 NVLink 远高于这个门槛；跨机的单条 100 Gb/s 链路刚过门槛，只有约 40% 余量，一台机器上几张卡同时做 Prefill 共用网卡时就不够，要么每卡配一条链路，要么上 400 Gb/s。
 
 **代价**：两类实例、两套调度，两边配卡比例要随流量调；Prefill 和 Decode 之间的 KV 传输加到 TTFT 上；多轮会话的前缀复用要跨实例。
 

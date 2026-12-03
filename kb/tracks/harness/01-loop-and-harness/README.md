@@ -517,7 +517,7 @@ assert total_input(P, g, 28) + ctx_29 > T_max
 
 **Claude Agent SDK 用的是第一种**。它的文档写明：花费在每次模型响应到达后才和 `max_budget_usd` 比较，因为每次响应的花费来自 API 随响应返回的 token 用量；触达上限的那次响应仍会完成，并计入 `total_cost_usd`。所以实际花费可能超出上限，最多超出那一次响应的花费，再加上那一刻仍在运行的子 Agent 在停下之前的花费。文档的建议是设上限时留出余量。
 
-同一份文档还写了几条相关行为：预算覆盖子 Agent，它们的花费计入总数；花费达到上限后再派生子 Agent 会失败，报 `Budget limit reached`，仍在后台运行的子 Agent 会被停掉；这些执行行为要求 Claude Code v2.1.217 或更高。流式输入模式下，`max_turns` 按每条消息重新计数，但预算在同一个会话的多条消息之间累加。
+同一份文档还写了几条相关行为：预算覆盖子 Agent，它们的花费计入总数；花费达到上限后再派生子 Agent 会失败，报 `Budget limit reached`，仍在后台运行的子 Agent 会被停掉；这些执行行为要求 Claude Code v2.1.217 或更高。流式输入模式下，一个 turn 因 `max_turns` 结束时还在排队的消息会开一个新 turn，`max_turns` 计数从头开始；预算则在同一个会话的多条消息之间累加，花费达到 `maxBudgetUsd` 后，后续消息都以 `error_max_budget_usd` 结束。
 
 ### 6.3 并发下最多超多少
 
@@ -646,7 +646,7 @@ assert round(4 * C / B, 2) == 0.48                  # 代价：4 路并发时要
 
 **参数要规范化**。去掉字典键的顺序、首尾空白、Unicode 全角半角差异、路径里多余的 `./`。否则模型改一个空格就能绕过检测。[04 工具编排](../04-tool-orchestration/README.md) 讲了工具层的规则和触发后的处理，这里不重复。
 
-**来回打转换着参数也能抓**。A、B 两个调用交替出现，每次参数都和上次一样，但完全重复的计数要到很晚才触发。检查调用序列末尾是否有周期 2 或 3 的重复模式，连续 3 轮就算打转。
+**来回打转要单独查调用序列**。A、B 两个调用交替出现，参数不变，但结果每次略有不同（例如带时间戳或请求 ID），按“调用 + 结果”计的完全重复永远不会触发。检查调用序列末尾是否有周期 2 或 3 的重复模式，连续 3 轮就算打转。结果也相同时，完全重复会先触发。
 
 **“无新信息”看结果，不看调用**。翻页搜索每次参数都不同，但每页都是空的。用结果的哈希判断这一步有没有带来上下文里没有过的内容，连续多步都没有就触发。
 
@@ -735,7 +735,7 @@ m = Monitor()
 hits = [m.on_tool("job_status", {"id": "j1"}, s) for s in ["queued", "running", "running 60%", "done"]]
 assert hits == [None] * 4
 
-# 3. 来回打转：每次调用参数不同就躲过了“完全重复”，但 A B A B A B 的模式被抓住
+# 3. 来回打转：参数不变但每次结果不同，躲过了“完全重复”，但 A B A B A B 的模式被抓住
 m = Monitor(max_repeat=10, max_idle=99)
 seq = [("open", {"f": "x"}), ("close", {"f": "x"})] * 3
 hits = [m.on_tool(n, a, f"r{i}") for i, (n, a) in enumerate(seq)]
@@ -1037,7 +1037,7 @@ assert sent["write_file"] == 2                          # 写了两次
 - 依赖：工具和下游服务是否可用，凭据是否过期。
 - 版本：prompt、模型、工具定义是否已经升级；升级了，旧快照里的待执行调用可能已经不合法。
 
-OpenAI Agents SDK 有一个对应的开关：`pre_approval_tool_input_guardrails=True` 时，工具输入 Guardrail 在发出审批中断之前先跑一次；通过的调用在批准之后还会再跑一次，用来复查和时间有关的条件。默认值是 `False`，即只在批准之后、执行之前跑。
+OpenAI Agents SDK 有一个对应的开关，在 `RunConfig(tool_execution=ToolExecutionConfig(...))` 里设置：`pre_approval_tool_input_guardrails=True` 时，函数工具的输入 Guardrail 在发出审批中断之前先跑一次；通过的调用在批准之后还会再跑一次，用来复查和时间有关的条件。默认值是 `False`，即只在批准之后、执行之前跑。
 
 ### 8.6 用户中途发新消息
 
@@ -1069,7 +1069,7 @@ OpenAI Agents SDK 有一个对应的开关：`pre_approval_tool_input_guardrails
 | 内部阈值降到 1 − 0.60 = 0.40 美元 | 硬保证不超 1 美元 | 平均只能用到不到一半的预算 |
 | 共享计数器预留 c_max | 硬保证不超 1 美元，最后剩下不到 0.12 美元 | 要一个原子的服务端计数器，子 Agent 每次调用都要先申请 |
 
-多数平台选第三种，因为它的代价和并发数无关。第 6.3 节的模拟验证了这三行的结论。
+要硬保证不超时，第三种更划算：它浪费的预算不到一个 c_max，和并发数无关；第二种要让出 k·c_max，并发越多越亏。第 6.3 节的模拟验证了这三行的结论。
 
 ## 10 工程细节与常见坑
 
@@ -1115,7 +1115,7 @@ OpenAI Agents SDK 有一个对应的开关：`pre_approval_tool_input_guardrails
 - 现象：设了 10 分钟上限，一个任务跑了 40 分钟才停。
 - 原因：终止条件只在“装配上下文”检查（第 3.3 节），一次工具调用卡了 30 分钟，检查一直没机会执行。
 - 排查：看最后一步的单步耗时。
-- 处理：每个模型调用和工具调用都有自己的超时；超时作为结果写回。这时能保证的最长运行时间是墙钟上限加上一个 Step 的最长耗时（模型调用超时乘以重试次数，再加上这一步工具调用的超时），不是墙钟上限本身。
+- 处理：每个模型调用和工具调用都有自己的超时；超时作为结果写回。这时能保证的最长运行时间是墙钟上限加上一个 Step 的最长耗时（模型调用超时乘以总尝试次数，即重试次数加 1；再加上这一步工具调用的超时，串行执行的多个工具要累加，各自的重试也要算进去），不是墙钟上限本身。等待人工审批的时间不在这个界里，审批要有自己的超时，或者暂停期间不计入墙钟。
 
 **7. 恢复后副作用执行了两次**
 
@@ -1225,12 +1225,13 @@ OpenAI Agents SDK 有一个对应的开关：`pre_approval_tool_input_guardrails
 - Anthropic（Justin Young），[Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)，2025-11-26（过早宣布完成、JSON 功能清单）
 - Anthropic（Prithvi Rajasekaran），[Harness design for long-running application development](https://www.anthropic.com/engineering/harness-design-long-running-apps)，2026-03-24（自评偏宽松、生成与评估分离、组件即假设）
 - Birgitta Böckeler（Thoughtworks），[Harness engineering for coding agent users](https://martinfowler.com/articles/harness-engineering.html)，martinfowler.com，2026-04-02，2026-12 查阅（引导与感知、计算型与推断型、示例表）
-- Anthropic，[How the agent loop works](https://code.claude.com/docs/en/agent-sdk/agent-loop)，Claude Agent SDK 文档，2026-11 查阅（turn 的定义、`max_turns` 计数、`max_budget_usd` 与 Budget headroom、结果 `subtype`、并行工具、`usage` 与 `model_usage`）
+- Anthropic，[How the agent loop works](https://code.claude.com/docs/en/agent-sdk/agent-loop)，Claude Agent SDK 文档，2026-11 查阅（turn 的定义、`max_turns` 计数、`max_budget_usd` 与 Budget headroom、结果 `subtype`、并行工具、`usage` 与 `model_usage`、预算对子 Agent 和流式输入的约束、权限模式表）
+- Anthropic，[Configure permissions](https://code.claude.com/docs/en/agent-sdk/permissions)，Claude Agent SDK 文档，2026-12 查阅（hooks、deny 规则、ask 规则、权限模式、allow 规则、`canUseTool` 的判定顺序）
 - Anthropic，[Handle tool calls](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)，Claude API 文档，2026-11 查阅（每个 `tool_use` 都要有 `tool_result`、`is_error` 与重试上限）
-- OpenAI，[Running agents](https://openai.github.io/openai-agents-python/running_agents/)，OpenAI Agents SDK 文档，2026-11 查阅（循环、`max_turns`、`error_handlers`、`pre_approval_tool_input_guardrails`）
+- OpenAI，[Running agents](https://openai.github.io/openai-agents-python/running_agents/)，OpenAI Agents SDK 文档，2026-11 查阅（循环、`max_turns`、`error_handlers`、`ToolExecutionConfig.pre_approval_tool_input_guardrails`）
 - OpenAI，[Agents](https://openai.github.io/openai-agents-python/agents/)，OpenAI Agents SDK 文档，2026-11 查阅（`tool_use_behavior`、`reset_tool_choice`）
 - OpenAI，[Human-in-the-loop](https://openai.github.io/openai-agents-python/human_in_the_loop/)，OpenAI Agents SDK 文档，2026-11 查阅（`needs_approval`、`RunState` 序列化与恢复、不保证只执行一次）
-- OpenAI，[`src/agents/run_config.py`](https://github.com/openai/openai-agents-python/blob/main/src/agents/run_config.py)，openai-agents-python 源码，main 分支，2026-11 查阅（`DEFAULT_MAX_TURNS = 10`）
+- OpenAI，[`src/agents/run_config.py`](https://github.com/openai/openai-agents-python/blob/main/src/agents/run_config.py)，openai-agents-python 源码，main 分支，2026-11 查阅（`DEFAULT_MAX_TURNS = 10`、`pre_approval_tool_input_guardrails: bool = False`）
 - LangChain，[Interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts)，LangGraph 文档，2026-11 查阅（checkpointer 与 thread ID、节点重跑、按下标匹配恢复值、不要用裸 `try/except`）
 - LangChain，[Graph API](https://docs.langchain.com/oss/python/langgraph/graph-api)，LangGraph 文档，2026-11 查阅（super-step、`recursion_limit` 默认值、`GraphRecursionError`）
 - Liuliming，[2025–2026 国内大厂 Agent 面经：从 RAG 到 Harness Engineering](https://keepkeen.github.io/blog/china-agent-interview-guide-2025-2026/)，2026-08

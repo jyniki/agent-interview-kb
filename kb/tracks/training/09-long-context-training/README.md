@@ -72,7 +72,7 @@ b'^(−(d_h−2)/d_h) = b^(−(d_h−2)/d_h) / s     ⇒   b' = b · s^(d_h/(d_h
 κ_i = θ'_i / θ_i = (b'/b)^(−2i/d_h) = s^(−2i/(d_h−2))                          推导
 ```
 
-κ_i 从 1 按几何级数降到 1/s：高频几乎不动，中间那对（i = 32）压小约 2.88 倍，接近 √s。问题出在 18 对低频里只有最后一对恰好压到 1/s，其余 17 对压得不够：它们的最大角度 L'·κ_i·θ_i 仍超过训练时见过的 L·θ_i，最多超出 1.75 倍（代码第 5 步）。这就是 YaRN 附录 A.2 说的“有些维度被轻微外推”，也是实践中 s 要设得比目标倍数大的原因。论文还指出：不微调时 NTK-aware 比 PI 好，微调后反而不如 PI。Code Llama 把底数直接调到 1M（论文称 RoPE ABF），Xiong 等（2309.16039）把 Llama 2 的底数从 10000 调到 500000，都是同一个思路，只是倍数靠经验定。
+κ_i 从 1 按几何级数降到 1/s：高频几乎不动，中间那对（i = 32）压小约 2.88 倍，接近 √s。问题出在 18 对低频里只有最后一对恰好压到 1/s，其余 17 对压得不够：它们的最大角度 L'·κ_i·θ_i 仍超过训练时见过的 L·θ_i，最多超出 1.75 倍（代码第 5 步）。这就是 YaRN 附录 A.2 说的“有些维度被轻微外推”，也是实践中 s 要设得比目标倍数大的原因。论文还指出：不微调时 NTK-aware 比 PI 好，微调后反而不如 PI。Code Llama 把底数从 10,000 直接调到 1,000,000，Xiong 等（2309.16039）把 Llama 2 的底数从 10000 调到 500000，RoPE ABF（adjusted base frequency）这个名称来自 Xiong 等，Code Llama 原文只说改了底数。两者是同一个思路，只是倍数靠经验定。
 
 **NTK-by-parts / YaRN**（Peng 等，2309.00071 式 10–13）：按 r_i = L/λ_i 分三段，γ 是斜坡函数。
 
@@ -213,7 +213,7 @@ Fu 等的假设是：在任意位置检索信息的能力大部分在预训练�
 
 几个工作有共同点：**每步的 token 数不变**。Fu 等和 Xiong 等都是每步约 4M token，序列变长，每步的条数相应减少（4K 时约 977 条，80K 时约 50 条）。学习率在 2e-5 量级（PI、YaRN、Fu 等的 7B，Xiong 等的 7B/13B），比预训练峰值低一个数量级以上。
 
-Fu 等的 5B token、每步 4M token 按相除是 1250 步，论文同一句话写的是 2000 步，两者对不上，本章未能核对原因（第 3.4 节代码）。
+Fu 等的 5B token、每步 4M token 按相除是 1250 步，论文同一句话写的是 2000 步，两者对不上（第 3.4 节代码）。
 
 ### 3.2 长文档从哪来：按来源上采样
 
@@ -263,7 +263,7 @@ assert books_share > 0.6                       # 域配比被彻底改掉：这�
 
 # 2) token 量和步数的量级（论文报告的配置）
 fu_tokens, fu_batch = 5e9, 4e6                # Fu 等第 4 节：5B token，每步 4M token
-assert fu_tokens / fu_batch == 1250            # 论文写“= 2000 步”；按这两个数相除是 1250（未能核对差异来源）
+assert fu_tokens / fu_batch == 1250            # 论文写“= 2000 步”；按这两个数相除是 1250
 xiong_tokens, xiong_steps = 400e9, 100_000     # Xiong 等 2.1 节：400B token、10 万步
 assert xiong_tokens / xiong_steps == fu_batch  # 每步也是 4M token
 assert round(xiong_tokens / fu_tokens) == 80   # 两种做法的 token 量差 80 倍
@@ -510,7 +510,7 @@ P=32: MHA ring 1.938 ulysses 0.121 | GQA 1/4 ring 0.484 ulysses 0.076
 
 为什么要把多篇文档拼进一条序列、交叉污染是什么、loss 平均方式怎么变，[core/11 第 3.4 节](../../../core/11-post-training-basics/README.md#34-packing吞吐交叉污染和平均方式)已经推导过。长序列下有三点不同：
 
-**掩码的代价**。稠密地生成一个 T×T 的布尔掩码，128K 时是 160 亿个元素，本身就放不下；而且 FlashAttention 不读任意掩码。变长（varlen）接口不传掩码，传每篇文档的累计边界 `cu_seqlens`（形状 [文档数 + 1]，第一个是 0，最后一个是总长度），内核在每篇文档内部做因果注意力。FlashAttention 的 `flash_attn_varlen_func` 接受 `cu_seqlens_q`、`cu_seqlens_k` 和对应的 `max_seqlen`。
+**掩码的代价**。稠密地生成一个 T×T 的布尔掩码，128K 时是 131072² ≈ 172 亿个元素，按 1 字节存约 17 GB，每个注意力调用都要读一遍，代价太高；而且 FlashAttention 不读任意掩码。变长（varlen）接口不传掩码，传每篇文档的累计边界 `cu_seqlens`（形状 [文档数 + 1]，第一个是 0，最后一个是总长度），内核在每篇文档内部做因果注意力。FlashAttention 的 `flash_attn_varlen_func` 接受 `cu_seqlens_q`、`cu_seqlens_k` 和对应的 `max_seqlen`。
 
 **省下的计算**。块对角掩码下，跨文档的打分本来就不需要算。varlen 只算 Σ nᵢ(nᵢ+1)/2，稠密因果是 T(T+1)/2。128K 的序列装 32 篇 4K 文档时，varlen 的打分数约为稠密的 1/32。这也意味着按 6N 估 FLOPs 时，packed 长序列的注意力部分要按真实文档长度算。
 

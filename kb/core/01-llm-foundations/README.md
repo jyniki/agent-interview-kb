@@ -226,7 +226,7 @@ o_i  = Σ_j a_ij · v_j                         加权求和
 Attention(Q, K, V) = softmax(Q Kᵀ / √d_k) · V        Q: (T, d_k)  K: (T, d_k)  V: (T, d_v)
 ```
 
-`Q Kᵀ` 是 T × T 的打分矩阵，计算量和显存都随 T 平方增长。这是长上下文贵的根本原因。
+`Q Kᵀ` 是 T × T 的打分矩阵，计算量随 T 平方增长；朴素实现把整个矩阵存下来，显存也随 T 平方增长。FlashAttention 这类分块实现不存完整矩阵，显存降到随 T 线性增长，但计算量仍是平方。这是长上下文贵的根本原因。
 
 ### 3.2 为什么除以 √d_k：点积方差推导
 
@@ -428,7 +428,7 @@ Gated DeltaNet：     S_t = S_{t−1} · α_t (I − β_t k_t k_tᵀ) + β_t v_t
 三个值得说清的细节：
 
 - **为什么要留全注意力层。** MiniMax-01 第 2.2.2 节说纯 lightning attention 的检索能力有限，所以每 8 层换一个 softmax 层。Kimi Linear 第 5.2 节 Table 1 消融了比例：3:1 的验证困惑度最低，7:1 训练困惑度相当、验证更差。
-- **位置信息放在哪里。** Kimi Linear 的 MLA 层全部不用位置编码，论文第 4 节说 KDA 层是“主要的位置感知算子”。线性层的递推本身有先后顺序，门控衰减又让近处的信息权重更大，这和 RoPE 的长程衰减作用相近（这是本章的解释，不是论文原话）。
+- **位置信息放在哪里。** Kimi Linear 的 MLA 层全部不用位置编码，论文第 4 节说 KDA 层是“主要的位置感知算子”。
 - **KV 只看全注意力层。** 线性层每层的状态大小固定，不随 T 增长；只有全注意力层的 KV 随 T 增长。长度足够长时，KV 约等于“全注意力层占比 × 同结构全注意力模型的 KV”。Kimi Linear 摘要报告 KV Cache 最多减少 75%，正好是 3:1 时去掉的那 3/4；1M 上下文的 Decode 吞吐最多是全 MLA 的 6 倍。推理侧的账见 [inference/08 第 4.4 节](../../tracks/inference/08-long-context-serving/README.md#44-混合线性注意力只有全注意力层的-kv-随长度增长)。
 
 **稀疏注意力：不改状态，只少算。** DeepSeek-V3.2（DeepSeek-AI，arXiv 2512.02556，2025-12）走的是另一条路。第 2.1 节的 DeepSeek Sparse Attention（DSA）由两部分组成：
@@ -880,7 +880,7 @@ FFN：   W_1 是 d × 4d，W_2 是 4d × d             8d²
 
 **前向 2N**。矩阵乘 y = xW，W 是 m × n，每个输出元素是 m 次乘加，共 m·n 次乘加。每次乘加记 2 次浮点运算（一次乘，一次加），所以每个参数每个 token 贡献 2 FLOPs。线性层合起来是 2N。
 
-**注意力的额外项**。打分 q·kᵀ 和加权 Σ a_j v_j 不涉及参数，不在 N 里。位置 t 的一个头对 t 个键打分是 t·d_h 次乘加，加权求和也是 t·d_h 次乘加。所有头、所有层合计 4·L·d_attn·t FLOPs。Kaplan 的式 2.2 是 C_forward ≈ 2N + 2·n_layer·n_ctx·d_attn，系数是 2 而不是 4，因为它按因果 mask 下平均每个位置只看一半上下文计算（第 9 节代码验证这两个口径一致）。论文指出，d_model > n_ctx/12 时上下文项占比较小，所以训练算力估算里忽略了它。上下文很长时不能忽略：Llama 3 8B 在 8K 位置上，注意力约占每 token 前向的 22%（第 5.7 节代码，推导）。
+**注意力的额外项**。打分 q·kᵀ 和加权 Σ a_j v_j 不涉及参数，不在 N 里。位置 t 的一个头对 t 个键打分是 t·d_h 次乘加，加权求和也是 t·d_h 次乘加。所有头、所有层合计 4·L·d_attn·t FLOPs。Kaplan 的式 2.2 是 C_forward ≈ 2N + 2·n_layer·n_ctx·d_attn，系数是 2 而不是 4。论文 Table 1 把它列为 “Attention: Mask” 一行。按位置求和可以对上这个数：因果 mask 下位置 t 只看 t 个键，Σ_t 4·L·d·t 摊到每个 token 正好是 2·L·d·T（第 9 节代码验证两个口径数值一致）。论文指出，d_model > n_ctx/12 时上下文项占比较小，所以训练算力估算里忽略了它。上下文很长时不能忽略：Llama 3 8B 在 8K 位置上，注意力约占每 token 前向的 22%（第 5.7 节代码，推导）。
 
 **输入嵌入和输出头**。输入嵌入是查表，不做乘法；输出头是一次 d × V 的矩阵乘，要算 2·d·V。
 
@@ -994,7 +994,7 @@ p_i(τ) = exp(z_i / τ) / Σ_j exp(z_j / τ)
 - τ → 0：最大 logit 和其他 logit 的差被放大到无穷，分布趋于 one-hot，等价于贪心。
 - τ → ∞：所有 z_i/τ 趋于 0，分布趋于均匀。
 
-温度不改变 token 的概率排序，所以贪心结果和温度无关。温度 0 在数学上是除以 0，框架都特殊处理：vLLM 的 `SamplingParams` 把温度小于 1e-5 当作贪心；0 到 0.01 之间的温度会被抬到 0.01，防止数值溢出。Hugging Face 的 `TemperatureLogitsWarper` 要求温度严格大于 0，贪心要用 `do_sample=False`。
+温度不改变 token 的概率排序，所以贪心结果和温度无关。温度 0 在数学上是除以 0，框架都特殊处理：vLLM 的 `SamplingParams` 在 `__post_init__` 里先把 0 到 0.01 之间的温度抬到 0.01（防止数值溢出），之后才判断温度小于 1e-5 时走贪心，所以实际上只有温度等于 0 才走贪心。Hugging Face 的 `TemperatureLogitsWarper` 要求温度严格大于 0，贪心要用 `do_sample=False`。
 
 ### 6.3 top-k 和 top-p
 
@@ -1303,7 +1303,7 @@ T = 8192
 prefill = T * f_linear + sum(f_attn(t + 1) for t in range(T))
 assert round(prefill / 1e12) == 141                     # 约 141 TFLOPs
 assert 0.11 < sum(f_attn(t + 1) for t in range(T)) / prefill < 0.13
-# 摊到每个 token：注意力平均 ≈ 2·L·d·T，正是 Kaplan 式 2.2 里的上下文项 2·n_layer·n_ctx·d_attn
+# 摊到每个 token：注意力平均 ≈ 2·L·d·T，和 Kaplan 式 2.2 里的上下文项 2·n_layer·n_ctx·d_attn 数值一致
 attn_avg = sum(f_attn(t + 1) for t in range(T)) / T
 assert abs(attn_avg / (2 * L * d * T) - 1) < 1e-3
 

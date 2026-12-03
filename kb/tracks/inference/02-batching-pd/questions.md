@@ -134,7 +134,7 @@
 
 <details><summary>答案</summary>
 
-**一句话答案**：以 Qwen3-8B 计，每 token KV 约 144 KiB，32K 约 4.83 GB；100 Gb/s 约 0.39 s，400 Gb/s 约 0.10 s，不重叠就直接加到 TTFT 上。
+**一句话答案**：每 token KV 约 144 KiB，32K 约 4.83 GB；100 Gb/s 约 0.39 s，400 Gb/s 约 0.10 s，不重叠就全部露在首 token 或第二个 token 前。
 
 **要点**：
 - 计算过程：
@@ -143,6 +143,7 @@
   - 100 Gb/s = 12.5 GB/s：4.83 / 12.5 ≈ 0.39 s
   - 400 Gb/s = 50 GB/s：4.83 / 50 ≈ 0.10 s
 - 带宽按理想值算，没算协议开销。
+- 露在哪里看首 token 由谁返回：Decode 侧返回时加进 TTFT；Prefill 侧直接返回时（Splitwise 的做法），加在第二个 token 之前（README 第 7.3 节）。
 - 每秒请求数 × 每条 KV 大小 = 需要的持续带宽。
 
 **追问链**：

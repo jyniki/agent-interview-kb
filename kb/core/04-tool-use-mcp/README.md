@@ -5,9 +5,9 @@
 
 ## 1 这一章解决什么问题
 
-工具是 Agent 接触外部世界的唯一途径：查数据、读文件、调接口、改状态都要靠它。面试里关于工具的问题通常分三层：Function Calling 的一次调用怎么走完，消息里每个字段是什么；工具描述和返回值怎么设计，模型才选得对、用得好；MCP、A2A、Skills 这几个名词各自解决什么问题，边界在哪。
+工具是 Agent 接触外部世界的主要途径：查数据、读文件、调接口、改状态都要靠它。面试里关于工具的问题通常分三层：Function Calling 的一次调用怎么走完，消息里每个字段是什么；工具描述和返回值怎么设计，模型才选得对、用得好；MCP、A2A、Skills 这几个名词各自解决什么问题，边界在哪。
 
-只靠提示词让模型“输出一段 JSON 表示要调用什么”，会遇到三个问题。第一，模型偶尔输出不合法的 JSON 或错的类型，应用要自己猜。第二，一轮里有多个调用时，结果和调用对不上号。第三，每个应用和每个数据源各写一套集成，工具没法复用。Function Calling 用固定的消息结构解决前两个问题，MCP 用开放协议解决第三个。
+只靠提示词让模型“输出一段 JSON 表示要调用什么”，会遇到三个问题。第一，模型偶尔输出不合法的 JSON 或错的类型，应用要自己猜。第二，一轮里有多个调用时，结果和调用对不上号。第三，每个应用和每个数据源各写一套集成，工具没法复用。Function Calling 用固定的消息结构和调用 ID 解决第二个问题；第一个问题要再打开 strict 模式（3.7 节）做约束解码才有保证，不开时模型仍可能输出不合 schema 的参数。MCP 用开放协议解决第三个。
 
 学完这一章，你应该能：
 
@@ -135,7 +135,7 @@ Anthropic 的一个响应例子（文档原样，略去无关字段）：
 |---|---|
 | `tool_choice` | Anthropic：`auto`（有工具时的默认值）、`any`（必须调一个，不指定哪个）、`tool`（必须调指定的那个）、`none`（不调用）。OpenAI：`auto` / `required` / 指定函数 / `none` |
 | 并行开关 | Anthropic 在 `tool_choice` 里设 `disable_parallel_tool_use: true`；OpenAI 设 `parallel_tool_calls: false`，文档说这样一轮只会有零个或一个调用 |
-| `strict` | 让参数严格符合 schema，见 3.6 |
+| `strict` | 让参数严格符合 schema，见 3.7 |
 
 Anthropic 文档提醒：用了 prompt 缓存时，改 `tool_choice` 会让缓存的消息块失效。工具定义和系统提示仍然命中，消息部分要重算。
 
@@ -623,7 +623,7 @@ M 个应用要接 N 个数据源和工具，各写各的集成，就是 M × N �
 协议分两层：
 
 - **数据层**：基于 JSON-RPC 2.0。请求带 `id`，响应用同一个 `id` 回，结果放 `result`、失败放 `error`；不带 `id` 的是通知，对方不能回复。MCP 在这之上定义能力发现、原语和通知。
-- **传输层**：stdio 和 Streamable HTTP。stdio 用于本地，Host 把 Server 作为子进程启动，消息按行分隔、消息里不能有换行；Server 的 stdout 只能写合法的 MCP 消息，日志写 stderr。Streamable HTTP 用于远程，每条消息是一次 HTTP POST，回复是一个 JSON 对象或一条和这个请求绑定的 SSE 流。远程服务用 OAuth 授权。
+- **传输层**：stdio 和 Streamable HTTP。stdio 用于本地，Host 把 Server 作为子进程启动，消息按行分隔、消息里不能有换行；Server 的 stdout 只能写合法的 MCP 消息，日志写 stderr。Streamable HTTP 用于远程，每条消息是一次 HTTP POST，回复是一个 JSON 对象或一条和这个请求绑定的 SSE 流。远程服务如果要求授权，规范规定用基于 OAuth 的授权流程；授权本身是可选的（2025-06-18 版 Authorization 一节写明 “Authorization is OPTIONAL”）。
 
 ### 6.3 原语
 
@@ -892,7 +892,7 @@ MCP 规范首页的 Security and Trust & Safety 一节（新旧两版都有）�
 - **工具描述和返回内容都可能带注入**。第三方 Server 的描述会原样进模型上下文，返回内容也是。按不可信输入处理，见 [core/10 第 3 节](../10-safety-reliability/README.md#3-prompt-注入与间接注入)。
 - **注解不能当真**。`readOnlyHint` 这类注解只是提示，副作用类别要在自己的注册表里标，见 [harness/04 第 3 节](../../tracks/harness/04-tool-orchestration/README.md#3-工具注册与动态发现)。
 - **`serverInfo` 是自报的**。`server/discover` 页面写明它没有经过验证，只用于展示和日志，客户端不应据此改变行为。
-- **最小权限**。远程 Server 用 OAuth 拿令牌，只开放当前任务需要的工具。
+- **最小权限**。远程 Server 要求授权时用 OAuth 拿令牌，只开放当前任务需要的工具；不要求授权的远程 Server 更要限制它能碰的数据。
 
 ## 7 A2A
 
@@ -1033,7 +1033,7 @@ Anthropic 在 [Equipping agents for the real world with Agent Skills](https://ww
 全量加载       = Σ (正文 + 全部附件)          随 N 线性增长，系数是一个 Skill 的全部内容
 ```
 
-两种做法都是线性的，差别在系数。按文档的量级，m ≈ 100、B ≤ 5,000，渐进式加载的启动系数至少小 50 倍，附件越多差得越多。脚本这一项省得最明显：脚本源码不进上下文，只有一行输出进来。
+两种做法都是线性的，差别在系数。按文档的量级，m ≈ 100、B ≤ 5,000，只算正文时渐进式加载的启动系数至多小 50 倍（正文取上限 5,000 时），附件越多差得越多。脚本这一项省得最明显：脚本源码不进上下文，只有一行输出进来。
 
 但线性不等于免费。N 到上千时，光元数据就是 10 万 token 量级。这时要按场景只挂一部分 Skill，或者先检索再加载元数据，和第 5.4 节的工具搜索同一个思路。
 
@@ -1125,7 +1125,7 @@ print("ok")
 
 工具是一个可调用的动作。MCP 是接入工具的协议。Skill 是“怎么做一类事”的知识包，里面可以指导模型调用哪些工具、运行哪些脚本。三者可以叠在一起用：一个 Skill 的正文告诉模型先用某个 MCP 工具查数据，再运行 Skill 自带的校验脚本。
 
-按层次分得更细一点：Function Calling 是模型 API 的能力，管“模型怎么表达要调用”；MCP 是应用和工具服务之间的传输加协议，管“工具从哪来、怎么接”；Skill 是按需加载的说明和资源，管“这类任务按什么步骤做、用哪些工具和脚本”。前两者都只描述单个动作，Skill 描述的是流程。Skill 里引用 MCP 工具时，文档要求写全限定名 `ServerName:tool_name`，否则接了多个 Server 时可能找不到工具（[Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)，2026-12 查阅）。
+按层次分得更细一点：Function Calling 是模型 API 的能力，管“模型怎么表达要调用”；MCP 是应用和工具服务之间的传输加协议，管“工具从哪来、怎么接”；Skill 是按需加载的说明和资源，管“这类任务按什么步骤做、用哪些工具和脚本”。Function Calling 和 MCP 的 Tools 描述的是单个动作（MCP 另有 Resources 和 Prompts 两类原语，分别提供数据和交互模板），Skill 描述的是流程。Skill 里引用 MCP 工具时，文档要求写全限定名 `ServerName:tool_name`，否则接了多个 Server 时可能找不到工具（[Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)，2026-12 查阅）。
 
 Skill 不是某一家产品的私有格式。Anthropic 在原文章的更新说明里写明，Agent Skills 已作为开放标准发布，用于跨平台移植（更新日期 2025-12-18）；规范和兼容客户端列表在 [agentskills.io](https://agentskills.io)，2026-12 查阅。
 
@@ -1156,7 +1156,7 @@ Skill 不是某一家产品的私有格式。Anthropic 在原文章的更新说�
 | ToolLLM 的 API 过滤 | 10,853 个工具（53,190 个 API）留下 3,451 个（16,464 个） | ToolLLM 第 2.1 节 |
 | Gorilla 的 APIBench | 94 + 626 + 925 = 1,645 个 API，16,450 条指令 | Gorilla 第 3.1 节 |
 
-按文档的量级算 Skills：100 个 Skill 启动占 100 × 100 = 10,000 token；一次任务再加一份正文，最多 15,000 token；如果把 100 份正文全部常驻，是 500,000 token，超过一次任务开销的 33 倍。第 8.3 节的模拟用的是自己构造的 Skill，每个元数据 60 token、正文 4,439 token，100 个 Skill 启动 6,000 token，一次任务（读一个 10,000 token 的附件）共 20,443 token。
+按文档的量级算 Skills：100 个 Skill 启动占 100 × 100 = 10,000 token；一次任务再加一份正文，不算读到的附件和脚本输出时最多 15,000 token；如果把 100 份正文全部常驻，是 500,000 token，超过这个开销的 33 倍。第 8.3 节的模拟用的是自己构造的 Skill，每个元数据 60 token、正文 4,439 token，100 个 Skill 启动 6,000 token，一次任务（读一个 10,000 token 的附件）共 20,443 token。
 
 工具返回上限的一个推论：一个 200K token 的窗口，装满额的工具结果只能装 8 次，还没算系统提示和工具定义。这就是为什么返回值要默认简洁，要分页。
 

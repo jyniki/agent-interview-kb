@@ -112,7 +112,7 @@ finish[answer]   结束任务并给出答案
 
 **微调**：手工大规模标注思考和动作很难，所以采用类似 STaR（Zelikman 等 2022）的自举：用 ReAct（以及其他基线各自的格式）生成的 3,000 条答对的轨迹微调 PaLM-8B 和 62B，给定问题解码整条轨迹（全部思考、动作、工具结果）。附录 B.1 的超参数：batch size 64；PaLM-8B 上 ReAct 和 Act 训 4,000 步，Standard 和 CoT 训 2,000 步；PaLM-62B 上 ReAct 和 Act 训 4,000 步，Standard 和 CoT 训 1,000 步。作者发现 ReAct 和 Act 一般能从更多步数、更多数据中获益，Standard 和 CoT 微调后很快退化。学习率等其余超参数原文没有给出。
 
-“只保留答对的轨迹再做 SFT”在第一步等于 0/1 奖励的策略梯度，这个推导和 STaR 的 rationalization 见 [training/01 第 3.1 节](../tracks/training/01-trajectory-data/README.md#31-拒绝采样微调在优化什么) 和 [第 3.2 节](../tracks/training/01-trajectory-data/README.md#32-star用答案提示补上-0n-的题)。论文没有说明微调时工具结果的 token 是否计入 loss（未能核对）；本库的做法是 mask 掉，理由见 [training/01 第 7.1 节](../tracks/training/01-trajectory-data/README.md#71-规则)。
+“只保留答对的轨迹再做 SFT”在第一步等于 0/1 奖励的策略梯度，这个推导和 STaR 的 rationalization 见 [training/01 第 3.1 节](../tracks/training/01-trajectory-data/README.md#31-拒绝采样微调在优化什么) 和 [第 3.2 节](../tracks/training/01-trajectory-data/README.md#32-star用答案提示补上-0n-的题)。论文没有说明微调时工具结果的 token 是否计入 loss；本库的做法是 mask 掉，理由见 [training/01 第 7.1 节](../tracks/training/01-trajectory-data/README.md#71-规则)。
 
 ### 2.5 决策任务的设置（第 4 节）
 

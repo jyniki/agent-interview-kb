@@ -260,7 +260,7 @@
 
 **追问链**：
 1. 为什么不直接加熵奖励？→ 熵奖励把占多数的低熵 token 的熵也抬高，这些位置本该确定，容易出乱码；Clip-Cov、KL-Cov 只动推动熵下降的少数 token。
-2. 和 DAPO 的 Clip-Higher 有什么关系？→ 都是给低概率 token 留出上涨空间。Clip-Higher 放宽比率上界，Cov 类方法直接按协方差选 token。
+2. 和 DAPO 的 Clip-Higher 有什么关系？→ 目标都是防止熵塌缩，作用的 token 不同。Clip-Higher 放宽比率上界，给拿正优势的低概率 token 留出上涨空间；Cov 类方法按协方差选 token，限制的是“高概率且拿正优势”、推动熵下降的那少数 token，不直接抬低概率 token。
 3. 熵要怎么算才能当监控指标？→ 用训练引擎的完整词表分布算 H_t 再平均，不能用采到 token 的 −log π；logits 要分块算。
 
 **易错点**：

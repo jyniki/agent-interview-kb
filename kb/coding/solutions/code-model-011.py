@@ -73,7 +73,14 @@ def apply_bpe_seq(token, merges):
 
 np.random.seed(0)
 
-# 题目给的例子：最高频对依次是 (t, </w>)、(s, t</w>)、(e, st</w>)
+# 题目给的例子 {low: 5, lower: 2, newest: 6, widest: 3}：首轮 (t,</w>)、(e,s)、(s,t) 各 9 次，(w,e) 8 次；
+# 词尾优先选 (t,</w>)，第二轮 (e,s) 与 (s,t</w>) 各 9 次按字典序选 (e,s)，第三轮 (es,t</w>)
+classic = {'low': 5, 'lower': 2, 'newest': 6, 'widest': 3}
+c0 = _count_pairs({tuple(w) + ('</w>',): c for w, c in classic.items()})
+assert c0[('t', '</w>')] == c0[('e', 's')] == c0[('s', 't')] == 9 and c0[('w', 'e')] == 8
+assert train_bpe(classic, 3) == [('t', '</w>'), ('e', 's'), ('es', 't</w>')]
+
+# 另一组小例子：(w, e) 计数独占最高，前几轮不靠平局规则也能看清过程
 freq = {'lowest': 5, 'newer': 6, 'widest': 3}   # 经典小例子
 merges = train_bpe(freq, 6)
 # 第一次合并是最高频的 (w, e)（'lowest' 5 + 'newer' 6）；
@@ -82,7 +89,8 @@ merges = train_bpe(freq, 6)
 assert merges[0] == ('w', 'e')
 assert merges[1] == ('t', '</w>')
 assert merges[2] == ('s', 't</w>')
-# 第三次合并 (e, st</w>) 与 (e, s) 都是 6，靠字典序让 (e, s) 先；不同平局规则下后续顺序会变
+# 第四轮 (r, </w>)、(e, we)、(n, e)、(we, r) 都是 6，靠词尾优先选出 (r, </w>)；不同平局规则下后续顺序会变
+assert merges[3] == ('r', '</w>')
 assert len(merges) == 6
 assert all(isinstance(a, str) and isinstance(b, str) for a, b in merges)
 
