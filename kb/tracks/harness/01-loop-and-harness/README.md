@@ -395,6 +395,8 @@ assert r["reason"] == "success" and r["progress"][0].startswith("error: ZeroDivi
 | 恢复 | 从 Checkpoint 加后续日志重建状态 | 启动时，以及从 paused 回到 running 时 |
 | 校验 | 检查完成标准、格式、引用 | “校验” |
 
+![Harness 的职责挂在 Loop 的哪一步：中间一行是 Step 状态机，装配上下文、调用模型、解析输出、权限检查、执行工具；上下文装配和终止守卫挂在装配上下文，预算在装配前检查、调用返回后累加，权限按工具加参数定级，人在回路在等审批时暂停；解析出最终答案后进入校验，不通过就把缺什么写回上下文，工具结果成功或失败也都写回；日志在每次状态转移时追加，恢复靠 Checkpoint 加后续日志；底部是第 9 节的例子，100 万 token 预算在第 28 到 29 步之间触发，调用后记账最多花到接近 1.60 美元](assets/harness-layers.svg)
+
 日志按 Step 记，并带上 Task ID 和 Turn ID。只记到 Turn 粒度，出问题时只知道“哪一轮错了”，不知道是哪一步的工具结果导致的。Trace 的字段设计和回放见 [06 Trace 与回放](../06-tracing-replay/README.md)。
 
 **另一种分法：引导与感知**。上表按 Loop 的位置分职责。Birgitta Böckeler 在 martinfowler.com 的文章 *Harness engineering for coding agent users*（2026-04-02）按“控制作用在动作前还是动作后”分。引导（guides）是前馈控制，在 Agent 动手之前预判它的行为、把它往对的方向引，目的是提高第一次就做对的概率。感知（sensors）是反馈控制，在 Agent 动手之后观察结果，帮它自我纠正；信号越适合模型读，效果越好。两类各自再分计算型和推断型：计算型是确定性的、在 CPU 上跑，毫秒到秒级，结果可靠，例如测试、linter、类型检查、结构分析；推断型靠模型做语义判断，例如 AI 代码审查、评委（LLM-as-Judge），更慢、更贵、结果不确定。文章没有画一张标好的 2×2 表，但总览图和示例表就是按这两个维度交叉的。把本章的机制放进去：

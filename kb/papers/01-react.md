@@ -64,6 +64,8 @@ a_t     ~ π(a_t | c_t),            a_t ∈ A
 
 第 2 节列出的四个特点：A）直观、易设计，标注者在动作之上写下自己的想法即可，论文没有做专门的格式选择、思考设计或示例挑选；B）通用灵活；C）性能好且稳健，只从 1 到 6 个示例学习；D）与人对齐、可控，人可以检查推理，还能通过编辑思考在线纠正行为（图 5）。
 
+![ReAct 把思考当成不改变环境的动作：左边是扩展动作空间的循环，冻结的 PaLM-540B 加 few-shot 示例从上下文 c_t 选出 â_t，选到思考只把它追加到上下文，选到 search、lookup、finish 这类动作才交给维基百科 API 执行并返回工具结果；右边是 HotpotQA 稠密写法的一条示意轨迹，Thought、Action、Observation 交替出现；左下是 ALFWorld 134 个未见游戏的总成功率，最好的 ReAct 提示 71%、ReAct-IM 53%、最差的 ReAct 提示 48%、最好的 Act 45%、BUTLER 37%；右下是知识任务上 ReAct 与 CoT 互有胜负，HotpotQA 27.4 对 29.4、FEVER 60.9 对 56.3；底部是两条回退规则](assets/react-trace.svg)
+
 ### 2.3 知识任务的设置（3.1 节）
 
 两个数据集都用 question-only 设置：模型只拿到问题或待验证的陈述，看不到支撑段落，只能靠内部知识或和环境交互取知识。FEVER 的标签是 SUPPORTS、REFUTES、NOT ENOUGH INFO。

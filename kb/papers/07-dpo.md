@@ -69,6 +69,8 @@ L_DPO(π_θ; π_ref) = − E_D [ log σ( β log(π_θ(y_w|x)/π_ref(y_w|x)) − 
 
 **为什么不直接用式 4**：即使有了 r_φ，估计 Z(x) 仍然很贵（第 4 节）；而且式 4 要奖励，手里只有偏好对。见 [core/11 第 6.2 节](../core/11-post-training-basics/README.md#62-为什么不直接用闭式解)。
 
+![DPO 和 RLHF 的对比：上部是 RLHF 的三步，SFT 之后在偏好对上按 Bradley-Terry 训练奖励模型，再用 PPO 在线采样最大化奖励减 KL；中部是 DPO 的推导，KL 约束奖励最大化的最优策略有闭式解 π_ref · exp(r/β) / Z(x)，取对数把奖励写成 β·log(π/π_ref) + β·log Z，代入 Bradley-Terry 后 Z(x) 约掉，得到式 7 的 DPO loss；下部是 DPO 的一步流程，在离线偏好数据上只用策略和冻结的参考模型最小化 L_DPO，β 默认 0.1、学习率 1e-6，梯度权重 σ(r̂(y_l) − r̂(y_w)) 按排错的程度推，去掉它会退化成重复输出；底部是论文报告的三个任务结果，IMDb 上所有 KL 水平奖励最高，TL;DR 摘要胜率约 61% 对 PPO 57%，Anthropic HH 上与 Best of 128 相当或更好](assets/dpo-vs-rlhf.svg)
+
 ### 2.3 附录 A.3：Plackett-Luce 版本
 
 有 K 个回答的完整排序 τ 时，用 Plackett-Luce 模型（式 18）：

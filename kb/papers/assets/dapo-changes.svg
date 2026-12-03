@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="700" viewBox="0 0 960 700" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>DAPO 在 GRPO 目标上改的四处</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern></defs>
+<rect x="1" y="1" width="958" height="698" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="698" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<line x1="40" y1="192" x2="458" y2="192" stroke="#64748b" stroke-width="1"/>
+<line x1="502" y1="192" x2="920" y2="192" stroke="#64748b" stroke-width="1"/>
+<line x1="40" y1="320" x2="458" y2="320" stroke="#64748b" stroke-width="1"/>
+<line x1="502" y1="320" x2="920" y2="320" stroke="#64748b" stroke-width="1"/>
+<line x1="680" y1="442" x2="680" y2="538" stroke="#64748b" stroke-width="1"/>
+<line x1="680" y1="538" x2="926" y2="538" stroke="#64748b" stroke-width="1"/>
+<line x1="807.2" y1="452" x2="807.2" y2="538" stroke="#64748b" stroke-width="1" stroke-dasharray="4,4"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">DAPO 在 GRPO 目标上改的四处</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">Qwen2.5-32B 上跑朴素 GRPO 达不到 R1-Zero 式训练的效果，作者归结为四个问题；</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">优势仍是组内标准化，另外去掉了 KL 项，奖励用 ±1 的规则正确性</text>
+<rect x="24" y="126" width="450" height="116" rx="10" fill="#0f172a" stroke="#fbbf24"/>
+<text x="40" y="154" fill="#fbbf24" font-size="14" font-weight="600" text-anchor="start">Clip-Higher</text>
+<text x="40" y="178" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">熵塌缩：低概率的探索 token 提不上来</text>
+<text x="40" y="212" fill="white" font-size="12" font-weight="400" text-anchor="start">上下界解耦：ε_low = 0.2，ε_high = 0.28</text>
+<text x="40" y="232" fill="white" font-size="12" font-weight="400" text-anchor="start">只调大上界，下界不动，免得负优势 token 压到 0</text>
+<rect x="486" y="126" width="450" height="116" rx="10" fill="#0f172a" stroke="#34d399"/>
+<text x="502" y="154" fill="#34d399" font-size="14" font-weight="600" text-anchor="start">Dynamic Sampling</text>
+<text x="502" y="178" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">全对或全错的组优势为 0，没有梯度</text>
+<text x="502" y="212" fill="white" font-size="12" font-weight="400" text-anchor="start">约束 0 &lt; 答对个数 &lt; G</text>
+<text x="502" y="232" fill="white" font-size="12" font-weight="400" text-anchor="start">过采样，填满 batch 再训练</text>
+<rect x="24" y="254" width="450" height="116" rx="10" fill="#0f172a" stroke="#a78bfa"/>
+<text x="40" y="282" fill="#a78bfa" font-size="14" font-weight="600" text-anchor="start">Token-level loss</text>
+<text x="40" y="306" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">长回答的 token 权重小，乱码罚不动</text>
+<text x="40" y="340" fill="white" font-size="12" font-weight="400" text-anchor="start">分母从每条回答的长度 |o_i|</text>
+<text x="40" y="360" fill="white" font-size="12" font-weight="400" text-anchor="start">改成整组的总 token 数 Σ|o_i|</text>
+<rect x="486" y="254" width="450" height="116" rx="10" fill="#0f172a" stroke="#fb7185"/>
+<text x="502" y="282" fill="#fb7185" font-size="14" font-weight="600" text-anchor="start">Overlong Reward Shaping</text>
+<text x="502" y="306" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">截断样本统一受罚，引入奖励噪声</text>
+<text x="502" y="340" fill="white" font-size="12" font-weight="400" text-anchor="start">先屏蔽截断样本的 loss</text>
+<text x="502" y="360" fill="white" font-size="12" font-weight="400" text-anchor="start">再在缓冲区内线性加长度惩罚</text>
+<text x="24" y="412" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">从 0.01 涨到 0.5 要几个 rollout 步</text>
+<text x="24" y="450" fill="white" font-size="12" font-weight="400" text-anchor="start">ε_high = 0.2</text>
+<rect x="140" y="437" width="132" height="18" rx="3" fill="#64748b" stroke="none"/>
+<text x="280" y="451" fill="white" font-size="12" font-weight="400" text-anchor="start">22 步</text>
+<text x="24" y="484" fill="white" font-size="12" font-weight="400" text-anchor="start">ε_high = 0.28</text>
+<rect x="140" y="471" width="96" height="18" rx="3" fill="#fbbf24" stroke="none"/>
+<text x="244" y="485" fill="white" font-size="12" font-weight="400" text-anchor="start">16 步</text>
+<text x="24" y="522" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">上限按比例算：旧概率 0.01 最多到 0.012，</text>
+<text x="24" y="542" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">0.9 的上界 1.08，等于不受限</text>
+<text x="330" y="412" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">一组 G = 4，乱码回答 12,000 token</text>
+<rect x="330" y="428" width="290" height="70" rx="8" fill="#0f172a"/>
+<rect x="330" y="428" width="290" height="70" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="475.0" y="448.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">样本级（GRPO）</text>
+<text x="475.0" y="468.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">乱码每个 token 的惩罚只有</text>
+<text x="475.0" y="487.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">600 token 错误回答的 1/20</text>
+<rect x="330" y="506" width="290" height="70" rx="8" fill="#0f172a"/>
+<rect x="330" y="506" width="290" height="70" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="475.0" y="526.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">token 级（DAPO）</text>
+<text x="475.0" y="546.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">每个 token 的系数绝对值相同</text>
+<text x="475.0" y="565.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">回答的总权重正比于长度</text>
+<text x="650" y="412" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">软超长惩罚（式 13）</text>
+<polyline points="680,452 807.2,452 926,532" fill="none" stroke="#fb7185" stroke-width="2"/>
+<text x="674" y="456" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="end">0</text>
+<text x="674" y="536" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="end">−1</text>
+<text x="807.2" y="554" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="middle">16,384</text>
+<text x="803.0" y="570" fill="#64748b" font-size="11" font-weight="400" text-anchor="middle">回答长度（token）</text>
+<text x="926" y="554" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="end">20,480</text>
+<text x="799.2" y="498" fill="#fb7185" font-size="12" font-weight="400" text-anchor="end">缓冲区 4,096 →</text>
+<text x="24" y="610" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">训练配置：prompt batch 512、每题 16 个回答，mini-batch 512 按回答计，每个 rollout 步 16 次梯度更新，所以 clip 真的起作用；</text>
+<text x="24" y="630" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">AIME 评测重复 32 次取 avg@32 · 消融是按 Overlong Filtering → Clip-Higher → 软超长惩罚 → token 级 loss → 动态采样的顺序逐项累加的，</text>
+<text x="24" y="650" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">没有逐项去掉的对照，也没有多种子误差</text>
+</svg>

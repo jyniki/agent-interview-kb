@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="748" viewBox="0 0 960 748" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>Search-R1：一条多轮 rollout 怎么生成、哪些 token 计 loss</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker></defs>
+<rect x="1" y="1" width="958" height="746" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="746" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 244 165 L 298 165" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 90 200 L 90 252 L 860 252 L 860 202" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 640 252 L 640 202" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 398 200 L 398 222 L 190 222 L 190 202" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<rect x="24" y="448" width="448" height="136" rx="12" fill="rgba(136,19,55,0.06)" stroke="#fb7185" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="470" fill="#fb7185" font-size="13" font-weight="600" text-anchor="start">为什么要 mask</text>
+<rect x="488" y="448" width="448" height="136" rx="12" fill="rgba(120,53,15,0.06)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="502" y="470" fill="#fbbf24" font-size="13" font-weight="600" text-anchor="start">PPO 优势：GAE 取 λ = γ = 1</text>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">Search-R1：一条多轮 rollout 怎么生成、哪些 token 计 loss</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">策略生成到 &lt;/search&gt; 就停，系统检索 top-3 段落包进 &lt;information&gt; 接回序列；</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">最多 4 个动作，奖励只看最终答案的 EM；检索 token 不计 loss，KL 也只算策略写的部分</text>
+<rect x="24" y="130" width="220" height="70" rx="8" fill="#0f172a"/>
+<rect x="24" y="130" width="220" height="70" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="134.0" y="150.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">策略 π_θ 生成</text>
+<text x="134.0" y="170.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">逐 token 采样，直到</text>
+<text x="134.0" y="189.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">&lt;/search&gt;、&lt;/answer&gt;、&lt;eos&gt;</text>
+<rect x="300" y="130" width="196" height="70" rx="8" fill="#0f172a"/>
+<rect x="300" y="130" width="196" height="70" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="398.0" y="150.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">&lt;search&gt; q</text>
+<text x="398.0" y="170.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">系统调用 E5 检索器</text>
+<text x="398.0" y="189.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">2018 维基百科，top-3</text>
+<rect x="552" y="130" width="176" height="70" rx="8" fill="#0f172a"/>
+<rect x="552" y="130" width="176" height="70" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="640.0" y="150.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">&lt;answer&gt;</text>
+<text x="640.0" y="170.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">抽出答案</text>
+<text x="640.0" y="189.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">返回轨迹</text>
+<rect x="784" y="130" width="152" height="70" rx="8" fill="#0f172a"/>
+<rect x="784" y="130" width="152" height="70" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="860.0" y="150.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">格式不对</text>
+<text x="860.0" y="170.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">追加“重新想”</text>
+<text x="860.0" y="189.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">也消耗预算</text>
+<rect x="461.0" y="238.0" width="118.0" height="20" rx="4" fill="#020617"/>
+<text x="520" y="252" fill="#22d3ee" font-size="12" font-weight="400" text-anchor="middle">按停止符分三种情况</text>
+<rect x="202.6" y="208.0" width="182.8" height="20" rx="4" fill="#020617"/>
+<text x="294" y="222" fill="#34d399" font-size="12" font-weight="400" text-anchor="middle">&lt;information&gt; 接回，b + 1</text>
+<text x="24" y="286" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">预算 B = 4：&lt;answer&gt; 要出现在第 b &lt; B 个动作里，所以答题前最多搜 3 次；4 个动作都在搜索时没有答案，EM 奖励为 0</text>
+<text x="24" y="318" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">拼出来的一条轨迹（每段的结束标签省略，宽度只示意）</text>
+<rect x="24" y="332" width="89.3" height="36" rx="4" fill="rgba(34,211,238,0.18)" stroke="#22d3ee"/>
+<text x="68.6" y="355" fill="white" font-size="12" font-weight="400" text-anchor="middle">&lt;think&gt;</text>
+<text x="68.6" y="390" fill="#22d3ee" font-size="12" font-weight="600" text-anchor="middle">I = 1</text>
+<rect x="117.3" y="332" width="118.1" height="36" rx="4" fill="rgba(34,211,238,0.18)" stroke="#22d3ee"/>
+<text x="176.3" y="355" fill="white" font-size="12" font-weight="400" text-anchor="middle">&lt;search&gt;q1</text>
+<text x="176.3" y="390" fill="#22d3ee" font-size="12" font-weight="600" text-anchor="middle">I = 1</text>
+<rect x="239.4" y="332" width="185.2" height="36" rx="4" fill="rgba(100,116,139,0.18)" stroke="#64748b"/>
+<text x="332.0" y="355" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">&lt;information&gt; 3 段</text>
+<text x="332.0" y="390" fill="#64748b" font-size="12" font-weight="600" text-anchor="middle">I = 0</text>
+<rect x="428.6" y="332" width="89.3" height="36" rx="4" fill="rgba(34,211,238,0.18)" stroke="#22d3ee"/>
+<text x="473.2" y="355" fill="white" font-size="12" font-weight="400" text-anchor="middle">&lt;think&gt;</text>
+<text x="473.2" y="390" fill="#22d3ee" font-size="12" font-weight="600" text-anchor="middle">I = 1</text>
+<rect x="521.9" y="332" width="118.1" height="36" rx="4" fill="rgba(34,211,238,0.18)" stroke="#22d3ee"/>
+<text x="580.9" y="355" fill="white" font-size="12" font-weight="400" text-anchor="middle">&lt;search&gt;q2</text>
+<text x="580.9" y="390" fill="#22d3ee" font-size="12" font-weight="600" text-anchor="middle">I = 1</text>
+<rect x="643.9" y="332" width="185.2" height="36" rx="4" fill="rgba(100,116,139,0.18)" stroke="#64748b"/>
+<text x="736.5" y="355" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">&lt;information&gt; 3 段</text>
+<text x="736.5" y="390" fill="#64748b" font-size="12" font-weight="600" text-anchor="middle">I = 0</text>
+<rect x="833.1" y="332" width="98.9" height="36" rx="4" fill="rgba(34,211,238,0.18)" stroke="#22d3ee"/>
+<text x="882.6" y="355" fill="white" font-size="12" font-weight="400" text-anchor="middle">&lt;answer&gt;</text>
+<text x="882.6" y="390" fill="#22d3ee" font-size="12" font-weight="600" text-anchor="middle">I = 1</text>
+<text x="24" y="420" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">I = 1：策略写的 token，计 loss 和 KL · I = 0：检索段落和系统插入的标签，mask 在拼接时按段生成</text>
+<text x="44" y="490" fill="white" font-size="12" font-weight="400" text-anchor="start">检索 token 服从环境的分布 q，不是 π_θ，</text>
+<text x="44" y="510" fill="white" font-size="12" font-weight="400" text-anchor="start">得分函数恒等式不成立：E_q[∇log π_θ] ≠ 0</text>
+<text x="44" y="530" fill="white" font-size="12" font-weight="400" text-anchor="start">不 mask 时，梯度把策略往“自己写出检索文本”推</text>
+<text x="44" y="550" fill="white" font-size="12" font-weight="400" text-anchor="start">轨迹级 KL 里环境因子在比值中约掉，</text>
+<text x="44" y="570" fill="white" font-size="12" font-weight="400" text-anchor="start">本来就只剩 I = 1 的位置</text>
+<text x="508" y="490" fill="white" font-size="12" font-weight="400" text-anchor="start">A_t = EM − V_t：末端奖励原样传到每个 token</text>
+<text x="508" y="510" fill="white" font-size="12" font-weight="400" text-anchor="start">检索位置的价值估计不影响策略 token 的优势</text>
+<text x="508" y="530" fill="white" font-size="12" font-weight="400" text-anchor="start">λ &lt; 1 时这个性质不成立，</text>
+<text x="508" y="550" fill="white" font-size="12" font-weight="400" text-anchor="start">检索位置怎么处理要和价值损失的 mask 一致</text>
+<text x="24" y="616" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">论文报告的消融方向（不写 EM 数字）</text>
+<rect x="24" y="630" width="296" height="60" rx="8" fill="#0f172a"/>
+<rect x="24" y="630" width="296" height="60" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="172.0" y="654.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">检索 token mask</text>
+<text x="172.0" y="674.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">3B、7B 上都更稳、更好</text>
+<rect x="332" y="630" width="296" height="60" rx="8" fill="#0f172a"/>
+<rect x="332" y="630" width="296" height="60" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="480.0" y="654.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">PPO 对 GRPO</text>
+<text x="480.0" y="674.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">GRPO 快，但久了奖励崩溃</text>
+<rect x="640" y="630" width="296" height="60" rx="8" fill="#0f172a"/>
+<rect x="640" y="630" width="296" height="60" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="788.0" y="654.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">每次返回几段</text>
+<text x="788.0" y="674.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">top-3 最好；top-5 噪声多</text>
+<text x="24" y="724" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">PPO、GRPO 的学习率都是 1e-6，KL 系数 β = 0.001，500 步；训练集是 NQ 加 HotpotQA，评测 7 个问答集</text>
+</svg>

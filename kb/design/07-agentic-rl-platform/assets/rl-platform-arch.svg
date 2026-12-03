@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>Agentic RL 训练平台的架构</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb7185"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb7185"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker></defs>
+<rect x="1" y="1" width="958" height="638" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="638" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 200 184 L 238 184" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<rect x="500" y="120" width="436" height="248" rx="12" fill="rgba(6,78,59,0.06)" stroke="#34d399" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="514" y="142" fill="#34d399" font-size="13" font-weight="600" text-anchor="start">生成侧</text>
+<path d="M 460 172 L 514 172" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-start="url(#ah1s)" marker-end="url(#ah1)"/>
+<path d="M 410 232 L 410 300 L 514 300" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-start="url(#ah1s)" marker-end="url(#ah1)"/>
+<path d="M 300 232 L 300 260" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 310 352 L 310 398" fill="none" stroke="#fb7185" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 380 455 L 418 455" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 690 455 L 728 455" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 600 400 L 600 384 L 950 384 L 950 199 L 922 199" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 120 510 L 120 538" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">Agentic RL 训练平台的架构</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">Rollout 控制器驱动多轮生成和工具调用，评分后写进带策略版本的轨迹缓冲；</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">训练引擎更新后把权重同步回推理引擎。V0 64 卡共卡同步，V1 拆成生成 35 卡、训练 29 卡</text>
+<rect x="24" y="136" width="176" height="96" rx="8" fill="#0f172a"/>
+<rect x="24" y="136" width="176" height="96" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="112.0" y="169.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">任务池</text>
+<text x="112.0" y="189.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">按通过率分档</text>
+<text x="112.0" y="208.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">过滤全对或全错的组</text>
+<rect x="240" y="136" width="220" height="96" rx="8" fill="#0f172a"/>
+<rect x="240" y="136" width="220" height="96" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="350.0" y="160.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">Rollout 控制器</text>
+<text x="350.0" y="180.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">每任务发 G = 8 条</text>
+<text x="350.0" y="199.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">动作上限 · 墙钟上限</text>
+<text x="350.0" y="218.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">策略错和环境错分开记</text>
+<rect x="516" y="156" width="404" height="86" rx="8" fill="#0f172a"/>
+<rect x="516" y="156" width="404" height="86" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="718.0" y="184.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">推理引擎（vLLM / SGLang）</text>
+<text x="718.0" y="204.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">多轮之间保留 KV · 前缀复用</text>
+<text x="718.0" y="223.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">权重版本对不上就拒绝接单</text>
+<rect x="516" y="262" width="404" height="90" rx="8" fill="#0f172a"/>
+<rect x="516" y="262" width="404" height="90" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="718.0" y="292.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">环境池</text>
+<text x="718.0" y="312.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">预热沙箱 · 结束后回滚快照复用</text>
+<text x="718.0" y="331.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">同一组 G 条从同一快照出发 · 工具调用 1 秒</text>
+<rect x="470.0" y="150.0" width="34.0" height="20" rx="4" fill="#020617"/>
+<text x="487" y="164" fill="#22d3ee" font-size="12" font-weight="400" text-anchor="middle">生成</text>
+<rect x="427.0" y="278.0" width="70.0" height="20" rx="4" fill="#020617"/>
+<text x="462" y="292" fill="#22d3ee" font-size="12" font-weight="400" text-anchor="middle">动作与观测</text>
+<rect x="240" y="262" width="140" height="90" rx="8" fill="#0f172a"/>
+<rect x="240" y="262" width="140" height="90" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="310.0" y="292.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">评分器</text>
+<text x="310.0" y="312.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">终态比对</text>
+<text x="310.0" y="331.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">跑测试</text>
+<rect x="24" y="400" width="356" height="110" rx="8" fill="#0f172a"/>
+<rect x="24" y="400" width="356" height="110" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="202.0" y="431.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">轨迹缓冲</text>
+<text x="202.0" y="451.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">token · 奖励分项 · 生成时的策略版本</text>
+<text x="202.0" y="470.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">工具结果 loss mask = 0</text>
+<text x="202.0" y="489.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">版本号控制滞后上限 η</text>
+<rect x="420" y="400" width="270" height="110" rx="8" fill="#0f172a"/>
+<rect x="420" y="400" width="270" height="110" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="555.0" y="431.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">训练引擎（FSDP）</text>
+<text x="555.0" y="451.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">GRPO 系，组内优势</text>
+<text x="555.0" y="470.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">token 级聚合</text>
+<text x="555.0" y="489.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">NaN 就回退检查点</text>
+<rect x="730" y="400" width="206" height="110" rx="8" fill="#0f172a"/>
+<rect x="730" y="400" width="206" height="110" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="833.0" y="431.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">检查点</text>
+<text x="833.0" y="451.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">异步落盘</text>
+<text x="833.0" y="470.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">V0 每 50 步一次</text>
+<text x="833.0" y="489.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">权重 · 优化器 · 游标</text>
+<rect x="731.0" y="375.0" width="58.0" height="20" rx="4" fill="#020617"/>
+<text x="760" y="389" fill="#34d399" font-size="12" font-weight="400" text-anchor="middle">权重同步</text>
+<rect x="24" y="540" width="356" height="76" rx="8" fill="#0f172a"/>
+<rect x="24" y="540" width="356" height="76" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="202.0" y="573.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">监控</text>
+<text x="202.0" y="593.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">奖励分项 · 长度 · clip · 熵</text>
+<text x="420" y="562" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">一步 1,024 条轨迹；同步时一步约 102 秒生成 + 24 秒训练；</text>
+<text x="420" y="582" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">训练 token 里 75.3% 不进梯度，计算量照付</text>
+</svg>

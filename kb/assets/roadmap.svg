@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="792" viewBox="0 0 960 792" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>知识地图：先打通用层，再按岗位选一两个垂类</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fbbf24"/></marker></defs>
+<rect x="1" y="1" width="958" height="790" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="790" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<rect x="24" y="116" width="912" height="440" rx="12" fill="rgba(30,41,59,0.06)" stroke="#94a3b8" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="138" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">通用层 kb/core  ·  16 章</text>
+<path d="M 480 212 L 480 236 L 119.0 236 L 119.0 260" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 480 212 L 480 236 L 325.0 236 L 325.0 260" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 480 212 L 480 236 L 515.0 236 L 515.0 260" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 480 212 L 480 236 L 669.0 236 L 669.0 260" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 734 292 L 758 292" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 325 322 L 325 346 L 93.0 346 L 93.0 370" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 325 322 L 325 346 L 203.6 346 L 203.6 370" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 325 322 L 325 346 L 314.1 346 L 314.1 370" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 325 322 L 325 346 L 424.7 346 L 424.7 370" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 325 322 L 325 346 L 535.3 346 L 535.3 370" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 325 322 L 325 346 L 645.9 346 L 645.9 370" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 325 322 L 325 346 L 756.4 346 L 756.4 370" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 325 322 L 325 346 L 867.0 346 L 867.0 370" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 535.3 444 L 535.3 474" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 756.4 444 L 756.4 474" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 867.0 444 L 867.0 474" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 480 556 L 480 588 L 129 588 L 129 620" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 480 556 L 480 588 L 363 588 L 363 620" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 480 556 L 480 588 L 597 588 L 597 620" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 480 556 L 480 588 L 831 588 L 831 620" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah2)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">知识地图：先打通用层，再按岗位选一两个垂类</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">通用层 16 章，合计 2840 分钟；箭头是先学后学的依赖，框里的“第 N”是阅读顺序，</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">两位数是目录编号（章节 ID），发布后不改，所以和阅读顺序不一致</text>
+<rect x="340" y="152" width="280" height="60" rx="8" fill="#0f172a"/>
+<rect x="340" y="152" width="280" height="60" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="480.0" y="176.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">01 LLM 与 Transformer 基础</text>
+<text x="480.0" y="196.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 1 · 275 分钟</text>
+<rect x="44" y="262" width="150" height="60" rx="8" fill="#0f172a"/>
+<rect x="44" y="262" width="150" height="60" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="119.0" y="286.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">15 GPU 与性能</text>
+<text x="119.0" y="306.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 2 · 170 分钟</text>
+<rect x="230" y="262" width="190" height="60" rx="8" fill="#0f172a"/>
+<rect x="230" y="262" width="190" height="60" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="325.0" y="286.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">02 Agent 架构</text>
+<text x="325.0" y="306.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 3 · 160 分钟</text>
+<rect x="450" y="262" width="130" height="60" rx="8" fill="#0f172a"/>
+<rect x="450" y="262" width="130" height="60" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="515.0" y="286.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">16 数据工程</text>
+<text x="515.0" y="306.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 13 · 180 分钟</text>
+<rect x="604" y="262" width="130" height="60" rx="8" fill="#0f172a"/>
+<rect x="604" y="262" width="130" height="60" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="669.0" y="286.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">11 后训练入门</text>
+<text x="669.0" y="306.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 14 · 195 分钟</text>
+<rect x="760" y="262" width="156" height="60" rx="8" fill="#0f172a"/>
+<rect x="760" y="262" width="156" height="60" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="838.0" y="286.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">12 RL 入门</text>
+<text x="838.0" y="306.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 15 · 200 分钟</text>
+<rect x="44.0" y="372" width="98" height="72" rx="8" fill="#0f172a"/>
+<rect x="44.0" y="372" width="98" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="93.0" y="393.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">03 Prompt</text>
+<text x="93.0" y="413.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 4</text>
+<text x="93.0" y="432.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">150 分钟</text>
+<rect x="154.57142857142856" y="372" width="98" height="72" rx="8" fill="#0f172a"/>
+<rect x="154.57142857142856" y="372" width="98" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="203.6" y="393.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">04 工具 MCP</text>
+<text x="203.6" y="413.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 5</text>
+<text x="203.6" y="432.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">165 分钟</text>
+<rect x="265.1428571428571" y="372" width="98" height="72" rx="8" fill="#0f172a"/>
+<rect x="265.1428571428571" y="372" width="98" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="314.1" y="393.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">05 规划推理</text>
+<text x="314.1" y="413.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 6</text>
+<text x="314.1" y="432.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">170 分钟</text>
+<rect x="375.7142857142857" y="372" width="98" height="72" rx="8" fill="#0f172a"/>
+<rect x="375.7142857142857" y="372" width="98" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="424.7" y="393.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">06 记忆</text>
+<text x="424.7" y="413.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 7</text>
+<text x="424.7" y="432.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">160 分钟</text>
+<rect x="486.2857142857142" y="372" width="98" height="72" rx="8" fill="#0f172a"/>
+<rect x="486.2857142857142" y="372" width="98" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="535.3" y="393.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">07 RAG 搜索</text>
+<text x="535.3" y="413.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 8</text>
+<text x="535.3" y="432.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">225 分钟</text>
+<rect x="596.8571428571429" y="372" width="98" height="72" rx="8" fill="#0f172a"/>
+<rect x="596.8571428571429" y="372" width="98" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="645.9" y="393.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">08 多 Agent</text>
+<text x="645.9" y="413.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 10</text>
+<text x="645.9" y="432.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">150 分钟</text>
+<rect x="707.4285714285714" y="372" width="98" height="72" rx="8" fill="#0f172a"/>
+<rect x="707.4285714285714" y="372" width="98" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="756.4" y="393.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">09 评测</text>
+<text x="756.4" y="413.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 11</text>
+<text x="756.4" y="432.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">150 分钟</text>
+<rect x="818.0" y="372" width="98" height="72" rx="8" fill="#0f172a"/>
+<rect x="818.0" y="372" width="98" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="867.0" y="393.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">10 安全</text>
+<text x="867.0" y="413.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 12</text>
+<text x="867.0" y="432.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">150 分钟</text>
+<rect x="470.2857142857142" y="476" width="130" height="60" rx="8" fill="#0f172a"/>
+<rect x="470.2857142857142" y="476" width="130" height="60" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="535.3" y="500.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">14 Embedding</text>
+<text x="535.3" y="520.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 9 · 150 分钟</text>
+<rect x="746.7142857142858" y="476" width="130" height="60" rx="8" fill="#0f172a"/>
+<rect x="746.7142857142858" y="476" width="130" height="60" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="811.7" y="500.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">13 系统设计</text>
+<text x="811.7" y="520.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">第 16 · 190 分钟</text>
+<text x="44" y="496" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">紫：模型侧基础</text>
+<text x="44" y="516" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">绿：Agent 侧</text>
+<text x="44" y="536" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">青：两条线在系统设计收口</text>
+<rect x="427.0" y="579.0" width="106.0" height="20" rx="4" fill="#020617"/>
+<text x="480" y="593" fill="#fbbf24" font-size="12" font-weight="400" text-anchor="middle">选一两个方向加深</text>
+<rect x="24" y="622" width="210" height="110" rx="8" fill="#0f172a"/>
+<rect x="24" y="622" width="210" height="110" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="129.0" y="653.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">training</text>
+<text x="129.0" y="673.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">后训练与 Agentic RL</text>
+<text x="129.0" y="692.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">10 章 · 31.2 小时</text>
+<text x="129.0" y="711.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">前置 core/01、11、12、09</text>
+<rect x="258" y="622" width="210" height="110" rx="8" fill="#0f172a"/>
+<rect x="258" y="622" width="210" height="110" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="363.0" y="653.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">harness</text>
+<text x="363.0" y="673.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">Runtime 与 Harness</text>
+<text x="363.0" y="692.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">8 章 · 22.9 小时</text>
+<text x="363.0" y="711.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">前置 core/02、03、04、09</text>
+<rect x="492" y="622" width="210" height="110" rx="8" fill="#0f172a"/>
+<rect x="492" y="622" width="210" height="110" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="597.0" y="653.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">evaluation</text>
+<text x="597.0" y="673.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">Agent 评测</text>
+<text x="597.0" y="692.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">6 章 · 16 小时</text>
+<text x="597.0" y="711.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">前置 core/02、09</text>
+<rect x="726" y="622" width="210" height="110" rx="8" fill="#0f172a"/>
+<rect x="726" y="622" width="210" height="110" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="831.0" y="653.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">inference</text>
+<text x="831.0" y="673.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">推理与部署</text>
+<text x="831.0" y="692.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">8 章 · 22 小时</text>
+<text x="831.0" y="711.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">前置 core/01</text>
+<text x="480" y="768" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">垂类内部按目录编号顺序读；design、coding、papers、method 四个目录不在这条路线里，按需取用</text>
+</svg>

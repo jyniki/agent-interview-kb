@@ -446,9 +446,11 @@ print("W4A16 后可放的 KV token：", kv_tokens, " 32K 会话数：", sessions
 - 参数 72.7B，和模型卡一致。其中线性层 70.2B，嵌入和输出层 2.5B（`tie_word_embeddings` 为 false，各一份）。
 - BF16 权重 145.4 GB。INT4 g128（FP16 scale 和 zero）42.3 GB；如果只按 4 位乘总参数，得 36.4 GB，少算了约 6 GB：组开销 2.2 GB，16 位的嵌入和输出层 3.7 GB。
 - Decode b = 1 时，BF16 每步读权重约 41.9 ms，W4A16 约 11.1 ms（只算线性层、只算读权重的下界）。
-- 一张 80 GB 卡，可用 90%、预留 4 GB：BF16 和 INT8 权重都放不下；W4A16 后剩约 25.7 GB 给 KV。每 token KV 是 320 KiB（BF16），能放约 7.8 万 token，即 2 条 32K 会话。KV 改成 FP8 后翻倍到 4 条。
+- 一张 80 GB 卡，可用 90%、预留 4 GB，预算 68 GB：BF16 和 INT8 权重都放不下；W4A16 后剩约 25.7 GB 给 KV。每 token KV 是 320 KiB（BF16），能放约 7.8 万 token，即 2 条 32K 会话。KV 改成 FP8 后翻倍到 4 条。
 
 最后一条说明了 4.1 节表格的第三行：权重压到 4 位之后，限制并发的是 KV。
+
+![量化什么、省什么：上半部分对照三类方案，W4A16 / W8A16 只把权重压到 4 或 8 位、加速小 batch Decode，W8A8 把权重和激活都压到 8 位、加速 Prefill 和大 batch，KV 量化把 KV Cache 压到 8 位或 2–4 位、帮助长上下文和高并发；下半部分是 Qwen2.5-72B 在一张 80 GB 卡上的显存账，预算 68 GB，BF16 权重 145.4 GB 放不下，W4A16 权重 42.3 GB 后剩 25.7 GB 给 KV，BF16 KV 能放 2 条 32K 会话，FP8 KV 能放 4 条](assets/quant-bits.svg)
 
 ### 4.4 FP4：NVFP4 与 MXFP4
 

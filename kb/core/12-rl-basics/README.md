@@ -561,6 +561,10 @@ for iteration = 1, 2, …:
 
 在 LLM 上，“跑 T 步”换成“对一批 prompt 各采一条回答”，一条回答是一条轨迹。第一个 minibatch 时 θ = θ_old，ρ = 1，clip 不起作用。只有在第二个及以后的 minibatch 或 epoch，比率才会偏离 1。所以 K = 1、只有一个 minibatch 时，PPO 退化成普通的带优势的策略梯度。
 
+把这个循环放到 RLHF 里，一次迭代要用到四个模型，各个量的形状见 7.1 节，逐 token 奖励的拆法见 6.1 节：
+
+![RLHF 里 PPO 的一次迭代：一批 B 个 prompt 用 π_old 各采一条回答；rollout 后策略、参考模型、奖励模型和 critic 各算一遍，得到形状 B × T 的 log π_old、log π_ref、V(s_t) 和整条回答的分数 r(x, y)，之后固定；逐 token 奖励是 −β 乘以 log π 与 log π_ref 之差，最后一个有效 token 再加 r(x, y)；GAE 从后往前算出优势和 critic 的回归目标；再在同一批数据上做 K 个 epoch 的 clip 更新，最后 θ_old ← θ 进入下一次迭代](assets/ppo-loop.svg)
+
 ### 5.8 实现：clip 目标的梯度截断
 
 下面的代码按 5.3 节的四种情况检查梯度，并验证悲观下界。

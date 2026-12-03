@@ -2,33 +2,9 @@
 
 知识库分两层。**通用层**是所有 Agent 算法岗都会问的内容；**垂类层**按岗位方向加深。先打通用层，再按目标岗位选一两个垂类。
 
-下面的依赖图在 GitHub 上不能点击，章节链接见图后的[阅读顺序](#阅读顺序)表和各层索引页。
+下图是通用层的依赖和四个垂类方向。图在 GitHub 上不能点击，章节链接见图后的[阅读顺序](#阅读顺序)表和各层索引页。
 
-```mermaid
-flowchart TB
-    subgraph core[通用层 kb/core]
-        A[LLM 基础] --> B[Agent 架构]
-        A --> O[GPU 与性能基础]
-        B --> C[Prompt 与 Context]
-        B --> D[工具调用与 MCP]
-        B --> E[规划与推理]
-        B --> F[记忆]
-        B --> G[RAG 与搜索]
-        G --> N[Embedding 与向量检索]
-        B --> H[多 Agent]
-        B --> I[评测]
-        B --> J[安全与可靠性]
-        A --> P[数据工程]
-        A --> K[后训练入门]
-        K --> L[RL 入门]
-        I --> M[系统设计方法]
-        J --> M
-    end
-    core --> T1[training<br/>后训练与 Agentic RL]
-    core --> T2[harness<br/>Runtime 与 Harness]
-    core --> T3[evaluation<br/>Agent 评测]
-    core --> T4[inference<br/>推理与部署]
-```
+![知识地图：通用层 16 章合计 2840 分钟，01 LLM 与 Transformer 基础是起点，往下分出 15 GPU 与性能、02 Agent 架构、16 数据工程、11 后训练入门四条线，11 之后接 12 RL 入门；02 Agent 架构再分出 03 Prompt、04 工具与 MCP、05 规划推理、06 记忆、07 RAG 搜索、08 多 Agent、09 评测、10 安全八章，07 之后接 14 Embedding，09 评测和 10 安全汇到 13 系统设计；每个框标出阅读顺序和分钟数。通用层之下是四个垂类方向：training 10 章 31.2 小时、harness 8 章 22.9 小时、evaluation 6 章 16 小时、inference 8 章 22 小时，并标出各自的前置章节](assets/roadmap.svg)
 
 ## 阅读顺序
 
@@ -45,13 +21,13 @@ flowchart TB
 | 5 | [04 工具调用、MCP 与 Skills](core/04-tool-use-mcp/README.md) | 165 |
 | 6 | [05 规划与推理](core/05-planning-reasoning/README.md) | 170 |
 | 7 | [06 记忆系统](core/06-memory/README.md) | 160 |
-| 8 | [07 RAG、搜索与 Deep Research](core/07-rag-search/README.md) | 200 |
+| 8 | [07 RAG、搜索与 Deep Research](core/07-rag-search/README.md) | 225 |
 | 9 | [14 Embedding 与向量检索基础](core/14-embedding-retrieval/README.md) | 150 |
 | 10 | [08 多 Agent 系统](core/08-multi-agent/README.md) | 150 |
 | 11 | [09 评测与 Benchmark](core/09-evaluation/README.md) | 150 |
 | 12 | [10 安全与可靠性](core/10-safety-reliability/README.md) | 150 |
 | 13 | [16 数据工程：清洗、去重、去污染与标注质量](core/16-data-engineering/README.md) | 180 |
-| 14 | [11 后训练入门：SFT 与偏好优化](core/11-post-training-basics/README.md) | 190 |
+| 14 | [11 后训练入门：SFT 与偏好优化](core/11-post-training-basics/README.md) | 195 |
 | 15 | [12 强化学习入门：从策略梯度到 PPO](core/12-rl-basics/README.md) | 200 |
 | 16 | [13 Agent 系统设计方法](core/13-system-design/README.md) | 190 |
 

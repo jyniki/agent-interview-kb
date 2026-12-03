@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="812" viewBox="0 0 960 812" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>长尾轨迹拖慢同步 RL：部分 rollout 和完全异步</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker></defs>
+<rect x="1" y="1" width="958" height="810" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="810" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<rect x="24" y="126" width="448" height="228" rx="12" fill="rgba(136,19,55,0.06)" stroke="#fb7185" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="148" fill="#fb7185" font-size="13" font-weight="600" text-anchor="start">同步：一步要等最慢的一条</text>
+<line x1="428" y1="158" x2="428" y2="300" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4,4"/>
+<rect x="488" y="126" width="448" height="228" rx="12" fill="rgba(120,53,15,0.06)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="502" y="148" fill="#fbbf24" font-size="13" font-weight="600" text-anchor="start">部分 rollout：固定预算，没写完的下轮接着写</text>
+<line x1="702" y1="158" x2="702" y2="300" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="4,4"/>
+<line x1="892" y1="158" x2="892" y2="300" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="4,4"/>
+<rect x="24" y="378" width="912" height="196" rx="12" fill="rgba(6,78,59,0.06)" stroke="#34d399" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="400" fill="#34d399" font-size="13" font-weight="600" text-anchor="start">AReaL：生成和训练完全解耦</text>
+<path d="M 294 468 L 342 468" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 594 468 L 642 468" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 780 516 L 780 548 L 169 548 L 169 518" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah2)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">长尾轨迹拖慢同步 RL：部分 rollout 和完全异步</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">同步时一批要等最慢的一条；部分 rollout 把长轨迹切到下一轮接着写；</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">AReaL 把生成和训练拆开，用限流管滞后、用解耦 PPO 修正旧策略的样本</text>
+<rect x="48" y="164" width="380" height="14" rx="3" fill="rgba(100,116,139,0.18)" stroke="#64748b"/>
+<rect x="48" y="164" width="133.0" height="14" rx="3" fill="#34d399" stroke="none"/>
+<rect x="48" y="186" width="380" height="14" rx="3" fill="rgba(100,116,139,0.18)" stroke="#64748b"/>
+<rect x="48" y="186" width="342.0" height="14" rx="3" fill="#34d399" stroke="none"/>
+<rect x="48" y="208" width="380" height="14" rx="3" fill="rgba(100,116,139,0.18)" stroke="#64748b"/>
+<rect x="48" y="208" width="76.0" height="14" rx="3" fill="#34d399" stroke="none"/>
+<rect x="48" y="230" width="380" height="14" rx="3" fill="rgba(100,116,139,0.18)" stroke="#64748b"/>
+<rect x="48" y="230" width="209.0" height="14" rx="3" fill="#34d399" stroke="none"/>
+<rect x="48" y="252" width="380" height="14" rx="3" fill="rgba(100,116,139,0.18)" stroke="#64748b"/>
+<rect x="48" y="252" width="380.0" height="14" rx="3" fill="#34d399" stroke="none"/>
+<rect x="48" y="274" width="380" height="14" rx="3" fill="rgba(100,116,139,0.18)" stroke="#64748b"/>
+<rect x="48" y="274" width="114.0" height="14" rx="3" fill="#34d399" stroke="none"/>
+<rect x="393.0" y="286.0" width="70.0" height="20" rx="4" fill="#020617"/>
+<text x="428" y="300" fill="#fb7185" font-size="12" font-weight="400" text-anchor="middle">这时才更新</text>
+<text x="44" y="328" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">n = 64：槽位占用率 21.0%（1/H_64 = 1/4.74）</text>
+<text x="44" y="348" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">对数正态 σ = 1：14.2%；灰色是空等</text>
+<rect x="513" y="164" width="93.0" height="14" rx="3" fill="#22d3ee" stroke="none"/>
+<rect x="608.0" y="164" width="93.0" height="14" rx="3" fill="#22d3ee" stroke="none"/>
+<rect x="703" y="164" width="112.0" height="14" rx="3" fill="#a78bfa" stroke="none"/>
+<rect x="513" y="186" width="188" height="14" rx="3" fill="#22d3ee" stroke="none"/>
+<rect x="703" y="186" width="169.0" height="14" rx="3" fill="#a78bfa" stroke="none"/>
+<rect x="513" y="208" width="55.0" height="14" rx="3" fill="#22d3ee" stroke="none"/>
+<rect x="570.0" y="208" width="93.0" height="14" rx="3" fill="#22d3ee" stroke="none"/>
+<rect x="665.0" y="208" width="36.0" height="14" rx="3" fill="#22d3ee" stroke="none"/>
+<rect x="703" y="208" width="74.0" height="14" rx="3" fill="#a78bfa" stroke="none"/>
+<rect x="513" y="230" width="131.0" height="14" rx="3" fill="#22d3ee" stroke="none"/>
+<rect x="646.0" y="230" width="55.0" height="14" rx="3" fill="#22d3ee" stroke="none"/>
+<rect x="703" y="230" width="188" height="14" rx="3" fill="#a78bfa" stroke="none"/>
+<rect x="513" y="252" width="188" height="14" rx="3" fill="#22d3ee" stroke="none"/>
+<rect x="703" y="252" width="93.0" height="14" rx="3" fill="#a78bfa" stroke="none"/>
+<rect x="798.0" y="252" width="93.0" height="14" rx="3" fill="#a78bfa" stroke="none"/>
+<rect x="513" y="274" width="83.5" height="14" rx="3" fill="#22d3ee" stroke="none"/>
+<rect x="598.5" y="274" width="102.5" height="14" rx="3" fill="#22d3ee" stroke="none"/>
+<rect x="703" y="274" width="131.0" height="14" rx="3" fill="#a78bfa" stroke="none"/>
+<rect x="632.2" y="286.0" width="139.6" height="20" rx="4" fill="#020617"/>
+<text x="702" y="300" fill="#fbbf24" font-size="12" font-weight="400" text-anchor="middle">第 1 轮预算用完，更新</text>
+<text x="508" y="328" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">预算 500：吞吐是同步的 4.76 倍，79% 的轨迹跨多个版本</text>
+<text x="508" y="348" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">预算 2000：4.75 倍，43%；青、紫是两个策略版本</text>
+<rect x="295.0" y="382.0" width="449.2" height="20" rx="4" fill="#020617"/>
+<text x="300" y="396" fill="#34d399" font-size="12" font-weight="400" text-anchor="start">提交请求前要求 ⌊(N_r − 1) / B⌋ ≤ i + η；默认代码 η = 4，数学 η = 8</text>
+<rect x="44" y="420" width="250" height="96" rx="8" fill="#0f172a"/>
+<rect x="44" y="420" width="250" height="96" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="169.0" y="444.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">Rollout worker</text>
+<text x="169.0" y="464.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">持续生成</text>
+<text x="169.0" y="483.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">新权重到达：中断，丢弃旧 KV，</text>
+<text x="169.0" y="502.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">用新权重重算后接着解码</text>
+<rect x="344" y="420" width="250" height="96" rx="8" fill="#0f172a"/>
+<rect x="344" y="420" width="250" height="96" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="469.0" y="444.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">回放缓冲</text>
+<text x="469.0" y="464.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">逐 token 记采样时的 log 概率</text>
+<text x="469.0" y="483.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">和策略版本；每条只用一次</text>
+<text x="469.0" y="502.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">凑满 B 条，优先用较早的</text>
+<rect x="644" y="420" width="272" height="96" rx="8" fill="#0f172a"/>
+<rect x="644" y="420" width="272" height="96" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="780.0" y="444.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">Trainer：解耦 PPO</text>
+<text x="780.0" y="464.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">(π_prox / π_behav) × clip(u_t)</text>
+<text x="780.0" y="483.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">u_t = π_θ / π_prox</text>
+<text x="780.0" y="502.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">clip 中心是更新前的参数</text>
+<rect x="411.4" y="534.0" width="125.2" height="20" rx="4" fill="#020617"/>
+<text x="474" y="548" fill="#34d399" font-size="12" font-weight="400" text-anchor="middle">新权重，版本 i + 1</text>
+<text x="24" y="610" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">AReaL 式限流的模拟：每步耗时随 η 下降，到 4 以后停在生成吞吐的上限（约 500）</text>
+<text x="110" y="634" fill="#64748b" font-size="12" font-weight="400" text-anchor="start">每步耗时（任意时间单位）</text>
+<text x="790" y="634" fill="#64748b" font-size="12" font-weight="400" text-anchor="start">滞后均值</text>
+<text x="28" y="661" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">η = 0</text>
+<rect x="110" y="648" width="600.0" height="16" rx="3" fill="#fb7185" stroke="none"/>
+<text x="718.0" y="661" fill="white" font-size="12" font-weight="400" text-anchor="start">3677</text>
+<text x="790" y="661" fill="white" font-size="12" font-weight="400" text-anchor="start">0</text>
+<text x="28" y="687" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">η = 1</text>
+<rect x="110" y="674" width="135.6" height="16" rx="3" fill="#34d399" stroke="none"/>
+<text x="253.6" y="687" fill="white" font-size="12" font-weight="400" text-anchor="start">831</text>
+<text x="790" y="687" fill="white" font-size="12" font-weight="400" text-anchor="start">0.99</text>
+<text x="28" y="713" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">η = 2</text>
+<rect x="110" y="700" width="87.0" height="16" rx="3" fill="#34d399" stroke="none"/>
+<text x="205.0" y="713" fill="white" font-size="12" font-weight="400" text-anchor="start">533</text>
+<text x="790" y="713" fill="white" font-size="12" font-weight="400" text-anchor="start">1.98</text>
+<text x="28" y="739" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">η = 4</text>
+<rect x="110" y="726" width="82.6" height="16" rx="3" fill="#34d399" stroke="none"/>
+<text x="200.6" y="739" fill="white" font-size="12" font-weight="400" text-anchor="start">506</text>
+<text x="790" y="739" fill="white" font-size="12" font-weight="400" text-anchor="start">2.58</text>
+<text x="28" y="765" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">η = 8</text>
+<rect x="110" y="752" width="82.6" height="16" rx="3" fill="#34d399" stroke="none"/>
+<text x="200.6" y="765" fill="white" font-size="12" font-weight="400" text-anchor="start">506</text>
+<text x="790" y="765" fill="white" font-size="12" font-weight="400" text-anchor="start">2.57</text>
+<text x="28" y="790" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">η = 4 时仍有 13.7% 的样本实际滞后超过 4：限流只管提交，慢轨迹进训练晚 · 玩具模拟，数字只说明趋势</text>
+</svg>

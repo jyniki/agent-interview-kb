@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="800" viewBox="0 0 960 800" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>τ-bench：Agent 夹在模拟用户和数据库之间，终态比对判对错</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fbbf24"/></marker></defs>
+<rect x="1" y="1" width="958" height="798" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="798" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 262 176 L 360 176" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-start="url(#ah0s)" marker-end="url(#ah0)"/>
+<path d="M 600 176 L 698 176" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-start="url(#ah1s)" marker-end="url(#ah1)"/>
+<path d="M 480 276 L 480 254" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah2)"/>
+<rect x="24" y="350" width="912" height="212" rx="12" fill="rgba(6,78,59,0.06)" stroke="#34d399" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="372" fill="#34d399" font-size="13" font-weight="600" text-anchor="start">判定：r = r_action × r_output ∈ {0, 1}</text>
+<path d="M 304 426 L 330 426 L 330 456 L 358 456" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 304 510 L 330 510 L 330 480 L 358 480" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah1)"/>
+<line x1="70" y1="620" x2="70" y2="740" stroke="#64748b" stroke-width="1"/>
+<line x1="70" y1="740" x2="490" y2="740" stroke="#64748b" stroke-width="1"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">τ-bench：Agent 夹在模拟用户和数据库之间，终态比对判对错</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">Agent 一边和 LM 模拟的用户对话收集信息，一边调用 API 读写数据库，还要遵守政策；</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">对话结束后，终态数据库和重放标注动作得到的目标库比哈希，再查回复里有没有必需信息</text>
+<rect x="24" y="132" width="236" height="120" rx="8" fill="#0f172a"/>
+<rect x="24" y="132" width="236" height="120" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="142.0" y="158.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">模拟用户</text>
+<text x="142.0" y="178.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">gpt-4-0613，温度 1.0</text>
+<text x="142.0" y="197.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">系统提示里有任务指令</text>
+<text x="142.0" y="216.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">看不到 Agent 和 API 的交互</text>
+<text x="142.0" y="235.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">说 ###STOP### 结束</text>
+<rect x="362" y="132" width="236" height="120" rx="8" fill="#0f172a"/>
+<rect x="362" y="132" width="236" height="120" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="480.0" y="167.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">Agent</text>
+<text x="480.0" y="187.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">系统提示是领域政策</text>
+<text x="480.0" y="206.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">温度 0.0，最多 30 个动作</text>
+<text x="480.0" y="225.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">每轮：回复用户或调一个工具</text>
+<rect x="700" y="132" width="236" height="120" rx="8" fill="#0f172a"/>
+<rect x="700" y="132" width="236" height="120" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="818.0" y="167.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">数据库 + API</text>
+<text x="818.0" y="187.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">JSON 库，对双方都隐藏</text>
+<text x="818.0" y="206.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">Python 函数，确定性转移</text>
+<text x="818.0" y="225.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">有的政策 API 查，有的不查</text>
+<rect x="294.0" y="162.0" width="34.0" height="20" rx="4" fill="#020617"/>
+<text x="311" y="176" fill="#22d3ee" font-size="12" font-weight="400" text-anchor="middle">对话</text>
+<rect x="617.6" y="162.0" width="62.8" height="20" rx="4" fill="#020617"/>
+<text x="649" y="176" fill="#a78bfa" font-size="12" font-weight="400" text-anchor="middle">API 调用</text>
+<rect x="362" y="276" width="236" height="48" rx="8" fill="#0f172a"/>
+<rect x="362" y="276" width="236" height="48" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="480.0" y="294.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">政策（Markdown）</text>
+<text x="480.0" y="314.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">写库前必须得到用户明确确认</text>
+<rect x="44" y="390" width="260" height="72" rx="8" fill="#0f172a"/>
+<rect x="44" y="390" width="260" height="72" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="174.0" y="420.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">Agent 跑完的库</text>
+<text x="174.0" y="440.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">按键排序后取 SHA-256</text>
+<rect x="44" y="474" width="260" height="72" rx="8" fill="#0f172a"/>
+<rect x="44" y="474" width="260" height="72" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="174.0" y="504.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">初始库 + 重放标注写动作</text>
+<text x="174.0" y="524.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">得到唯一的目标库</text>
+<rect x="360" y="432" width="220" height="72" rx="8" fill="#0f172a"/>
+<rect x="360" y="432" width="220" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="470.0" y="453.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">r_action</text>
+<text x="470.0" y="473.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">两个哈希相等才是 1</text>
+<text x="470.0" y="492.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">一个字段不同就是 0</text>
+<rect x="636" y="390" width="280" height="72" rx="8" fill="#0f172a"/>
+<rect x="636" y="390" width="280" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="776.0" y="411.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">r_output</text>
+<text x="776.0" y="431.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">必需输出要出现在回复里</text>
+<text x="776.0" y="450.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">子串匹配，先去掉逗号</text>
+<rect x="636" y="474" width="280" height="72" rx="8" fill="#0f172a"/>
+<rect x="636" y="474" width="280" height="72" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="776.0" y="495.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">必要不充分</text>
+<text x="776.0" y="515.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">没征求确认就退货，照样 r = 1</text>
+<text x="776.0" y="534.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">读操作、被拒的写不影响终态</text>
+<text x="24" y="600" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">pass^k：k 次全成功的概率；每题跑 n 次、成功 c 次时无偏估计是 C(c, k) / C(n, k)</text>
+<text x="70.0" y="756" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="middle">1</text>
+<text x="130.0" y="756" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="middle">2</text>
+<text x="190.0" y="756" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="middle">3</text>
+<text x="250.0" y="756" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="middle">4</text>
+<text x="310.0" y="756" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="middle">5</text>
+<text x="370.0" y="756" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="middle">6</text>
+<text x="430.0" y="756" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="middle">7</text>
+<text x="490.0" y="756" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="middle">8</text>
+<text x="280.0" y="774" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">k</text>
+<polyline points="70.0,651.5 130.0,633.9 190.0,627.3 250.0,624.1 310.0,622.4 370.0,621.4 430.0,620.8 490.0,620.5" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="5,4"/>
+<polyline points="70.0,651.5 130.0,669.1 190.0,680.2 250.0,687.9 310.0,693.7 370.0,698.4 430.0,702.2 490.0,705.4" fill="none" stroke="#fb7185" stroke-width="2"/>
+<text x="498" y="634" fill="#22d3ee" font-size="12" font-weight="400" text-anchor="start">pass@k</text>
+<text x="498" y="700" fill="#fb7185" font-size="12" font-weight="400" text-anchor="start">pass^k</text>
+<text x="62" y="624" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="end">1</text>
+<text x="62" y="740" fill="#94a3b8" font-size="11" font-weight="400" text-anchor="end">0</text>
+<text x="580" y="632" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">k = 1 时两者都等于 c/n</text>
+<text x="580" y="652" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">pass^k 随 k 单调降，pass@k 单调升</text>
+<text x="580" y="672" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">客服只有一次服务机会，看 pass^k</text>
+<text x="580" y="692" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">代码有测试可挑，看 pass@k</text>
+<text x="580" y="712" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">报 pass^8 每题至少跑 8 次</text>
+<text x="580" y="732" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">曲线只示意形状，不是论文数据</text>
+</svg>

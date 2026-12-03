@@ -745,6 +745,10 @@ h_L = h_0 + Σ_{l=1..L} Sublayer_l(LN(h_{l−1}))
 
 现在的主流开源模型（Llama、Qwen 等）都用 Pre-LN，归一化层换成 RMSNorm。Hugging Face 的 Llama 实现里，每层有 `input_layernorm`（注意力前）和 `post_attention_layernorm`（FFN 前），两个都作用在子层输入上，名字里的 post 指“注意力之后”，不是 Post-LN。
 
+下图用 Llama 3 8B 的配置把一个块展开（数字的推导见 5.5 节和第 9 节）：
+
+![Llama 3 8B 解码器一层的数据流：输入经 128,256 × 4096 的嵌入进入 32 个相同的块；每块是 Pre-LN 结构，残差流形状始终为 T × 4096，先经 RMSNorm、Q/K/V 投影（Q 32 头、K/V 8 头，每头 128 维）、带 RoPE 和因果 mask 的注意力和 W_O 加回残差，再经 RMSNorm、gate/up 投影展宽到 14336、SiLU 门控和 W_down 加回残差；注意力每层 2.5d²、FFN 10.5d²，最后经 RMSNorm 和输出头得到 logits](assets/transformer-layer.svg)
+
 ### 5.2 RMSNorm
 
 LayerNorm 对每个 token 的 d 维向量减均值、除标准差，再乘增益 g、加偏置 b：
