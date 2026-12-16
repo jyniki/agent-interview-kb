@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="452" viewBox="0 0 960 452" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>模拟面试  /  先答完，再看哪一题需要重讲</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern></defs>
+<rect x="1" y="1" width="958" height="450" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="450" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">模拟面试  /  先答完，再看哪一题需要重讲</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">教学示例    harness 方向    ·    题面节选    ·    成绩由演示者录入</text>
+<text x="923" y="65" fill="#22d3ee" font-size="32" font-weight="700" text-anchor="end">4 / 8 分</text>
+<rect x="30" y="100" width="900" height="52" rx="9" fill="#0f172a" stroke="none"/>
+<text x="48" y="133" fill="#94a3b8" font-size="16" font-weight="400" text-anchor="start">harness-events-001</text>
+<text x="275" y="133" fill="white" font-size="18" font-weight="600" text-anchor="start">重连后按钮重复，后台也执行了两次吗？</text>
+<text x="910" y="133" fill="#fbbf24" font-size="19" font-weight="700" text-anchor="end">1 / 2</text>
+<rect x="30" y="163" width="900" height="52" rx="9" fill="#0f172a" stroke="none"/>
+<text x="48" y="196" fill="#94a3b8" font-size="16" font-weight="400" text-anchor="start">harness-events-002</text>
+<text x="275" y="196" fill="white" font-size="18" font-weight="600" text-anchor="start">输出已是合法 JSON，能执行工具了吗？</text>
+<text x="910" y="196" fill="#34d399" font-size="19" font-weight="700" text-anchor="end">2 / 2</text>
+<rect x="30" y="226" width="900" height="52" rx="9" fill="#0f172a" stroke="#fb7185"/>
+<text x="48" y="259" fill="#94a3b8" font-size="16" font-weight="400" text-anchor="start">core-agent-006</text>
+<text x="275" y="259" fill="white" font-size="18" font-weight="600" text-anchor="start">企业知识库问答，怎样选择架构？</text>
+<text x="910" y="259" fill="#fb7185" font-size="19" font-weight="700" text-anchor="end">0 / 2</text>
+<rect x="30" y="289" width="900" height="52" rx="9" fill="#0f172a" stroke="none"/>
+<text x="48" y="322" fill="#94a3b8" font-size="16" font-weight="400" text-anchor="start">core-agent-005</text>
+<text x="275" y="322" fill="white" font-size="18" font-weight="600" text-anchor="start">模型决定下一步，有哪些代价？</text>
+<text x="910" y="322" fill="#fbbf24" font-size="19" font-weight="700" text-anchor="end">1 / 2</text>
+<text x="32" y="391" fill="#fb7185" font-size="18" font-weight="700" text-anchor="start">重答第三题</text>
+<text x="166" y="391" fill="white" font-size="18" font-weight="400" text-anchor="start">先给出单次检索的方案。若制度相互引用，什么时候才需要追加查询？</text>
+</svg>

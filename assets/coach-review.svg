@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="424" viewBox="0 0 960 424" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>错题复习  /  下一次什么时候再答？</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb7185"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb7185"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker></defs>
+<rect x="1" y="1" width="958" height="422" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="422" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 296 264 L 346 264" fill="none" stroke="#fb7185" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 612 264 L 662 264" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#ah1)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">错题复习  /  下一次什么时候再答？</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">教学示例    harness-jobs-002    ·    手动记录两次独立作答</text>
+<text x="32" y="120" fill="white" font-size="21" font-weight="600" text-anchor="start">任务总限时 180 秒，已用 110 秒，还要留 35 秒验收。</text>
+<text x="32" y="159" fill="white" font-size="21" font-weight="600" text-anchor="start">生成过程最多还能用多久？</text>
+<rect x="32" y="204" width="264" height="120" rx="8" fill="#0f172a"/>
+<rect x="32" y="204" width="264" height="120" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="164.0" y="247.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">12/16   首次作答</text>
+<text x="164.0" y="271.1" fill="white" font-size="16" font-weight="400" text-anchor="middle">漏掉验收时间</text>
+<text x="164.0" y="294.1" fill="white" font-size="16" font-weight="400" text-anchor="middle">记录 0 分</text>
+<rect x="348" y="204" width="264" height="120" rx="8" fill="#0f172a"/>
+<rect x="348" y="204" width="264" height="120" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="480.0" y="247.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">12/17   再次作答</text>
+<text x="480.0" y="271.1" fill="white" font-size="16" font-weight="400" text-anchor="middle">到期原因：上次 0 分</text>
+<text x="480.0" y="294.1" fill="white" font-size="16" font-weight="400" text-anchor="middle">独立答对，记录 2 分</text>
+<rect x="664" y="204" width="264" height="120" rx="8" fill="#0f172a"/>
+<rect x="664" y="204" width="264" height="120" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="796.0" y="247.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">12/19   下次复习</text>
+<text x="796.0" y="271.1" fill="white" font-size="16" font-weight="400" text-anchor="middle">再追问一步</text>
+<text x="796.0" y="294.1" fill="white" font-size="16" font-weight="400" text-anchor="middle">超时等于任务取消吗？</text>
+<text x="32" y="383" fill="#34d399" font-size="18" font-weight="700" text-anchor="start">复盘</text>
+<text x="112" y="383" fill="white" font-size="18" font-weight="400" text-anchor="start">180 − 110 − 35 = 35 秒。本地停止等待时，远端仍可能继续执行。</text>
+</svg>

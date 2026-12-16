@@ -132,6 +132,90 @@ def improvement() -> str:
     return s.render()
 
 
+@fig("coach-plan", "/")
+def coach_plan() -> str:
+    s = SVG(960, 438, "学习计划  /  每天一小时，今天从哪里读起？",
+            "教学示例    harness 方向    ·    每天 60 分钟    ·    周日只复习")
+    s.text(32, 113, "Agent 架构与设计模式", size=23, weight=700)
+    s.text(928, 113, "160 分钟，分 5 天学完", size=19, fill=CY, anchor="end")
+    for i, date in enumerate(("12/16", "12/17", "12/18", "12/19", "12/20", "12/21")):
+        x = 32 + i * 152
+        s.text(x + 68, 168, date, size=17, anchor="middle", fill=MUTED)
+        if i == 4:
+            s.box(x, 189, 136, 108, "复习日", kind="gen", size=18)
+        elif i == 5:
+            s.box(x, 189, 136, 47, "下一章 20", kind="data", size=16)
+            s.box(x, 250, 136, 47, "本章 16", kind="front", size=16)
+        else:
+            s.box(x, 189, 136, 108, "36 分钟", kind="front", size=19)
+    s.line(32, 335, 928, 335)
+    s.text(32, 383, "下一步", size=18, weight=700, fill=G)
+    s.text(138, 383, "用 today 查看今天分到的阅读时间，整章学完再用 learned 标记。", size=18)
+    return s.render()
+
+
+@fig("coach-review", "/")
+def coach_review() -> str:
+    s = SVG(960, 424, "错题复习  /  下一次什么时候再答？",
+            "教学示例    harness-jobs-002    ·    手动记录两次独立作答")
+    s.text(32, 120, "任务总限时 180 秒，已用 110 秒，还要留 35 秒验收。", size=21, weight=600)
+    s.text(32, 159, "生成过程最多还能用多久？", size=21, weight=600)
+    for i, (title, sub, kind) in enumerate([
+            ("12/16   首次作答", ["漏掉验收时间", "记录 0 分"], "sec"),
+            ("12/17   再次作答", ["到期原因：上次 0 分", "独立答对，记录 2 分"], "back"),
+            ("12/19   下次复习", ["再追问一步", "超时等于任务取消吗？"], "cloud")]):
+        x = 32 + 316 * i
+        s.box(x, 204, 264, 120, title, sub, kind=kind, size=19, sub_size=16, sub_fill="white")
+        if i < 2:
+            s.arrow([(x + 264, 264), (x + 314, 264)], color=C[kind][1], width=2)
+    s.text(32, 383, "复盘", size=18, weight=700, fill=G)
+    s.text(112, 383, "180 − 110 − 35 = 35 秒。本地停止等待时，远端仍可能继续执行。", size=18)
+    return s.render()
+
+
+@fig("coach-mock", "/")
+def coach_mock() -> str:
+    s = SVG(960, 452, "模拟面试  /  先答完，再看哪一题需要重讲",
+            "教学示例    harness 方向    ·    题面节选    ·    成绩由演示者录入")
+    s.text(923, 65, "4 / 8 分", size=32, weight=700, fill=CY, anchor="end")
+    for i, (qid, question, score) in enumerate([
+            ("harness-events-001", "重连后按钮重复，后台也执行了两次吗？", 1),
+            ("harness-events-002", "输出已是合法 JSON，能执行工具了吗？", 2),
+            ("core-agent-006", "企业知识库问答，怎样选择架构？", 0),
+            ("core-agent-005", "模型决定下一步，有哪些代价？", 1)]):
+        y = 100 + 63 * i
+        color = (R, Y, G)[score]
+        s.rect(30, y, 900, 52, PANEL, stroke=R if score == 0 else "none", rx=9)
+        s.text(48, y + 33, qid, size=16, fill=MUTED)
+        s.text(275, y + 33, question, size=18, weight=600)
+        s.text(910, y + 33, f"{score} / 2", size=19, weight=700, fill=color, anchor="end")
+    s.text(32, 391, "重答第三题", size=18, weight=700, fill=R)
+    s.text(166, 391, "先给出单次检索的方案。若制度相互引用，什么时候才需要追加查询？", size=18)
+    return s.render()
+
+
+@fig("coach-project", "/")
+def coach_project() -> str:
+    s = SVG(960, 462, "项目追问  /  检索命中后，模型看到了证据吗？",
+            "虚构项目    产品手册问答    ·    chain-rag-01    ·    四层追问节选")
+    s.box(30, 99, 270, 297, "前十命中率", ["32 / 40 = 80%", "", "每题一条必要证据", "按文本块编号追踪"],
+          kind="data", size=22, sub_size=18, sub_fill="white")
+    for i, (stage, prompt) in enumerate([
+            ("链路", "关键词和向量检索的结果怎样合并？"),
+            ("指标", "命中率的分母是什么？怎样判断答对？"),
+            ("归因", "证据在哪一步被丢掉，或没有被采用？"),
+            ("取舍", "保留两路检索比只用一路多解决了哪些问题？")]):
+        y = 125 + 81 * i
+        if i < 3:
+            s.line(364, y + 19, 364, y + 62, color=DIM, width=2)
+        s.circle(364, y, 19, CY)
+        s.text(364, y + 6, str(i + 1), size=17, weight=700, fill=BG, anchor="middle")
+        s.text(404, y + 6, stage, size=19, fill=CY, weight=700)
+        s.text(474, y + 6, prompt, size=18)
+    s.text(32, 431, "先画出从手册到模型输入的路径，标出自己负责的一段。每答完一层，再看下一问。", size=17)
+    return s.render()
+
+
 @fig("coach-dataflow", "/")
 def coach_dataflow() -> str:
     s = SVG(960, 540, "interview-coach 的数据流",

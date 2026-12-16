@@ -1,6 +1,8 @@
 # 学习教练使用指南
 
-[返回知识库](../../README.md) · [模拟面试示例](../../kb/method/04-mock-and-debrief.md) · [项目追问](../../kb/method/project-chains.md)
+[返回知识库](../../README.md) · [个性化计划](#安排每天的学习) · [错题复习](#复习昨天的错题) · [模拟面试](#完成一场模拟面试) · [项目追问](#项目深挖)
+
+以下演示用虚构数据运行教练脚本。配图节选了实际排期、题目、复习日期和成绩汇总。若只想试答，直接打开[四关练习](../../kb/first-practice.md)即可。
 
 ## 安装
 
@@ -49,24 +51,60 @@ python3 skills/interview-coach/scripts/coach.py show harness-ctx-004
 python3 skills/interview-coach/scripts/coach.py show harness-ctx-004 --answer
 ```
 
-如果想持续复习，首次使用时设置方向和每天可用的分钟数。下例以训练为主、评测为辅，也可选 `harness` 或 `inference`。已有计划的读者可以直接运行 `today`。
+## 安排每天的学习
+
+如果每天只有 60 分钟，今天能读多少？下面选运行时工程 `harness` 为主方向，周日只复习。首次使用时运行 `init`，已有计划可直接运行 `today`。
 
 ```bash
-python3 skills/interview-coach/scripts/coach.py init --tracks training,evaluation --daily-minutes 90
+python3 skills/interview-coach/scripts/coach.py init --tracks harness --daily-minutes 60
 python3 skills/interview-coach/scripts/coach.py plan
 python3 skills/interview-coach/scripts/coach.py today
 ```
 
-使用脚本时由你自己打分。若刚才答出了重复预约的风险，却没说清何时能安全重试，可以记 1 分。完整独立回答记 2 分，看过答案后才会记 0 分。用到提示时加 `--assisted`。
+以 2026 年 12 月 16 日开始的计划为例。首章[《Agent 架构与设计模式》](../../kb/domains/runtime/agent-architecture/README.md)预计 160 分钟。12 月 16–19 日每天分配 36 分钟，20 日只复习，21 日读完剩下的 16 分钟，再用 20 分钟开始下一章。首章共占 5 个学习日。
+
+![计划示例。四天各读 36 分钟，周日复习，下一个学习日用 16 分钟完成首章并开始下一章。](../../assets/coach-plan.svg)
+
+面试日期确定后，在 `init` 末尾加 `--interview YYYY-MM-DD`。已有画像可用 `profile set` 调整，再运行 `plan`。学完整章后用 `learned core/02` 把该章题目加入复习队列，再用 `next --chapter core/02` 抽题。
+
+## 复习昨天的错题
+
+在 12 月 16 日的阅读任务之外，另选一道[长任务超时题](../../kb/domains/services/durable-jobs/questions.md#harness-jobs-002-总限时-180-秒已花-110-秒还要留-35-秒验收能再跑一次-90-秒生成吗)。任务总限时 180 秒，已经用了 110 秒，必须给验收留下 35 秒。第二次生成还能用 90 秒吗？
+
+先口述，再展开评分依据。只使用脚本时由你自己录分。下例假设第一次没有给验收留出时间，记 0 分。
 
 ```bash
-python3 skills/interview-coach/scripts/coach.py record harness-ctx-004 1
-python3 skills/interview-coach/scripts/coach.py stats
+python3 skills/interview-coach/scripts/coach.py show harness-jobs-002 --answer
+python3 skills/interview-coach/scripts/coach.py record harness-jobs-002 0
 ```
 
-记分后会显示下次复习日期。记错可用 `undo harness-ctx-004` 撤销这道题最近一次作答。学完通用层第 2 章后，可用 `learned core/02` 将本章题目加入复习队列，用 `next --chapter core/02` 抽题。简写和完整章节 ID 共用同一份学习记录。面试日期已确定时，可在 `init` 末尾加 `--interview YYYY-MM-DD`，将日期替换为实际面试日。全部参数见 `python3 skills/interview-coach/scripts/coach.py --help`。
+![同一道超时题在 12 月 16 日记 0 分，17 日回到复习队列。第二次独立答对后，排到 19 日。](../../assets/coach-review.svg)
 
-### 项目深挖
+12 月 17 日，`today` 列出这道题，并注明“上次 0 分”。这次独立算出 `180 − 110 − 35 = 35` 秒，又说明了本地超时后远端可能仍在执行，记 2 分。脚本把下次复习排到 12 月 19 日。若只答出一部分，按[评分规则](references/scoring.md)记 1 分。得到提示时加 `--assisted`，记错可用 `undo harness-jobs-002` 撤销。
+
+## 完成一场模拟面试
+
+对教练说“给我四道运行时方向的题，一次问一道，全部答完再复盘”。自己练习时也可以在终端组卷。
+
+```bash
+python3 skills/interview-coach/scripts/coach.py mock --track harness -n 4 --json
+```
+
+这次演示使用另一份画像，已学 `harness/09`、`harness/10` 和 `core/02`。脚本先抽出两道事件协议题，再问两道架构题。第三题选用企业知识库问答。若答“安排三个 Agent 分工”，可以继续追问“查一条年假制度时，每个角色分别解决了什么问题？”
+
+![模拟面试四题依次得 1、2、0、1 分，总分 4/8。优先重答得 0 分的企业知识库架构题。](../../assets/coach-mock.svg)
+
+演示者按顺序录入 1、2、0、1 分，`mock-report` 汇总得到 4/8。下面以第一题为例。请替换成此次组卷返回的场次和题号，按实际回答填写得分。逐题记录完，再查汇总。
+
+```bash
+session=2026-12-16
+python3 skills/interview-coach/scripts/coach.py record harness-events-001 1 --mock "$session"
+python3 skills/interview-coach/scripts/coach.py mock-report --session "$session"
+```
+
+复盘时先重答第三题。给出一次检索即可回答的场景，再说明遇到制度互相引用时怎样判断是否需要继续查询。[完整复盘示例](../../kb/method/04-mock-and-debrief.md)展示了如何定位遗漏的条件。
+
+## 项目深挖
 
 先选一条[项目追问链](../../kb/method/project-chains.md)。例如，练检索时先说清楚检索链路、怎样评测和自己负责哪一段。教练根据回答逐层追问，复盘时指出第一个缺少证据的判断。
 
@@ -80,6 +118,10 @@ python3 "$coach" project set handbook --field 离线评测 --value '40 题中 32
 python3 "$coach" project set handbook --field 我的部分 --value '按文本块编号定位重排损失' --source interview --confirmed
 python3 "$coach" project drill handbook --group rag
 ```
+
+这份记录选中 `chain-rag-01`。40 道题中有 32 道在融合前十命中必要证据，命中率为 80%。它不能直接回答模型最终答对多少题。可以用下面 4 层问题练习怎样解释这个差别。
+
+![手册问答的四层追问，从混合检索链路、命中口径、失败归因一直问到双路检索的收益。](../../assets/coach-project.svg)
 
 [项目材料的使用与记录](references/project.md)说明如何选择性地使用简历或本地代码、更新字段和记录复盘。练习评分与复习间隔见[评分规则](references/scoring.md)。
 

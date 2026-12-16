@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="438" viewBox="0 0 960 438" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>学习计划  /  每天一小时，今天从哪里读起？</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern></defs>
+<rect x="1" y="1" width="958" height="436" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="436" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<line x1="32" y1="335" x2="928" y2="335" stroke="#64748b" stroke-width="1"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">学习计划  /  每天一小时，今天从哪里读起？</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">教学示例    harness 方向    ·    每天 60 分钟    ·    周日只复习</text>
+<text x="32" y="113" fill="white" font-size="23" font-weight="700" text-anchor="start">Agent 架构与设计模式</text>
+<text x="928" y="113" fill="#22d3ee" font-size="19" font-weight="400" text-anchor="end">160 分钟，分 5 天学完</text>
+<text x="100" y="168" fill="#94a3b8" font-size="17" font-weight="400" text-anchor="middle">12/16</text>
+<rect x="32" y="189" width="136" height="108" rx="8" fill="#0f172a"/>
+<rect x="32" y="189" width="136" height="108" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="100.0" y="249.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">36 分钟</text>
+<text x="252" y="168" fill="#94a3b8" font-size="17" font-weight="400" text-anchor="middle">12/17</text>
+<rect x="184" y="189" width="136" height="108" rx="8" fill="#0f172a"/>
+<rect x="184" y="189" width="136" height="108" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="252.0" y="249.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">36 分钟</text>
+<text x="404" y="168" fill="#94a3b8" font-size="17" font-weight="400" text-anchor="middle">12/18</text>
+<rect x="336" y="189" width="136" height="108" rx="8" fill="#0f172a"/>
+<rect x="336" y="189" width="136" height="108" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="404.0" y="249.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">36 分钟</text>
+<text x="556" y="168" fill="#94a3b8" font-size="17" font-weight="400" text-anchor="middle">12/19</text>
+<rect x="488" y="189" width="136" height="108" rx="8" fill="#0f172a"/>
+<rect x="488" y="189" width="136" height="108" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="556.0" y="249.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">36 分钟</text>
+<text x="708" y="168" fill="#94a3b8" font-size="17" font-weight="400" text-anchor="middle">12/20</text>
+<rect x="640" y="189" width="136" height="108" rx="8" fill="#0f172a"/>
+<rect x="640" y="189" width="136" height="108" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="708.0" y="248.8" fill="white" font-size="18" font-weight="600" text-anchor="middle">复习日</text>
+<text x="860" y="168" fill="#94a3b8" font-size="17" font-weight="400" text-anchor="middle">12/21</text>
+<rect x="792" y="189" width="136" height="47" rx="8" fill="#0f172a"/>
+<rect x="792" y="189" width="136" height="47" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="860.0" y="217.6" fill="white" font-size="16" font-weight="600" text-anchor="middle">下一章 20</text>
+<rect x="792" y="250" width="136" height="47" rx="8" fill="#0f172a"/>
+<rect x="792" y="250" width="136" height="47" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="860.0" y="278.6" fill="white" font-size="16" font-weight="600" text-anchor="middle">本章 16</text>
+<text x="32" y="383" fill="#34d399" font-size="18" font-weight="700" text-anchor="start">下一步</text>
+<text x="138" y="383" fill="white" font-size="18" font-weight="400" text-anchor="start">用 today 查看今天分到的阅读时间，整章学完再用 learned 标记。</text>
+</svg>
