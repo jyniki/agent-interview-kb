@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="800" viewBox="0 0 960 800" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>DPO：把 RLHF 的奖励建模和 RL 两步合成一个分类 loss</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#94a3b8"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#94a3b8"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fbbf24"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker></defs>
+<rect x="1" y="1" width="958" height="798" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="798" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<rect x="24" y="126" width="912" height="140" rx="12" fill="rgba(136,19,55,0.06)" stroke="#fb7185" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="148" fill="#fb7185" font-size="13" font-weight="600" text-anchor="start">RLHF：三步，PPO 阶段要同时维护多个模型、在线采样</text>
+<path d="M 208 206 L 246 206" fill="none" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 528 206 L 566 206" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah1)"/>
+<rect x="24" y="290" width="912" height="196" rx="12" fill="rgba(8,51,68,0.06)" stroke="#22d3ee" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="312" fill="#22d3ee" font-size="13" font-weight="600" text-anchor="start">推导：一个变量替换（第 4 节、附录 A.1）</text>
+<rect x="24" y="510" width="912" height="128" rx="12" fill="rgba(6,78,59,0.06)" stroke="#34d399" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="532" fill="#34d399" font-size="13" font-weight="600" text-anchor="start">DPO：一步，离线偏好数据上的监督学习</text>
+<path d="M 264 580 L 302 580" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 604 580 L 642 580" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah3)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">DPO：把 RLHF 的奖励建模和 RL 两步合成一个分类 loss</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">KL 约束奖励最大化的最优策略有闭式解，反过来把奖励写成 β·log(π/π_ref) + β·log Z；</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">代入 Bradley-Terry 后 Z(x) 上下约掉，偏好 loss 直接成为策略的 loss</text>
+<rect x="44" y="166" width="164" height="80" rx="8" fill="#0f172a"/>
+<rect x="44" y="166" width="164" height="80" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="126.0" y="200.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">SFT</text>
+<text x="126.0" y="220.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">得到 π^SFT</text>
+<rect x="248" y="166" width="280" height="80" rx="8" fill="#0f172a"/>
+<rect x="248" y="166" width="280" height="80" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="388.0" y="191.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">奖励模型 r_φ</text>
+<text x="388.0" y="211.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">偏好对上按 Bradley-Terry</text>
+<text x="388.0" y="230.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">最大似然训练（式 2）</text>
+<rect x="568" y="166" width="348" height="80" rx="8" fill="#0f172a"/>
+<rect x="568" y="166" width="348" height="80" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="742.0" y="191.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">PPO</text>
+<text x="742.0" y="211.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">最大化 r_φ − β·KL（式 3）</text>
+<text x="742.0" y="230.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">在线采样，对超参数敏感</text>
+<text x="44" y="346" fill="#22d3ee" font-size="13" font-weight="600" text-anchor="start">① 闭式最优解</text>
+<rect x="236" y="328" width="680" height="28" rx="6" fill="#0f172a" stroke="#64748b"/>
+<text x="250" y="347" fill="white" font-size="12" font-weight="400" text-anchor="start">π*(y|x) = π_ref · exp(r/β) / Z(x)</text>
+<text x="44" y="384" fill="#22d3ee" font-size="13" font-weight="600" text-anchor="start">② 取对数反解奖励</text>
+<rect x="236" y="366" width="680" height="28" rx="6" fill="#0f172a" stroke="#64748b"/>
+<text x="250" y="385" fill="white" font-size="12" font-weight="400" text-anchor="start">r = β·log(π*/π_ref) + β·log Z(x)</text>
+<text x="44" y="422" fill="#22d3ee" font-size="13" font-weight="600" text-anchor="start">③ 代入 Bradley-Terry</text>
+<rect x="236" y="404" width="680" height="28" rx="6" fill="#0f172a" stroke="#64748b"/>
+<text x="250" y="423" fill="white" font-size="12" font-weight="400" text-anchor="start">p(y_w ≻ y_l) = σ(r̂(y_w) − r̂(y_l))，Z(x) 约掉</text>
+<text x="44" y="460" fill="#22d3ee" font-size="13" font-weight="600" text-anchor="start">④ DPO loss（式 7）</text>
+<rect x="236" y="442" width="680" height="28" rx="6" fill="#0f172a" stroke="#64748b"/>
+<text x="250" y="461" fill="white" font-size="12" font-weight="400" text-anchor="start">−log σ(β·log π_θ(y_w)/π_ref(y_w) − β·log π_θ(y_l)/π_ref(y_l))</text>
+<rect x="44" y="546" width="220" height="72" rx="8" fill="#0f172a"/>
+<rect x="44" y="546" width="220" height="72" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="154.0" y="567.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">偏好数据 D</text>
+<text x="154.0" y="587.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">(x, y_w, y_l)</text>
+<text x="154.0" y="606.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">离线，不再采样</text>
+<rect x="304" y="546" width="300" height="72" rx="8" fill="#0f172a"/>
+<rect x="304" y="546" width="300" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="454.0" y="567.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">最小化 L_DPO</text>
+<text x="454.0" y="587.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">只要策略和冻结的参考模型</text>
+<text x="454.0" y="606.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">β 默认 0.1，学习率 1e-6</text>
+<rect x="644" y="546" width="272" height="72" rx="8" fill="#0f172a"/>
+<rect x="644" y="546" width="272" height="72" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="780.0" y="567.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">梯度权重 σ(r̂(y_l) − r̂(y_w))</text>
+<text x="780.0" y="587.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">排错多少就推多少</text>
+<text x="780.0" y="606.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">去掉它会退化成重复输出</text>
+<text x="24" y="674" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">论文报告的结果</text>
+<rect x="24" y="690" width="296" height="76" rx="8" fill="#0f172a"/>
+<rect x="24" y="690" width="296" height="76" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="172.0" y="713.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">IMDb 情感</text>
+<text x="172.0" y="733.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">所有 KL 水平上奖励最高</text>
+<text x="172.0" y="752.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">严格优于 PPO，也优于 PPO-GT</text>
+<rect x="332" y="690" width="296" height="76" rx="8" fill="#0f172a"/>
+<rect x="332" y="690" width="296" height="76" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="480.0" y="713.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">TL;DR 摘要</text>
+<text x="480.0" y="733.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">胜率约 61% 对 PPO 57%</text>
+<text x="480.0" y="752.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">人工评测 58% 胜过 PPO</text>
+<rect x="640" y="690" width="296" height="76" rx="8" fill="#0f172a"/>
+<rect x="640" y="690" width="296" height="76" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="788.0" y="713.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">Anthropic HH</text>
+<text x="788.0" y="733.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">唯一超过 chosen 的计算高效方法</text>
+<text x="788.0" y="752.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">与 Best of 128 相当或更好</text>
+</svg>

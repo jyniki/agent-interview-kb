@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="752" viewBox="0 0 960 752" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>Permission 管放不放行，Sandbox 管放行以后能碰到什么</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb7185"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb7185"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb923c"/></marker><marker id="ah4" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24"/></marker><marker id="ah4s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fbbf24"/></marker><marker id="ah5" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/></marker><marker id="ah5s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#64748b"/></marker></defs>
+<rect x="1" y="1" width="958" height="750" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="750" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 204 158 L 242 158" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 464 158 L 742 158" fill="none" stroke="#fb7185" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 420 190 L 420 254 L 518 254" fill="none" stroke="#fb7185" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 720 254 L 840 254 L 840 192" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 300 190 L 300 346" fill="none" stroke="#fb7185" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 560 286 L 560 346" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 640 348 L 640 288" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ah2)"/>
+<rect x="24" y="348" width="632" height="200" rx="12" fill="rgba(6,78,59,0.06)" stroke="#34d399" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="370" fill="#34d399" font-size="13" font-weight="600" text-anchor="start">Sandbox：执行时的围墙，限制对子进程同样生效</text>
+<path d="M 224 404 L 250 404" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 224 456 L 250 456" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 224 508 L 250 508" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 636 456 L 678 456" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 636 508 L 678 508" fill="none" stroke="#fb7185" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 196 634 L 208 634" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah4)"/>
+<path d="M 381 634 L 393 634" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah4)"/>
+<path d="M 566 634 L 578 634" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah4)"/>
+<path d="M 751 634 L 763 634" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah4)"/>
+<path d="M 24 688 L 936 688" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#ah5)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">Permission 管放不放行，Sandbox 管放行以后能碰到什么</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">Permission 匹配模型写出的调用文本，Sandbox 限制操作系统层面的实际访问；</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">前者减少误操作和确认提示，后者才是安全边界</text>
+<rect x="24" y="126" width="180" height="64" rx="8" fill="#0f172a"/>
+<rect x="24" y="126" width="180" height="64" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="114.0" y="153.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">模型提出动作</text>
+<text x="114.0" y="173.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">工具 + 参数</text>
+<rect x="244" y="126" width="220" height="64" rx="8" fill="#0f172a"/>
+<rect x="244" y="126" width="220" height="64" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="354.0" y="153.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">Permission</text>
+<text x="354.0" y="173.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">执行前按规则定级</text>
+<rect x="744" y="126" width="192" height="64" rx="8" fill="#0f172a"/>
+<rect x="744" y="126" width="192" height="64" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="840.0" y="153.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">拒绝</text>
+<text x="840.0" y="173.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">原因写回上下文</text>
+<rect x="520" y="222" width="200" height="64" rx="8" fill="#0f172a"/>
+<rect x="520" y="222" width="200" height="64" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="620.0" y="248.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">人审批</text>
+<text x="620.0" y="268.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">看执行器生成的真实参数</text>
+<rect x="587.0" y="144.0" width="34.0" height="20" rx="4" fill="#020617"/>
+<text x="604" y="158" fill="#fb7185" font-size="12" font-weight="400" text-anchor="middle">拒绝</text>
+<rect x="441.0" y="240.0" width="58.0" height="20" rx="4" fill="#020617"/>
+<text x="470" y="254" fill="#fb7185" font-size="12" font-weight="400" text-anchor="middle">需要确认</text>
+<rect x="817.0" y="212.0" width="46.0" height="20" rx="4" fill="#020617"/>
+<text x="840" y="226" fill="#22d3ee" font-size="12" font-weight="400" text-anchor="middle">不同意</text>
+<rect x="283.0" y="256.0" width="34.0" height="20" rx="4" fill="#020617"/>
+<text x="300" y="270" fill="#fb7185" font-size="12" font-weight="400" text-anchor="middle">放行</text>
+<rect x="543.0" y="302.0" width="34.0" height="20" rx="4" fill="#020617"/>
+<text x="560" y="316" fill="#22d3ee" font-size="12" font-weight="400" text-anchor="middle">同意</text>
+<rect x="587.0" y="302.0" width="106.0" height="20" rx="4" fill="#020617"/>
+<text x="640" y="316" fill="#34d399" font-size="12" font-weight="400" text-anchor="middle">越过边界，交给人</text>
+<rect x="44" y="384" width="180" height="148" rx="8" fill="#0f172a"/>
+<rect x="44" y="384" width="180" height="148" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="134.0" y="434.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">执行</text>
+<text x="134.0" y="454.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">命令、脚本</text>
+<text x="134.0" y="473.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">子进程</text>
+<text x="134.0" y="492.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">模型生成的代码</text>
+<rect x="252" y="380" width="384" height="48" rx="8" fill="#0f172a"/>
+<rect x="252" y="380" width="384" height="48" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="444.0" y="398.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">文件边界 · 缩小 D</text>
+<text x="444.0" y="418.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">只读写工作区，目录外禁止修改</text>
+<rect x="252" y="432" width="384" height="48" rx="8" fill="#0f172a"/>
+<rect x="252" y="432" width="384" height="48" rx="8" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1.5"/>
+<text x="444.0" y="450.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">网络边界 · 缩小 E</text>
+<text x="444.0" y="470.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">默认断网，经 Unix socket 连代理</text>
+<rect x="252" y="484" width="384" height="48" rx="8" fill="#0f172a"/>
+<rect x="252" y="484" width="384" height="48" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="444.0" y="502.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">凭据边界</text>
+<text x="444.0" y="522.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">沙箱里没有长期凭据，环境变量用白名单</text>
+<text x="808" y="410" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="middle">沙箱外</text>
+<rect x="680" y="432" width="256" height="48" rx="8" fill="#0f172a"/>
+<rect x="680" y="432" width="256" height="48" rx="8" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1.5"/>
+<text x="808.0" y="450.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">出网代理：域名白名单</text>
+<text x="808.0" y="470.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">新域名问用户，出口记日志</text>
+<rect x="680" y="484" width="256" height="48" rx="8" fill="#0f172a"/>
+<rect x="680" y="484" width="256" height="48" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="808.0" y="502.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">git 代理 · vault</text>
+<text x="808.0" y="522.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">代为认证，换成真实的短期令牌</text>
+<text x="24" y="584" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">隔离强度：沙箱里的代码发出系统调用，最终由谁处理</text>
+<rect x="24" y="598" width="172" height="72" rx="8" fill="#0f172a"/>
+<rect x="24" y="598" width="172" height="72" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="110.0" y="619.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">进程级</text>
+<text x="110.0" y="639.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">bubblewrap · Seatbelt</text>
+<text x="110.0" y="658.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">宿主内核 + 钩子</text>
+<rect x="209" y="598" width="172" height="72" rx="8" fill="#0f172a"/>
+<rect x="209" y="598" width="172" height="72" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="295.0" y="619.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">容器</text>
+<text x="295.0" y="639.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">namespace + cgroup</text>
+<text x="295.0" y="658.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">宿主内核</text>
+<rect x="394" y="598" width="172" height="72" rx="8" fill="#0f172a"/>
+<rect x="394" y="598" width="172" height="72" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="480.0" y="619.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">gVisor</text>
+<text x="480.0" y="639.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">用户态内核 Sentry</text>
+<text x="480.0" y="658.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">文件经 Gofer 中转</text>
+<rect x="579" y="598" width="172" height="72" rx="8" fill="#0f172a"/>
+<rect x="579" y="598" width="172" height="72" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="665.0" y="619.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">Firecracker</text>
+<text x="665.0" y="639.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">客户机内核</text>
+<text x="665.0" y="658.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">只模拟 5 种设备</text>
+<rect x="764" y="598" width="172" height="72" rx="8" fill="#0f172a"/>
+<rect x="764" y="598" width="172" height="72" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="850.0" y="619.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">WASM</text>
+<text x="850.0" y="639.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">没有系统调用</text>
+<text x="850.0" y="658.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">只调显式导入的函数</text>
+<rect x="355.0" y="674.0" width="250.0" height="20" rx="4" fill="#020617"/>
+<text x="480" y="688" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">从左到右攻击面缩小，兼容性和启动成本上升</text>
+<text x="28" y="722" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">沙箱让 Claude Code 内部使用中的权限确认减少 84% · Firecracker 启动小于 125 ms，每台宿主机每秒最多创建 150 个，每个额外内存小于 5 MiB</text>
+</svg>

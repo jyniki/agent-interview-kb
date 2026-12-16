@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>RLHF 里 PPO 的一次迭代</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#64748b"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb7185"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb7185"/></marker><marker id="ah4" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah4s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker></defs>
+<rect x="1" y="1" width="958" height="618" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="618" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 204 164 L 234 164" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#ah0)"/>
+<rect x="24" y="234" width="912" height="146" rx="12" fill="rgba(120,53,15,0.06)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="256" fill="#fbbf24" font-size="13" font-weight="600" text-anchor="start">B × T，之后固定</text>
+<path d="M 366 202 L 366 218 L 220 218 L 220 268" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 366 218 L 444 218 L 444 268" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 366 218 L 668 218 L 668 268" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 366 218 L 892 218 L 892 268" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 144 360 L 144 410" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 368 360 L 368 410" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 592 360 L 592 396 L 300 396 L 300 410" fill="none" stroke="#fb7185" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 816 360 L 816 410" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah4)"/>
+<path d="M 472 467 L 502 467" fill="none" stroke="#fb7185" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 712 522 L 712 546" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah4)"/>
+<path d="M 504 573 L 474 573" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 40 573 L 14 573 L 14 164 L 22 164" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ah0)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">RLHF 里 PPO 的一次迭代</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">用 π_old 采一批回答，四个模型各算一遍（rollout 后算一次就固定），再用 GAE 算优势；</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">在同一批数据上做 K 个 epoch 的 clip 更新，然后 θ_old ← θ</text>
+<rect x="24" y="126" width="180" height="76" rx="8" fill="#0f172a"/>
+<rect x="24" y="126" width="180" height="76" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="114.0" y="159.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">一批 prompt</text>
+<text x="114.0" y="179.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">B 条，每条采一条回答</text>
+<rect x="236" y="126" width="260" height="76" rx="8" fill="#0f172a"/>
+<rect x="236" y="126" width="260" height="76" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="366.0" y="149.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">Rollout：π_old 采样</text>
+<text x="366.0" y="169.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">一条回答 = 一条轨迹</text>
+<text x="366.0" y="188.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">y 有 T 个 token</text>
+<rect x="40" y="270" width="208" height="90" rx="8" fill="#0f172a"/>
+<rect x="40" y="270" width="208" height="90" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="144.0" y="300.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">策略 π_old</text>
+<text x="144.0" y="320.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">log π_old(y_t|s_t)</text>
+<text x="144.0" y="339.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">logits 取第 P+t−1 位</text>
+<rect x="264" y="270" width="208" height="90" rx="8" fill="#0f172a"/>
+<rect x="264" y="270" width="208" height="90" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="368.0" y="300.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">参考模型 π_ref</text>
+<text x="368.0" y="320.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">log π_ref(y_t|s_t)</text>
+<text x="368.0" y="339.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">通常是 SFT 模型</text>
+<rect x="488" y="270" width="208" height="90" rx="8" fill="#0f172a"/>
+<rect x="488" y="270" width="208" height="90" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="592.0" y="300.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">奖励模型 r</text>
+<text x="592.0" y="320.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">r(x, y)：整条回答</text>
+<text x="592.0" y="339.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">一个分数</text>
+<rect x="712" y="270" width="208" height="90" rx="8" fill="#0f172a"/>
+<rect x="712" y="270" width="208" height="90" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="816.0" y="300.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">Critic V</text>
+<text x="816.0" y="320.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">V(s_t)：每个 token</text>
+<text x="816.0" y="339.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">一个标量</text>
+<rect x="40" y="412" width="432" height="110" rx="8" fill="#0f172a"/>
+<rect x="40" y="412" width="432" height="110" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="256.0" y="443.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">逐 token 奖励</text>
+<text x="256.0" y="463.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">r_t = −β ·（log π − log π_ref）</text>
+<text x="256.0" y="482.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">最后一个有效 token 再加 r(x, y)</text>
+<text x="256.0" y="501.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">Σ_t r_t = R(x, y)</text>
+<rect x="504" y="412" width="416" height="110" rx="8" fill="#0f172a"/>
+<rect x="504" y="412" width="416" height="110" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="712.0" y="443.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">GAE：从后往前递推</text>
+<text x="712.0" y="463.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">δ_t = r_t + γV(s_{t+1}) − V(s_t)</text>
+<text x="712.0" y="482.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">Â_t = δ_t + γλ Â_{t+1}，γ 常取 1</text>
+<text x="712.0" y="501.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">V^targ_t = Â_t + V(s_t)</text>
+<rect x="504" y="548" width="416" height="50" rx="8" fill="#0f172a"/>
+<rect x="504" y="548" width="416" height="50" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="712.0" y="577.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">K 个 epoch × minibatch：clip 更新 θ</text>
+<rect x="40" y="548" width="432" height="50" rx="8" fill="#0f172a"/>
+<rect x="40" y="548" width="432" height="50" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="256.0" y="577.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">θ_old ← θ，开始下一次迭代</text>
+<text x="536" y="140" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">loss = −L^CLIP + c1·价值损失</text>
+<text x="536" y="160" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">clip 范围 ε；Huang 等的 RLHF 配置：</text>
+<text x="536" y="180" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">ε̂ = 0.2，c1 = 0.1，固定 β = 0.05</text>
+</svg>

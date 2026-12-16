@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="744" viewBox="0 0 960 744" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>ReAct：把思考当成不改变环境的动作</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#94a3b8"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#94a3b8"/></marker><marker id="ah4" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24"/></marker><marker id="ah4s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fbbf24"/></marker></defs>
+<rect x="1" y="1" width="958" height="742" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="742" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 124 194 L 124 228" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 90 298 L 90 334" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 170 298 L 170 316 L 300 316 L 300 334" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 400 336 L 400 300" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 350 230 L 350 162 L 226 162" fill="none" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 24 366 L 12 366 L 12 162 L 22 162" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah4)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">ReAct：把思考当成不改变环境的动作</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">扩展动作空间 Â = A ∪ L：选到 L 里的思考只追加到上下文，选到 A 里的动作才交给环境执行；</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">不改环境、不训练，只改 few-shot 提示词</text>
+<rect x="24" y="130" width="200" height="64" rx="8" fill="#0f172a"/>
+<rect x="24" y="130" width="200" height="64" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="124.0" y="157.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">上下文 c_t</text>
+<text x="124.0" y="177.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">o_1, a_1, …, o_t</text>
+<rect x="24" y="230" width="200" height="68" rx="8" fill="#0f172a"/>
+<rect x="24" y="230" width="200" height="68" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="124.0" y="249.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">策略 π(â_t | c_t)</text>
+<text x="124.0" y="269.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">冻结的 PaLM-540B</text>
+<text x="124.0" y="288.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">+ few-shot 示例</text>
+<rect x="24" y="336" width="200" height="60" rx="8" fill="#0f172a"/>
+<rect x="24" y="336" width="200" height="60" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="124.0" y="360.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">â_t ∈ L：思考</text>
+<text x="124.0" y="380.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">不作用于环境</text>
+<rect x="250" y="336" width="200" height="60" rx="8" fill="#0f172a"/>
+<rect x="250" y="336" width="200" height="60" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="350.0" y="360.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">â_t ∈ A：动作</text>
+<text x="350.0" y="380.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">search · lookup · finish</text>
+<rect x="250" y="230" width="200" height="68" rx="8" fill="#0f172a"/>
+<rect x="250" y="230" width="200" height="68" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="350.0" y="249.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">维基百科 API</text>
+<text x="350.0" y="269.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">执行动作</text>
+<text x="350.0" y="288.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">返回 o_{t+1}</text>
+<rect x="240.6" y="186.0" width="218.8" height="20" rx="4" fill="#020617"/>
+<text x="350" y="200" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">c_{t+1} = (c_t, â_t, o_{t+1})</text>
+<text x="28" y="426" fill="#fbbf24" font-size="12" font-weight="400" text-anchor="start">思考：c_{t+1} = (c_t, â_t)，没有工具结果</text>
+<text x="28" y="446" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">代价：每多一次思考，多一次模型调用和一段上下文</text>
+<text x="484" y="140" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">HotpotQA 的稠密写法：每步 Thought → Action → Observation</text>
+<rect x="484" y="156" width="452" height="34" rx="6" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<text x="496" y="178" fill="#fbbf24" font-size="12" font-weight="600" text-anchor="start">Thought 1</text>
+<text x="612" y="178" fill="white" font-size="12" font-weight="400" text-anchor="start">I need to search x, find y, then find z</text>
+<rect x="484" y="196" width="452" height="34" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<text x="496" y="218" fill="#34d399" font-size="12" font-weight="600" text-anchor="start">Action 1</text>
+<text x="612" y="218" fill="white" font-size="12" font-weight="400" text-anchor="start">search[x]</text>
+<rect x="484" y="236" width="452" height="34" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8"/>
+<text x="496" y="258" fill="#94a3b8" font-size="12" font-weight="600" text-anchor="start">Observation 1</text>
+<text x="612" y="258" fill="white" font-size="12" font-weight="400" text-anchor="start">实体页面的前 5 句；不存在时给 top-5 相似实体</text>
+<rect x="484" y="276" width="452" height="34" rx="6" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<text x="496" y="298" fill="#fbbf24" font-size="12" font-weight="600" text-anchor="start">Thought 2</text>
+<text x="612" y="298" fill="white" font-size="12" font-weight="400" text-anchor="start">从工具结果里提取要点，决定下一步查什么</text>
+<rect x="484" y="316" width="452" height="34" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<text x="496" y="338" fill="#34d399" font-size="12" font-weight="600" text-anchor="start">Action 2</text>
+<text x="612" y="338" fill="white" font-size="12" font-weight="400" text-anchor="start">lookup[y]：当前页面里下一句含 y 的句子</text>
+<rect x="484" y="356" width="452" height="34" rx="6" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<text x="496" y="378" fill="#fbbf24" font-size="12" font-weight="600" text-anchor="start">Thought 3</text>
+<text x="612" y="378" fill="white" font-size="12" font-weight="400" text-anchor="start">maybe I can search x instead · 1844 &lt; 1989</text>
+<rect x="484" y="396" width="452" height="34" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<text x="496" y="418" fill="#34d399" font-size="12" font-weight="600" text-anchor="start">Action 3</text>
+<text x="612" y="418" fill="white" font-size="12" font-weight="400" text-anchor="start">finish[answer]</text>
+<text x="484" y="454" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">ALFWorld、WebShop 用稀疏写法：思考是特殊动作，环境固定回 OK.</text>
+<text x="24" y="500" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">ALFWorld 134 个未见游戏的总成功率（%）</text>
+<text x="24" y="531" fill="white" font-size="12" font-weight="400" text-anchor="start">ReAct（最好的提示）</text>
+<rect x="230" y="518" width="227.2" height="18" rx="3" fill="#34d399" stroke="none"/>
+<text x="465.2" y="532" fill="white" font-size="12" font-weight="400" text-anchor="start">71</text>
+<text x="24" y="561" fill="white" font-size="12" font-weight="400" text-anchor="start">ReAct-IM</text>
+<rect x="230" y="548" width="169.6" height="18" rx="3" fill="#fbbf24" stroke="none"/>
+<text x="407.6" y="562" fill="white" font-size="12" font-weight="400" text-anchor="start">53</text>
+<text x="24" y="591" fill="white" font-size="12" font-weight="400" text-anchor="start">ReAct（最差的提示）</text>
+<rect x="230" y="578" width="153.6" height="18" rx="3" fill="#34d399" stroke="none"/>
+<text x="391.6" y="592" fill="white" font-size="12" font-weight="400" text-anchor="start">48</text>
+<text x="24" y="621" fill="white" font-size="12" font-weight="400" text-anchor="start">Act（最好的提示）</text>
+<rect x="230" y="608" width="144.0" height="18" rx="3" fill="#22d3ee" stroke="none"/>
+<text x="382.0" y="622" fill="white" font-size="12" font-weight="400" text-anchor="start">45</text>
+<text x="24" y="651" fill="white" font-size="12" font-weight="400" text-anchor="start">BUTLER（10^5 条专家轨迹）</text>
+<rect x="230" y="638" width="118.4" height="18" rx="3" fill="#64748b" stroke="none"/>
+<text x="356.4" y="652" fill="white" font-size="12" font-weight="400" text-anchor="start">37</text>
+<text x="560" y="500" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">知识任务：互有胜负，组合最好</text>
+<rect x="560" y="516" width="376" height="60" rx="8" fill="#0f172a"/>
+<rect x="560" y="516" width="376" height="60" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="748.0" y="540.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">HotpotQA 27.4 对 CoT 29.4</text>
+<text x="748.0" y="560.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">失败：推理错误 47%，CoT 的幻觉 56%</text>
+<rect x="560" y="588" width="376" height="60" rx="8" fill="#0f172a"/>
+<rect x="560" y="588" width="376" height="60" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="748.0" y="612.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">FEVER 60.9 对 CoT 56.3</text>
+<text x="748.0" y="632.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">SUPPORTS 和 REFUTES 可能只差一点</text>
+<text x="28" y="688" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">回退规则 A：ReAct 在 T_max 步内（HotpotQA 7、FEVER 5）没给答案，改用 CoT-SC 的多数答案；</text>
+<text x="28" y="708" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">规则 B：21 个 CoT-SC 样本里多数答案的票数没过半，改用 ReAct</text>
+</svg>

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>系统组成  /  谁决定、谁执行、谁保存结果</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb923c"/></marker></defs>
+<rect x="1" y="1" width="958" height="598" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="598" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 365 175 L 365 220" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 365 308 L 365 334.0 L 139 334.0 L 139 360" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#ah1)"/>
+<path d="M 365 308 L 365 360" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#ah1)"/>
+<path d="M 365 308 L 365 334.0 L 591 334.0 L 591 360" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#ah1)"/>
+<path d="M 591 472 L 591 505" fill="none" stroke="#fb923c" stroke-width="2" marker-end="url(#ah2)"/>
+<rect x="728" y="105" width="202" height="463" rx="12" fill="rgba(136,19,55,0.06)" stroke="#fb7185" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="742" y="127" fill="#fb7185" font-size="13" font-weight="600" text-anchor="start">跨模块约束</text>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">系统组成  /  谁决定、谁执行、谁保存结果</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">以图书馆预约为例。箭头表示依赖；右侧的约束同时作用于多个模块。</text>
+<rect x="36" y="105" width="658" height="70" rx="8" fill="#0f172a"/>
+<rect x="36" y="105" width="658" height="70" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="365.0" y="135.4" fill="white" font-size="20" font-weight="600" text-anchor="middle">应用与交互</text>
+<text x="365.0" y="158.4" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">研究助手    ·    个人助理    ·    团队订阅</text>
+<rect x="36" y="222" width="658" height="86" rx="8" fill="#0f172a"/>
+<rect x="36" y="222" width="658" height="86" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="365.0" y="260.2" fill="white" font-size="21" font-weight="600" text-anchor="middle">执行循环与任务编排</text>
+<text x="365.0" y="284.2" fill="#94a3b8" font-size="16" font-weight="400" text-anchor="middle">装配输入    ·    选择下一步    ·    检查预算    ·    记录进度</text>
+<rect x="36" y="360" width="206" height="112" rx="8" fill="#0f172a"/>
+<rect x="36" y="360" width="206" height="112" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="139.0" y="399.8" fill="white" font-size="18" font-weight="600" text-anchor="middle">上下文与记忆</text>
+<text x="139.0" y="422.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">本轮的必要事实</text>
+<text x="139.0" y="444.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">历史与用户偏好</text>
+<rect x="262" y="360" width="206" height="112" rx="8" fill="#0f172a"/>
+<rect x="262" y="360" width="206" height="112" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="365.0" y="399.8" fill="white" font-size="18" font-weight="600" text-anchor="middle">模型服务</text>
+<text x="365.0" y="422.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">生成候选动作</text>
+<text x="365.0" y="444.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">批处理与缓存</text>
+<rect x="488" y="360" width="206" height="112" rx="8" fill="#0f172a"/>
+<rect x="488" y="360" width="206" height="112" rx="8" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1.5"/>
+<text x="591.0" y="399.8" fill="white" font-size="18" font-weight="600" text-anchor="middle">工具与检索</text>
+<text x="591.0" y="422.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">查询馆藏</text>
+<text x="591.0" y="444.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">提交或核对预约</text>
+<rect x="36" y="506" width="658" height="62" rx="8" fill="#0f172a"/>
+<rect x="36" y="506" width="658" height="62" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="365.0" y="542.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">外部业务系统  ·  馆藏与预约记录的权威来源</text>
+<rect x="742" y="151" width="174" height="88" rx="8" fill="#0f172a"/>
+<rect x="742" y="151" width="174" height="88" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="829.0" y="189.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">权限</text>
+<text x="829.0" y="211.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">谁能替谁操作</text>
+<rect x="742" y="253" width="174" height="88" rx="8" fill="#0f172a"/>
+<rect x="742" y="253" width="174" height="88" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="829.0" y="291.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">人工监督</text>
+<text x="829.0" y="313.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">何时需要确认</text>
+<rect x="742" y="355" width="174" height="88" rx="8" fill="#0f172a"/>
+<rect x="742" y="355" width="174" height="88" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="829.0" y="393.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">可观测性</text>
+<text x="829.0" y="415.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">怎样定位失败</text>
+<rect x="742" y="457" width="174" height="88" rx="8" fill="#0f172a"/>
+<rect x="742" y="457" width="174" height="88" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="829.0" y="495.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">验收标准</text>
+<text x="829.0" y="517.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">怎样判定完成</text>
+</svg>

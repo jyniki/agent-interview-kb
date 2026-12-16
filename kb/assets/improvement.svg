@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="552" viewBox="0 0 960 552" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>离线改进  /  先定位失败，再选择要改的部分</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb7185"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb7185"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah4" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24"/></marker><marker id="ah4s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fbbf24"/></marker></defs>
+<rect x="1" y="1" width="958" height="550" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="550" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 266 146 L 355 146" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 603 146 L 692 146" fill="none" stroke="#fb7185" stroke-width="2" marker-end="url(#ah1)"/>
+<path d="M 480 185 L 480 238" fill="none" stroke="#a78bfa" stroke-width="2" marker-end="url(#ah2)"/>
+<path d="M 317 300 L 317 323.0 L 163 323.0 L 163 346" fill="none" stroke="#a78bfa" stroke-width="2" marker-end="url(#ah2)"/>
+<path d="M 317 300 L 317 323.0 L 472 323.0 L 472 346" fill="none" stroke="#a78bfa" stroke-width="2" marker-end="url(#ah2)"/>
+<path d="M 163 428 L 163 458 L 317 458 L 317 480" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#ah3)"/>
+<path d="M 472 428 L 472 458 L 317 458 L 317 480" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#ah4)"/>
+<path d="M 603 506 L 811 506 L 811 431" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 811 185 L 811 238" fill="none" stroke="#fb7185" stroke-width="2" marker-end="url(#ah1)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">离线改进  /  先定位失败，再选择要改的部分</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">保留独立的验收样本。训练是可选分支，任一候选版本都要经过同一套评测。</text>
+<rect x="32" y="107" width="234" height="78" rx="8" fill="#0f172a"/>
+<rect x="32" y="107" width="234" height="78" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="149.0" y="140.6" fill="white" font-size="16" font-weight="600" text-anchor="middle">脱敏轨迹与人工标注</text>
+<text x="149.0" y="162.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">复查失败与抽样偏差</text>
+<rect x="357" y="107" width="246" height="78" rx="8" fill="#0f172a"/>
+<rect x="357" y="107" width="246" height="78" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="480.0" y="140.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">按任务来源分组</text>
+<text x="480.0" y="162.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">同源样本放在同一侧</text>
+<rect x="694" y="107" width="234" height="78" rx="8" fill="#0f172a"/>
+<rect x="694" y="107" width="234" height="78" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="811.0" y="140.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">独立验收集</text>
+<text x="811.0" y="162.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">冻结任务与判分规则</text>
+<rect x="426.0" y="200.0" width="108.0" height="22" rx="4" fill="#020617"/>
+<text x="480" y="216" fill="#a78bfa" font-size="14" font-weight="400" text-anchor="middle">开发与训练样本</text>
+<rect x="32" y="240" width="571" height="60" rx="8" fill="#0f172a"/>
+<rect x="32" y="240" width="571" height="60" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="317.5" y="275.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">重放失败  ·  找出首次偏离预期的位置</text>
+<rect x="32" y="346" width="262" height="82" rx="8" fill="#0f172a"/>
+<rect x="32" y="346" width="262" height="82" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="163.0" y="382.3" fill="white" font-size="18" font-weight="600" text-anchor="middle">工程修改</text>
+<text x="163.0" y="404.3" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">查单、检索、提示或状态机</text>
+<rect x="341" y="346" width="262" height="82" rx="8" fill="#0f172a"/>
+<rect x="341" y="346" width="262" height="82" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="472.0" y="382.3" fill="white" font-size="18" font-weight="600" text-anchor="middle">可选的模型训练</text>
+<text x="472.0" y="404.3" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">构造示范或可验证反馈</text>
+<rect x="32" y="482" width="571" height="48" rx="8" fill="#0f172a"/>
+<rect x="32" y="482" width="571" height="48" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="317.5" y="511.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">冻结候选版本  ·  记录代码、数据、配置和模型</text>
+<rect x="694" y="240" width="234" height="188" rx="8" fill="#0f172a"/>
+<rect x="694" y="240" width="234" height="188" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="811.0" y="295.8" fill="white" font-size="18" font-weight="600" text-anchor="middle">与基线配对比较</text>
+<text x="811.0" y="318.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">哪些任务退步了？</text>
+<text x="811.0" y="340.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">严重错误有无增加？</text>
+<text x="811.0" y="362.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">延迟与成本是否达标？</text>
+<text x="811.0" y="384.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">决定发布或保留原版</text>
+</svg>

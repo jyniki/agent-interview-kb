@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>长上下文下 KV 存哪一段</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern></defs>
+<rect x="1" y="1" width="958" height="468" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="468" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">长上下文下 KV 存哪一段</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">每格是一个历史 token；亮色是生成当前 token 时要读的 KV</text>
+<text x="28" y="126" fill="white" font-size="14" font-weight="600" text-anchor="start">全注意力</text>
+<text x="28" y="146" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">KV 随上下文线性增长</text>
+<rect x="324.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="342.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="361.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="379.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="398.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="416.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="435.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="453.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="472.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="490.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="509.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="527.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="546.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="564.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="583.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="601.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="620.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="638.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="657.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="675.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="694.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="712.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="731.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="749.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="768.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="786.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="805.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="823.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="842.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="860.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="879.0" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<rect x="897.5" y="112" width="15" height="34" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399"/>
+<text x="28" y="206" fill="white" font-size="14" font-weight="600" text-anchor="start">滑动窗口 W</text>
+<text x="28" y="226" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">KV 封顶在 W；</text>
+<text x="28" y="243" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">感受野随层数 × W 增长</text>
+<rect x="324.0" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="342.5" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="361.0" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="379.5" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="398.0" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="416.5" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="435.0" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="453.5" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="472.0" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="490.5" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="509.0" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="527.5" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="546.0" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="564.5" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="583.0" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="601.5" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="620.0" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="638.5" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="657.0" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="675.5" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="694.0" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="712.5" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="731.0" y="192" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="749.5" y="192" width="15" height="34" rx="2" fill="rgba(8,51,68,0.4)" stroke="#22d3ee"/>
+<rect x="768.0" y="192" width="15" height="34" rx="2" fill="rgba(8,51,68,0.4)" stroke="#22d3ee"/>
+<rect x="786.5" y="192" width="15" height="34" rx="2" fill="rgba(8,51,68,0.4)" stroke="#22d3ee"/>
+<rect x="805.0" y="192" width="15" height="34" rx="2" fill="rgba(8,51,68,0.4)" stroke="#22d3ee"/>
+<rect x="823.5" y="192" width="15" height="34" rx="2" fill="rgba(8,51,68,0.4)" stroke="#22d3ee"/>
+<rect x="842.0" y="192" width="15" height="34" rx="2" fill="rgba(8,51,68,0.4)" stroke="#22d3ee"/>
+<rect x="860.5" y="192" width="15" height="34" rx="2" fill="rgba(8,51,68,0.4)" stroke="#22d3ee"/>
+<rect x="879.0" y="192" width="15" height="34" rx="2" fill="rgba(8,51,68,0.4)" stroke="#22d3ee"/>
+<rect x="897.5" y="192" width="15" height="34" rx="2" fill="rgba(8,51,68,0.4)" stroke="#22d3ee"/>
+<text x="28" y="286" fill="white" font-size="14" font-weight="600" text-anchor="start">attention sink + 窗口</text>
+<text x="28" y="306" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">保留开头 4 个 sink，</text>
+<text x="28" y="323" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">删掉它们困惑度会崩</text>
+<rect x="324.0" y="272" width="15" height="34" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<rect x="342.5" y="272" width="15" height="34" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<rect x="361.0" y="272" width="15" height="34" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<rect x="379.5" y="272" width="15" height="34" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<rect x="398.0" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="416.5" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="435.0" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="453.5" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="472.0" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="490.5" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="509.0" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="527.5" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="546.0" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="564.5" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="583.0" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="601.5" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="620.0" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="638.5" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="657.0" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="675.5" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="694.0" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="712.5" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="731.0" y="272" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="749.5" y="272" width="15" height="34" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<rect x="768.0" y="272" width="15" height="34" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<rect x="786.5" y="272" width="15" height="34" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<rect x="805.0" y="272" width="15" height="34" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<rect x="823.5" y="272" width="15" height="34" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<rect x="842.0" y="272" width="15" height="34" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<rect x="860.5" y="272" width="15" height="34" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<rect x="879.0" y="272" width="15" height="34" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<rect x="897.5" y="272" width="15" height="34" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24"/>
+<text x="28" y="366" fill="white" font-size="14" font-weight="600" text-anchor="start">H2O / SnapKV</text>
+<text x="28" y="386" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">按注意力分数挑；后面才</text>
+<text x="28" y="403" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">用到的信息可能已被删</text>
+<rect x="324.0" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<rect x="342.5" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<rect x="361.0" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="379.5" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<rect x="398.0" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="416.5" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="435.0" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="453.5" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<rect x="472.0" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="490.5" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="509.0" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="527.5" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="546.0" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<rect x="564.5" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="583.0" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="601.5" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="620.0" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<rect x="638.5" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<rect x="657.0" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="675.5" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="694.0" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="712.5" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="731.0" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<rect x="749.5" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="768.0" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="786.5" y="352" width="15" height="34" rx="2" fill="#0f172a" stroke="#1e293b"/>
+<rect x="805.0" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<rect x="823.5" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<rect x="842.0" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<rect x="860.5" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<rect x="879.0" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<rect x="897.5" y="352" width="15" height="34" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185"/>
+<text x="324" y="448" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">← 最早的 token</text>
+<text x="912.5" y="448" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="end">当前位置 →</text>
+</svg>

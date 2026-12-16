@@ -1,0 +1,83 @@
+{
+  "name": "harness",
+  "title": "Agent Runtime 与 Harness 工程",
+  "roles": "Agent 应用算法（偏系统）、Agent Harness / Runtime / Agent Infra、Coding Agent、Computer-Use / GUI Agent",
+  "prerequisites": [
+    "core/02-agent-architecture",
+    "core/03-prompt-context",
+    "core/04-tool-use-mcp",
+    "core/09-evaluation"
+  ],
+  "chapters": [
+    {
+      "id": "harness/01-loop-and-harness",
+      "title": "Agent Loop 与 Harness 的边界",
+      "minutes": 185,
+      "weight": 3,
+      "domain": "runtime"
+    },
+    {
+      "id": "harness/02-context-compaction",
+      "title": "上下文装配、压缩与断点续跑",
+      "minutes": 180,
+      "weight": 3,
+      "domain": "context"
+    },
+    {
+      "id": "harness/03-sandbox-permissions",
+      "title": "权限、审批与沙箱隔离",
+      "minutes": 150,
+      "weight": 3,
+      "domain": "tools"
+    },
+    {
+      "id": "harness/04-tool-orchestration",
+      "title": "工具注册、路由、并发与错误恢复",
+      "minutes": 150,
+      "weight": 2,
+      "domain": "tools"
+    },
+    {
+      "id": "harness/05-gateway-reliability",
+      "title": "模型网关、流式、缓存与熔断降级",
+      "minutes": 170,
+      "weight": 2,
+      "domain": "services"
+    },
+    {
+      "id": "harness/06-tracing-replay",
+      "title": "Trace、回放与成本统计",
+      "minutes": 150,
+      "weight": 2,
+      "domain": "services"
+    },
+    {
+      "id": "harness/07-coding-agent",
+      "title": "Coding Agent 与 Computer-Use Agent",
+      "minutes": 210,
+      "weight": 2,
+      "domain": "applications"
+    },
+    {
+      "id": "harness/08-multi-agent-runtime",
+      "title": "多 Agent 运行时：调度、交接与故障恢复",
+      "minutes": 180,
+      "weight": 2,
+      "domain": "orchestration"
+    },
+    {
+      "id": "harness/09-event-protocol",
+      "title": "从模型输出到用户界面",
+      "minutes": 105,
+      "weight": 2,
+      "domain": "services"
+    },
+    {
+      "id": "harness/10-durable-jobs",
+      "title": "长任务的执行权、超时与写回",
+      "minutes": 130,
+      "weight": 2,
+      "domain": "services"
+    }
+  ]
+}

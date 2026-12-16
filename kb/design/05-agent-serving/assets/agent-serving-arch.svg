@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="690" viewBox="0 0 960 690" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>Agent Serving 的架构</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#64748b"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fbbf24"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah4" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah4s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker></defs>
+<rect x="1" y="1" width="958" height="688" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="688" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 200 184 L 230 184" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 200 290 L 230 290" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 428 232 L 458 232" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 558 328 L 558 348 L 244 348 L 244 366" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 558 328 L 558 348 L 716 348 L 716 366" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah2)"/>
+<rect x="24" y="368" width="440" height="200" rx="12" fill="rgba(120,53,15,0.06)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="38" y="390" fill="#fbbf24" font-size="13" font-weight="600" text-anchor="start">机器 1：8 张 H100 80 GB</text>
+<path d="M 244 462 L 244 492" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-start="url(#ah3s)" marker-end="url(#ah3)"/>
+<rect x="496" y="368" width="440" height="200" rx="12" fill="rgba(120,53,15,0.06)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="510" y="390" fill="#fbbf24" font-size="13" font-weight="600" text-anchor="start">机器 2：8 张 H100 80 GB</text>
+<path d="M 716 462 L 716 492" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-start="url(#ah3s)" marker-end="url(#ah3)"/>
+<path d="M 818 366 L 818 330" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah4)"/>
+<path d="M 818 136 L 818 122 L 330 122 L 330 134" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ah3)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">Agent Serving 的架构</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">网关管配额和准入，路由让同一会话回到同一副本保住前缀缓存；</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">等工具的会话把 KV 换到主机内存，计量结果回流成配额和扩缩容</text>
+<rect x="24" y="136" width="176" height="96" rx="8" fill="#0f172a"/>
+<rect x="24" y="136" width="176" height="96" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="112.0" y="160.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">在线租户 × 2</text>
+<text x="112.0" y="180.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">高峰每秒 3 个任务</text>
+<text x="112.0" y="199.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">TTFT P95 ≤ 1 秒</text>
+<text x="112.0" y="218.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">TPOT P95 ≤ 50 ms</text>
+<rect x="24" y="252" width="176" height="76" rx="8" fill="#0f172a"/>
+<rect x="24" y="252" width="176" height="76" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="112.0" y="275.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">离线评测</text>
+<text x="112.0" y="295.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">每天 2 万个任务</text>
+<text x="112.0" y="314.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">当天跑完即可</text>
+<rect x="232" y="136" width="196" height="192" rx="8" fill="#0f172a"/>
+<rect x="232" y="136" width="196" height="192" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="330.0" y="198.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">模型网关</text>
+<text x="330.0" y="218.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">鉴权</text>
+<text x="330.0" y="237.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">每租户一个 token 桶</text>
+<text x="330.0" y="256.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">按实际用量退还</text>
+<text x="330.0" y="275.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">离线请求在批设上限</text>
+<rect x="460" y="136" width="196" height="192" rx="8" fill="#0f172a"/>
+<rect x="460" y="136" width="196" height="192" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="558.0" y="198.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">路由</text>
+<text x="558.0" y="218.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">按会话 ID 粘滞</text>
+<text x="558.0" y="237.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">新会话两选一</text>
+<text x="558.0" y="256.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">挑较闲的副本</text>
+<text x="558.0" y="275.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">副本故障：迁走重算</text>
+<rect x="700" y="136" width="236" height="192" rx="8" fill="#0f172a"/>
+<rect x="700" y="136" width="236" height="192" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="818.0" y="198.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">计量与监控</text>
+<text x="818.0" y="218.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">按租户记未缓存输入、</text>
+<text x="818.0" y="237.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">命中、输出 token</text>
+<text x="818.0" y="256.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">命中率 · TTFT · TPOT</text>
+<text x="818.0" y="275.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">KV 占用 · 抢占</text>
+<rect x="40" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="40" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="62.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">1</text>
+<rect x="92" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="92" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="114.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">2</text>
+<rect x="144" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="144" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="166.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">3</text>
+<rect x="196" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="196" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="218.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">4</text>
+<rect x="248" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="248" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="270.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">5</text>
+<rect x="300" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="300" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="322.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">6</text>
+<rect x="352" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="352" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="374.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">7</text>
+<rect x="404" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="404" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="426.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">8</text>
+<rect x="40" y="494" width="408" height="58" rx="8" fill="#0f172a"/>
+<rect x="40" y="494" width="408" height="58" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="244.0" y="518.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">CPU KV 层（2 TB 主机内存）</text>
+<text x="244.0" y="538.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">接住等工具的会话</text>
+<rect x="512" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="512" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="534.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">9</text>
+<rect x="564" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="564" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="586.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">10</text>
+<rect x="616" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="616" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="638.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">11</text>
+<rect x="668" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="668" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="690.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">12</text>
+<rect x="720" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="720" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="742.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">13</text>
+<rect x="772" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="772" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="794.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">14</text>
+<rect x="824" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="824" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="846.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">15</text>
+<rect x="876" y="410" width="44" height="50" rx="8" fill="#0f172a"/>
+<rect x="876" y="410" width="44" height="50" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="898.0" y="439.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">16</text>
+<rect x="512" y="494" width="408" height="58" rx="8" fill="#0f172a"/>
+<rect x="512" y="494" width="408" height="58" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="716.0" y="518.0" fill="white" font-size="14" font-weight="600" text-anchor="middle">CPU KV 层（2 TB 主机内存）</text>
+<text x="716.0" y="538.0" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">接住等工具的会话</text>
+<rect x="533.0" y="113.0" width="82.0" height="20" rx="4" fill="#020617"/>
+<text x="574" y="127" fill="#a78bfa" font-size="12" font-weight="400" text-anchor="middle">配额与扩缩容</text>
+<rect x="24" y="588" width="912" height="30" rx="15.0" fill="#0f172a"/>
+<rect x="24" y="588" width="912" height="30" rx="15.0" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1"/>
+<text x="480.0" y="607.3" fill="#34d399" font-size="12" font-weight="600" text-anchor="middle">每个副本：连续批处理 + Chunked Prefill · 优先级调度 · 前缀缓存按租户加 salt</text>
+<text x="28" y="648" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">在途会话 240 个，其中 150 个在等工具；</text>
+<text x="28" y="668" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">命中率从 85% 掉到 50%，Prefill 从 1.9 张卡涨到 6.3 张</text>
+</svg>

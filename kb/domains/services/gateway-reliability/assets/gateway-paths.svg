@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="700" viewBox="0 0 960 700" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>一次模型调用在网关里走的路径</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb7185"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb7185"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fbbf24"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah4" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah4s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker></defs>
+<rect x="1" y="1" width="958" height="698" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="698" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 188 166 L 208 166" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 374 166 L 394 166" fill="none" stroke="#fb7185" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 560 166 L 580 166" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 746 166 L 766 166" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 850 202 L 850 268" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah4)"/>
+<path d="M 766 306 L 748 306" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah4)"/>
+<path d="M 580 306 L 562 306" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah4)"/>
+<path d="M 394 306 L 376 306" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 664 202 L 664 236 L 292 236 L 292 268" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 888 342 L 888 408" fill="none" stroke="#fb7185" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 622 342 L 622 408" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah4)"/>
+<path d="M 732 410 L 732 344" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah2)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">一次模型调用在网关里走的路径</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">上一行是准入：先拒绝花不起的、超速的，再查缓存；下一行是调用：跳过熔断的部署，</text>
+<text x="28" y="86" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">首字前失败才切降级链；计量按实际 token 结算预扣，四项 token 分开记</text>
+<rect x="24" y="130" width="164" height="72" rx="8" fill="#0f172a"/>
+<rect x="24" y="130" width="164" height="72" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="106.0" y="151.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">Runtime 请求</text>
+<text x="106.0" y="171.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">带租户、任务 ID</text>
+<text x="106.0" y="190.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">剩余 deadline</text>
+<rect x="210" y="130" width="164" height="72" rx="8" fill="#0f172a"/>
+<rect x="210" y="130" width="164" height="72" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="292.0" y="151.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">鉴权与配额</text>
+<text x="292.0" y="171.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">预算用完是拒绝</text>
+<text x="292.0" y="190.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">不是限流后重试</text>
+<rect x="396" y="130" width="164" height="72" rx="8" fill="#0f172a"/>
+<rect x="396" y="130" width="164" height="72" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="478.0" y="151.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">限流</text>
+<text x="478.0" y="171.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">请求数 + 输入 token</text>
+<text x="478.0" y="190.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">+ 输出 token 预扣</text>
+<rect x="582" y="130" width="164" height="72" rx="8" fill="#0f172a"/>
+<rect x="582" y="130" width="164" height="72" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="664.0" y="151.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">缓存查询</text>
+<text x="664.0" y="171.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">精确或语义</text>
+<text x="664.0" y="190.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">前缀缓存在模型服务</text>
+<rect x="768" y="130" width="164" height="72" rx="8" fill="#0f172a"/>
+<rect x="768" y="130" width="164" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="850.0" y="151.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">路由</text>
+<text x="850.0" y="171.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">按难度、成本、</text>
+<text x="850.0" y="190.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">敏感度、可用性</text>
+<rect x="768" y="270" width="164" height="72" rx="8" fill="#0f172a"/>
+<rect x="768" y="270" width="164" height="72" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="850.0" y="291.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">部署熔断了？</text>
+<text x="850.0" y="311.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">只计服务端错误</text>
+<text x="850.0" y="330.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">半开只放一个试探</text>
+<rect x="582" y="270" width="164" height="72" rx="8" fill="#0f172a"/>
+<rect x="582" y="270" width="164" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="664.0" y="291.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">调用模型</text>
+<text x="664.0" y="311.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">流式转发</text>
+<text x="664.0" y="330.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">断线可续</text>
+<rect x="396" y="270" width="164" height="72" rx="8" fill="#0f172a"/>
+<rect x="396" y="270" width="164" height="72" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="478.0" y="291.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">计量与日志</text>
+<text x="478.0" y="311.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">按实际 token</text>
+<text x="478.0" y="330.5" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">结算预扣</text>
+<rect x="210" y="270" width="164" height="72" rx="8" fill="#0f172a"/>
+<rect x="210" y="270" width="164" height="72" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="292.0" y="291.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">返回并计量</text>
+<text x="292.0" y="311.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">首字延迟、是否降级、</text>
+<text x="292.0" y="330.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">是否命中缓存</text>
+<rect x="419.0" y="222.0" width="118.0" height="20" rx="4" fill="#020617"/>
+<text x="478" y="236" fill="#a78bfa" font-size="12" font-weight="400" text-anchor="middle">命中：整次调用省掉</text>
+<rect x="582" y="410" width="350" height="64" rx="8" fill="#0f172a"/>
+<rect x="582" y="410" width="350" height="64" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="757.0" y="436.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">降级链下一跳</text>
+<text x="757.0" y="456.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">备用部署或备用模型；链短，通常一跳；终点是明确报错</text>
+<rect x="877.0" y="362.0" width="22.0" height="20" rx="4" fill="#020617"/>
+<text x="888" y="376" fill="#fb7185" font-size="12" font-weight="400" text-anchor="middle">是</text>
+<rect x="617.0" y="362.0" width="70.0" height="20" rx="4" fill="#020617"/>
+<text x="622" y="376" fill="#34d399" font-size="12" font-weight="400" text-anchor="start">首字前失败</text>
+<rect x="697.0" y="372.0" width="70.0" height="20" rx="4" fill="#020617"/>
+<text x="732" y="386" fill="#fbbf24" font-size="12" font-weight="400" text-anchor="middle">换部署再调</text>
+<rect x="24" y="410" width="536" height="64" rx="8" fill="#0f172a"/>
+<rect x="24" y="410" width="536" height="64" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="292.0" y="436.7" fill="white" font-size="13" font-weight="600" text-anchor="middle">可重试错误只在网关这一层重试</text>
+<text x="292.0" y="456.7" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">网关看得到失败率、熔断状态和令牌桶余额，能换部署；上游 SDK 的自动重试关掉</text>
+<text x="24" y="520" fill="#94a3b8" font-size="13" font-weight="600" text-anchor="start">主部署在第 100 到 200 秒挂起（不报错，只是不出首字），故障期间的首字延迟</text>
+<rect x="24" y="536" width="296" height="72" rx="8" fill="#0f172a"/>
+<rect x="24" y="536" width="296" height="72" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="172.0" y="557.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">没有熔断，首字超时 10 秒</text>
+<text x="172.0" y="577.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">平均首字 11.2 秒</text>
+<text x="172.0" y="596.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">坏部署吃满 2,000 个请求</text>
+<rect x="332" y="536" width="296" height="72" rx="8" fill="#0f172a"/>
+<rect x="332" y="536" width="296" height="72" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="480.0" y="557.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">只把首字超时缩到 2 秒</text>
+<text x="480.0" y="577.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">平均首字 3.2 秒</text>
+<text x="480.0" y="596.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">坏部署照样吃满流量</text>
+<rect x="640" y="536" width="296" height="72" rx="8" fill="#0f172a"/>
+<rect x="640" y="536" width="296" height="72" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="788.0" y="557.2" fill="white" font-size="13" font-weight="600" text-anchor="middle">有熔断，首字超时 10 秒</text>
+<text x="788.0" y="577.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">平均首字约 1.34 秒</text>
+<text x="788.0" y="596.2" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">只有 29 个请求打到坏部署</text>
+<text x="28" y="642" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">首字超时决定每个请求付多少代价，熔断决定多少请求付这个代价</text>
+<text x="28" y="662" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="start">总时延 = TTFT + (输出长度 − 1) × TPOT：500 个 token 时流式 0.8 秒见首字，不流式要等满 10.78 秒</text>
+</svg>

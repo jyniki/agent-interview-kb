@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="642" viewBox="0 0 960 642" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>Agent 技术全景  /  从任务到验证</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb923c"/></marker></defs>
+<rect x="1" y="1" width="958" height="640" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="640" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 480 158 L 480 189" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 480 253 L 480 268.0 L 170 268.0 L 170 283" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#ah1)"/>
+<path d="M 480 253 L 480 283" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#ah1)"/>
+<path d="M 480 253 L 480 268.0 L 790 268.0 L 790 283" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#ah1)"/>
+<path d="M 170 375 L 170 403" fill="none" stroke="#a78bfa" stroke-width="2" marker-end="url(#ah2)"/>
+<path d="M 480 375 L 480 403" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#ah1)"/>
+<path d="M 790 375 L 790 403" fill="none" stroke="#fb923c" stroke-width="2" marker-end="url(#ah3)"/>
+<line x1="28" y1="520" x2="932" y2="520" stroke="#64748b" stroke-width="1" stroke-dasharray="4,4"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">Agent 技术全景  /  从任务到验证</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">按职责查找技术问题。上半部是运行依赖，下半部是支撑与改进系统的四个领域。</text>
+<rect x="28" y="96" width="904" height="62" rx="8" fill="#0f172a"/>
+<rect x="28" y="96" width="904" height="62" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="480.0" y="133.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">应用  ·  知识问答、编程助手、个人助理与研究系统</text>
+<rect x="28" y="191" width="904" height="62" rx="8" fill="#0f172a"/>
+<rect x="28" y="191" width="904" height="62" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="480.0" y="227.8" fill="white" font-size="18" font-weight="600" text-anchor="middle">服务  ·  接入请求、推送事件、保存任务、记录调用轨迹</text>
+<rect x="28" y="285" width="284" height="90" rx="8" fill="#0f172a"/>
+<rect x="28" y="285" width="284" height="90" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="170.0" y="314.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">上下文</text>
+<text x="170.0" y="337.1" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">提示、压缩、长期记忆</text>
+<text x="170.0" y="359.1" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">本轮要保留哪些事实？</text>
+<rect x="28" y="405" width="284" height="90" rx="8" fill="#0f172a"/>
+<rect x="28" y="405" width="284" height="90" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="170.0" y="434.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">数据</text>
+<text x="170.0" y="457.1" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">文档解析、检索与查询</text>
+<text x="170.0" y="479.1" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">证据来自哪里？</text>
+<rect x="338" y="285" width="284" height="90" rx="8" fill="#0f172a"/>
+<rect x="338" y="285" width="284" height="90" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="480.0" y="314.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">执行</text>
+<text x="480.0" y="337.1" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">模型调用与终止条件</text>
+<text x="480.0" y="359.1" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">下一步该做什么？</text>
+<rect x="338" y="405" width="284" height="90" rx="8" fill="#0f172a"/>
+<rect x="338" y="405" width="284" height="90" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="480.0" y="434.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">工具</text>
+<text x="480.0" y="457.1" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">函数调用、MCP 与沙箱</text>
+<text x="480.0" y="479.1" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">如何验证动作结果？</text>
+<rect x="648" y="285" width="284" height="90" rx="8" fill="#0f172a"/>
+<rect x="648" y="285" width="284" height="90" rx="8" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1.5"/>
+<text x="790.0" y="314.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">编排</text>
+<text x="790.0" y="337.1" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">路由、分工与协作</text>
+<text x="790.0" y="359.1" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">谁来处理各项子任务？</text>
+<rect x="648" y="405" width="284" height="90" rx="8" fill="#0f172a"/>
+<rect x="648" y="405" width="284" height="90" rx="8" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1.5"/>
+<text x="790.0" y="434.1" fill="white" font-size="19" font-weight="600" text-anchor="middle">治理</text>
+<text x="790.0" y="457.1" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">身份、授权和人工接管</text>
+<text x="790.0" y="479.1" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">哪些操作需要确认？</text>
+<rect x="28" y="544" width="217" height="74" rx="8" fill="#0f172a"/>
+<rect x="28" y="544" width="217" height="74" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="136.5" y="575.8" fill="white" font-size="18" font-weight="600" text-anchor="middle">模型基础</text>
+<text x="136.5" y="598.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">Transformer 与 GPU</text>
+<rect x="257" y="544" width="217" height="74" rx="8" fill="#0f172a"/>
+<rect x="257" y="544" width="217" height="74" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="365.5" y="575.8" fill="white" font-size="18" font-weight="600" text-anchor="middle">推理</text>
+<text x="365.5" y="598.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">显存、调度与成本</text>
+<rect x="486" y="544" width="217" height="74" rx="8" fill="#0f172a"/>
+<rect x="486" y="544" width="217" height="74" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="594.5" y="575.8" fill="white" font-size="18" font-weight="600" text-anchor="middle">评测</text>
+<text x="594.5" y="598.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">验收、对照与回归</text>
+<rect x="715" y="544" width="217" height="74" rx="8" fill="#0f172a"/>
+<rect x="715" y="544" width="217" height="74" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="823.5" y="575.8" fill="white" font-size="18" font-weight="600" text-anchor="middle">训练</text>
+<text x="823.5" y="598.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">轨迹、偏好与奖励</text>
+</svg>
