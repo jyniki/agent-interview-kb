@@ -17,7 +17,7 @@
 
 如果查到预约已成功，下一步写什么？补记预约单号和执行结果，然后继续通知用户，避免再次创建预约。
 
-[读恢复流程](domains/context/context-compaction/README.md#44-恢复流程) · [练 harness-ctx-004](domains/context/context-compaction/questions.md#harness-ctx-004-进程在第-7-步崩溃第-7-步是一次写操作怎么恢复才不重复副作用)
+[运行断线实验](overview.md#实验相同的日志两种预约结果) · [读恢复流程](domains/context/context-compaction/README.md#44-恢复流程) · [练 harness-ctx-004](domains/context/context-compaction/questions.md#harness-ctx-004-进程在第-7-步崩溃第-7-步是一次写操作怎么恢复才不重复副作用)
 
 </details>
 

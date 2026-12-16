@@ -26,31 +26,23 @@
 
 假设用户已经明确了译本和预约条件，工具能按业务操作键查单。运行时先持久化操作键及对应参数，再尝试提交。图中未收到回执的虚线表示调用方缺少结果。下游可能完成了写入，也可能根本没收到请求。查询服务若从延迟同步的副本读取，暂时查不到也不能排除已经成功。
 
-下面是一个可以在本地运行的对照实验。两次运行都留下同样的发送记录，只有一份在下游生成了订单。用字典模拟权威存储，省略并发和真实网络。运行时收到未知结果后只核对状态，不再次创建预约。
+### 实验：相同的日志，两种预约结果
 
-```python
-def observe(committed):
-    local = [('requested', 'op7', 'copy3'), ('sent', 'op7')]
-    catalog = {'op7': 'order9'} if committed else {}
-    return local, catalog
+在仓库根目录运行[预约恢复实验](domains/context/context-compaction/reservation.py)。它只使用 Python 标准库，在临时目录保存调用方的意图，另用独立的 SQLite 连接模拟馆方。实验分别在馆方写入前和写入后丢弃回执。关闭本地数据库并重新打开后，恢复程序只知道原操作键和副本号。
 
-
-def reconcile(events, order):
-    if order is None:
-        return 'pending'
-    receipt = ('confirmed', 'op7', order)
-    if receipt not in events:
-        events.append(receipt)
-    return 'confirmed'
-
-
-a, live = observe(True)
-b, other = observe(False)
-assert a == b
-assert reconcile(a, live.get('op7')) == 'confirmed'
-assert reconcile(b, other.get('op7')) == 'pending'
-assert reconcile(a, live.get('op7')) == 'confirmed' and len(a) == 3
+```bash
+python3 kb/domains/context/context-compaction/reservation.py
 ```
+
+| 恢复方式 | 首次尚未写入 | 首次已成功但回执丢失 |
+|---|---|---|
+| 只查单 | 保持待确认，0 笔 | 找回原单号，1 笔 |
+| 沿用原键重试 | 创建预约，1 笔 | 返回原单号，1 笔 |
+| 换新键重试 | 创建预约，1 笔 | 产生第二笔预约，2 笔 |
+
+注意最后一格。调用方也拿到了成功回执，只看前端状态，很容易把这次恢复判为成功。要验证“只约一次”，还得查馆方实际有几笔订单。
+
+实验设定为馆方始终按操作键去重，同键异参会拒绝。它模拟的是顺序执行下的回执丢失，未模拟网络并发与去重记录过期。可以把第二次请求的副本号改掉，观察为什么即使键相同，也不能直接返回旧单号。
 
 再改一个条件。若图书馆只接受创建、不支持查单，也不按操作键去重，程序不能从这两条相同的记录推出不同的结论。此时需要人工核对或业务补偿。即使任务已经交还用户，未决操作仍须有负责人、核对期限与最终通知渠道。可以用[四关自测](first-practice.md)第一关检查自己是否说清了重试条件。
 
