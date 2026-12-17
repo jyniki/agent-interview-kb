@@ -119,14 +119,22 @@ Manus 的文章把这件事说得很直接：任何不可逆的压缩都有风�
 
 #### 何时可以替换上下文中的原消息
 
-以下两种 Claude API 接口均按 2026 年 12 月 16 日的官方说明列出。消息列表是发送给模型的视图，原始事件及未决操作另存于业务系统。
+以下两种 Claude API 接口按 2026 年 12 月 17 日的官方说明列出。消息列表是发送给模型的视图，原始事件及未决操作另存于业务系统。
 
 | 接口 | 触发条件 | 获得有效摘要后怎样继续 |
 |---|---|---|
 | [阈值压缩](https://platform.claude.com/docs/en/build-with-claude/compaction-threshold)，`compact-2026-01-12` | `compact_20260112` 默认在 150,000 输入 token 时触发，下限 50,000 | 可把返回的内容块接在原消息后，服务端忽略有效压缩块之前的消息 |
 | [按需压缩](https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand)，`compact-2026-09-04` | 单独请求 `compaction`，类型为 `summarize` | 确认 `stop_reason` 为 `compaction`，在列表开头原样保留唯一的最新签名块，移除已摘要的消息，后续消息按原顺序接上。携带摘要块的请求仍需对应的 beta 请求头 |
 
-阈值压缩的 `instructions` 会替换默认摘要提示。即便收到了 `compaction` 块，也要检查其内容。定义了工具时，内部摘要步骤偶尔可能去调用工具，返回的块中 `content` 为 `null`。即使 `stop_reason` 为 `compaction`，空块也应保留旧历史。按需压缩如果没有产生有效摘要，同样需要保留原来的消息列表。最后一轮助手消息若以尚未返回结果的工具调用结束，应先回传工具结果，再请求按需压缩。两种接口不能在一次请求里混用 `compaction` 和 `context_management`。
+阈值压缩的 `instructions` 会替换默认摘要提示。开启 `pause_after_compaction` 后，即使服务没有生成摘要，请求也可能暂停。先找到 `compaction` 块并检查 `content`，再根据停止原因处理后续动作。
+
+| 返回情况 | 如何处理历史 |
+|---|---|
+| `stop_reason` 为 `compaction`，内容为空 | 没有可用摘要。保留原消息和未决操作，检查摘要生成是否尝试调用工具 |
+| `stop_reason` 为 `refusal`，内容为空 | 安全机制阻止了摘要生成。保留历史，检查可用的 `stop_details`，不要用空块开启新会话 |
+| 压缩块包含有效摘要 | 按接口规则继续，保留压缩期间新增的消息，不重复拼入已摘要的旧内容 |
+
+按需压缩同样需要检查摘要是否有效。最后一轮助手消息若以尚未返回结果的工具调用结束，应先回传工具结果，再请求按需压缩。两种接口不能在一次请求里混用 `compaction` 和 `context_management`。
 
 以下离线实验只演示历史消息的保留范围。假设压缩只覆盖 `prefix`，`tail` 在生成摘要时才到达。示例用字符串代替完整的消息，省略实际的 API 请求与签名校验。
 
@@ -143,7 +151,9 @@ def history(prefix, tail, block, mode, stop_reason):
 
 before, after = ['读取构建 17 的日志', '超时原因待核对'], ['先检查网络配置']
 summary = {'content': '构建 17 超时原因待核对', 'signature': 'demo'}
-assert history(before, after, {'content': None}, 'threshold', 'compaction') == before + after
+for reason in ('compaction', 'refusal'):
+    assert history(before, after, {'content': None}, 'threshold', reason) == before + after
+assert history(before, after, None, 'threshold', 'end_turn') == before + after
 assert history(before, after, {'content': '摘要'}, 'threshold', 'end_turn') == before + [{'content': '摘要'}] + after
 assert history(before, after, summary, 'on_demand', 'compaction') == [summary] + after
 assert history(before, after, None, 'on_demand', 'max_tokens') == before + after
@@ -1181,7 +1191,7 @@ assert baseline == {"job": 17, "status": "failed"}
 - Anthropic，[How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)，2025-06
 - Anthropic，[Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)，Claude API 文档，2026-11 查阅
 - Anthropic，[Context editing](https://platform.claude.com/docs/en/build-with-claude/context-editing)，Claude API 文档，2026-11 查阅
-- Anthropic，[Compaction at a token threshold](https://platform.claude.com/docs/en/build-with-claude/compaction-threshold)，Claude API 文档，2026-12-16 查阅
+- Anthropic，[Compaction at a token threshold](https://platform.claude.com/docs/en/build-with-claude/compaction-threshold)，Claude API 文档，2026-12-17 核对阈值、暂停与空摘要处理
 - Anthropic，[Compaction on demand](https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand)，Claude API 文档，2026-12-17 核对[签名块的放置和错误处理](https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand.md)
 - Anthropic，[How the agent loop works](https://code.claude.com/docs/en/agent-sdk/agent-loop)，Claude Agent SDK 文档，2026-11 查阅
 - Yichao Ji，[Context Engineering for AI Agents: Lessons from Building Manus](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus)，Manus 博客，2025-07-18
