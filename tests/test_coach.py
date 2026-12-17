@@ -174,6 +174,37 @@ class FlowTest(unittest.TestCase):
         self.assertTrue(all("answer" not in q for q in questions))
         self.assertTrue(any(row["chapter"].startswith("design/") for row in run_json("plan", "--list")))
 
+    def test_web_and_terminal_diagnosis_cover_the_same_topics(self):
+        intro = (ROOT / "kb/first-practice.md").read_text(encoding="utf-8").split("## 专项练习")[0]
+        questions = run_json("diagnose", "-n", "5")["questions"]
+        self.assertEqual(len(questions), 5)
+        for question in questions:
+            self.assertIn("questions.md#" + question["id"] + "-", intro)
+
+    def test_mock_without_profile_and_scoped_review(self):
+        exam = run_json("mock", "--track", "harness", "-n", "4")
+        self.assertEqual(len({q["chapter"] for q in exam["questions"]}), 4)
+        exam = run_json("mock", "--chapters", "core/04,harness/01,core/04", "-n", "4")
+        qs = exam["questions"]
+        self.assertEqual(sorted(q["chapter"] for q in qs), sorted(exam["chapters"] * 2))
+        self.assertEqual(len(set(q["id"] for q in qs)), 4)
+        for q, score in zip(qs, [1, 2, 0]):
+            run("record", q["id"], str(score), "--mock", exam["session"], "--note", "漏掉重试条件")
+        report = run_json("mock-report", "--session", exam["session"])["report"]
+        review = report["review_queue"]
+        self.assertEqual([q["id"] for q in review], [qs[2]["id"], qs[0]["id"]])
+        self.assertIn("README.md:", review[0]["review"]["where"])
+        self.assertEqual(report["unscored"][0]["id"], qs[3]["id"])
+        self.assertFalse((Path(self.tmp.name) / "profile.json").exists())
+
+    def test_scoped_mock_never_backfills_from_other_chapters(self):
+        exam = run_json("mock", "--chapters", "harness/09", "-n", "60")
+        self.assertTrue(exam["note"])
+        self.assertTrue(all(q["chapter"].startswith("harness/09-") for q in exam["questions"]))
+        with self.assertRaises(SystemExit):
+            run("mock", "--chapters", "core/04", "--track", "training")
+        self.assertEqual(len(run_json("mock-report", "--list")["sessions"]), 1)
+
     def test_mock_cannot_be_scored_before_it_exists(self):
         self.init()
         exam = run_json("mock", "-n", "1", "--date", "2026-12-03")

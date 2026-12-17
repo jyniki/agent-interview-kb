@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Optional
 
 
-@dataclass
+@dataclass(eq=False)
 class _Req:
     x: Any
     fut: asyncio.Future
@@ -87,8 +87,10 @@ class BatchScheduler:
             # 凑批：直到满 max_batch、最老的请求等满 max_wait，或开始关闭
             while self._q and len(self._q) < self.max_batch and not self._closing:
                 remaining = self._q[0].t + self.max_wait - loop.time()
-                if remaining <= 0 or not await self._wait_wake(remaining):
+                if remaining <= 0:
                     break
+                # 等待期间队首可能已取消，醒来后按当前队首重新计算剩余等待时间。
+                await self._wait_wake(remaining)
             if not self._q:                           # 等待期间全被取消了
                 continue
             batch = [self._q.popleft() for _ in range(min(self.max_batch, len(self._q)))]
@@ -320,3 +322,15 @@ if __name__ == "__main__":
 
     # 12) 确定性：同一个场景跑两遍，批的组成和发出时间完全一样
     assert run(t3())[1] == run(t3())[1] and run(t4())[1] == run(t4())[1]
+
+    # 队首超时退出，第二项晚 4 ms 入队。原定时器到期时它只等了 6 ms。
+    async def delayed_head():
+        proc, calls = make_proc()
+        s = BatchScheduler(proc, max_batch=8, max_wait=10 * MS)
+        result = await asyncio.gather(s.submit(1, timeout=5 * MS),
+                                      at(4 * MS, s.submit(2)), return_exceptions=True)
+        await s.close()
+        assert isinstance(result[0], asyncio.TimeoutError) and result[1] == 20
+        assert calls == [[2]] and abs(s.batches[0][0] - 14 * MS) < 1e-9
+
+    run(delayed_head())

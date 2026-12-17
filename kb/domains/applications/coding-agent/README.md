@@ -414,13 +414,39 @@ flowchart LR
     E --> F[提交到分支，等人合并]
 ```
 
-- **先复现**。Agentless 让模型先生成复现测试，只保留在原代码上能复现问题的测试，再用它筛选补丁。没有复现，就说不清改动修的是不是这个问题。
-- **测试输出要省**。Anthropic 用并行 Agent 写 C 编译器的文章建议：测试脚本最多打几行，详细信息写进日志文件；错误行写 `ERROR` 和原因，方便 grep。
-- **完成要有证据**。Claude Code 最佳实践建议，要 Agent 给出运行过的命令和输出，而不是一句“测试都过了”。必须通过的检查可以做成 Stop hook：检查不通过，Agent 结束不了这一轮。
+回归测试至少要回答两个问题。原始版本是否因为预期的缺陷而失败？同一测试在候选补丁上是否通过？两次运行需要固定测试内容、依赖和输入，记录实际代码版本与用例标识。否则，原版因环境缺包失败、补丁版因未选中用例而退出，也可能被误记为修复成功。
+
+| 原版结果 | 候选版本结果 | 解释与下一步 |
+|---|---|---|
+| 目标断言失败 | 同一断言通过 | 有修复证据，继续检查相邻行为和回归集 |
+| 用例通过 | 用例通过 | 测试未区分两个版本，检查是否复现缺陷 |
+| 导入依赖失败 | 用例通过 | 环境变化可能解释差异，修复基线环境后重跑 |
+| 目标断言失败 | 用例被跳过 | 缺少通过证据，检查筛选条件和测试配置 |
+
+下面只检验一条回归证据的可比性。`case` 表示稳定用例标识，`fixture` 标识输入与环境快照，`test_hash` 对应测试内容。实际系统应由独立的测试执行器写入这些字段。
+
+```python
+def comparable_fix(before, after, base, candidate):
+    if before['revision'] != base or after['revision'] != candidate:
+        return False
+    if any(before[k] != after[k] for k in ('case', 'fixture', 'test_hash')):
+        return False
+    return before['result'] == 'target_assertion_failed' and after['result'] == 'passed'
+
+old = dict(revision='a1', case='save/reopen', fixture='f2', test_hash='t3',
+           result='target_assertion_failed')
+new = dict(old, revision='b2', result='passed')
+assert comparable_fix(old, new, 'a1', 'b2')
+for change in (dict(result='skipped'), dict(test_hash='t4'), dict(revision='other')):
+    assert not comparable_fix(old, {**new, **change}, 'a1', 'b2')
+assert not comparable_fix(dict(old, result='import_error'), new, 'a1', 'b2')
+```
+
+Agentless 使用原代码上可复现的失败筛选测试。日常开发中还应保存可回查的运行命令、失败断言和详细日志。给模型的摘要可以只列出失败用例、关键信息与日志位置。若修复同时要求更改设计约定，先核实新旧预期，再选择能在两版上执行的契约测试。
 
 ### 4.5 测试当判断依据：测试不全时放过什么、拒绝什么
 
-Coding Agent 的“看”主要看测试。评测时测试是评分器，RL 训练时测试是奖励（见 [training/05](../../training/reward-verifier/README.md)）。三种用途共用一个假设：**测试通过 ⇔ 改对了**。这个假设两个方向都会坏：
+测试既能帮助编程助手修正补丁，也能为评测提供分数，或成为[强化学习的奖励信号](../../training/reward-verifier/README.md)。用测试结果估计补丁正确性时，需要检查误判方向与测试环境的完整性。
 
 | 方向 | 现象 | 原因 | 例子 |
 |---|---|---|---|
@@ -721,7 +747,10 @@ R：S × A → [0, 1]，只在最后一步给出的奖励
 
 屏幕常常比模型能接受的图大，截图要缩小后再发；模型给出的坐标是缩小后截图上的坐标，执行点击要用真实屏幕坐标。
 
-Anthropic 的 Computer Use 文档写明三件事（2026-11 查阅）：截图必须已经符合模型的图像尺寸限制，API 不会替你缩放，超限的图直接报校验错误；模型按它收到的图的像素坐标返回；所以要保存缩放比例，把坐标换算回屏幕。文档示例用早期模型的限制：长边 1,568 像素、总像素约 115 万。较新的模型放宽到长边 2,576 像素、视觉 token 总数 4,784（⌈w/28⌉ × ⌈h/28⌉）。
+Anthropic 的 `computer_toolset_20260801` 要求应用先按模型上限处理截图。尺寸超限会触发校验错误。模型按收到的全屏截图返回像素坐标，宿主执行点击前必须把坐标换回桌面的坐标系。这里有两种不同的容量约束。
+
+- 较早型号的示例按长边 1,568 像素、总像素约 115 万估算。
+- Claude Opus 4.7 及支持该工具集的高分辨率型号，长边上限为 2,576 像素，视觉 token 上限为 4,784。两个方向都要向上取整，计算 `⌈w/28⌉ × ⌈h/28⌉`。只检查总像素会漏掉跨越分块边界的情况。
 
 **推导**。设屏幕 W × H，长边上限 L，总像素上限 P。缩放后要同时满足 max(sW, sH) ≤ L 和 sW · sH ≤ P，且不放大：
 
@@ -792,6 +821,9 @@ assert (300 + dx, 200 + dy) == (600, 400)
 # 新模型的限制：长边 2576，视觉 token ⌈w/28⌉·⌈h/28⌉ ≤ 4784
 def visual_tokens(w, h):
     return math.ceil(w / 28) * math.ceil(h / 28)
+# 两张图都低于 375 万像素，第二张多一行像素却跨过了分块边界。
+assert visual_tokens(2548, 1456) == 91 * 52 < 4784
+assert 2548 * 1457 < 3_750_000 and visual_tokens(2548, 1457) == 91 * 53 > 4784
 assert visual_tokens(1920, 1080) == 69 * 39 == 2691      # 1080P 不用缩
 assert visual_tokens(3840, 2160) > 4784                   # 4K 要缩
 # 4K 按 token 限制找最大的缩放比例
@@ -1199,7 +1231,7 @@ print(full, folded, cum_full, cum_fold, keep_all, keep_20, keep_3)
 - Anthropic，[Best practices for Claude Code](https://code.claude.com/docs/en/best-practices)，Claude Code 文档，查阅于 2026-11
 - Anthropic，[Checkpointing](https://code.claude.com/docs/en/checkpointing)，Claude Code 文档，查阅于 2026-11
 - Anthropic，[Run parallel sessions with worktrees](https://code.claude.com/docs/en/worktrees)，Claude Code 文档，查阅于 2026-11
-- Anthropic，[Computer use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)，Claude API 文档，查阅于 2026-11（截图尺寸限制、坐标换算示例、Retina、截图 token 与 20 张图限制）
+- Anthropic，[Computer use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)，Claude API 文档，2026-12-17 核对截图尺寸限制和坐标换算，参见[官方文本版](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool.md)
 - Anthropic，[Browser use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/browser-use-tool)，Claude API 文档，查阅于 2026-11
 - OpenAI，[Computer use](https://developers.openai.com/api/docs/guides/tools-computer-use)，API 文档，查阅于 2026-11
 - OpenAI，[Computer use integration：user confirmation and consent](https://developers.openai.com/api/docs/guides/tools-computer-use-integration)，查阅于 2026-11

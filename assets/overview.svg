@@ -11,11 +11,11 @@
 <rect x="728" y="105" width="202" height="463" rx="12" fill="rgba(136,19,55,0.06)" stroke="#fb7185" stroke-width="1" stroke-dasharray="8,4"/>
 <text x="742" y="127" fill="#fb7185" font-size="13" font-weight="600" text-anchor="start">跨模块约束</text>
 <text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">系统组成  /  谁决定、谁执行、谁保存结果</text>
-<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">以图书馆预约为例。箭头表示依赖；右侧的约束同时作用于多个模块。</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">箭头表示模块依赖。权限、监督、可观测性与验收标准约束多个模块。</text>
 <rect x="36" y="105" width="658" height="70" rx="8" fill="#0f172a"/>
 <rect x="36" y="105" width="658" height="70" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
 <text x="365.0" y="135.4" fill="white" font-size="20" font-weight="600" text-anchor="middle">应用与交互</text>
-<text x="365.0" y="158.4" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">研究助手    ·    个人助理    ·    团队订阅</text>
+<text x="365.0" y="158.4" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">接收目标    ·    展示进度    ·    请求确认</text>
 <rect x="36" y="222" width="658" height="86" rx="8" fill="#0f172a"/>
 <rect x="36" y="222" width="658" height="86" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
 <text x="365.0" y="260.2" fill="white" font-size="21" font-weight="600" text-anchor="middle">执行循环与任务编排</text>
@@ -33,11 +33,11 @@
 <rect x="488" y="360" width="206" height="112" rx="8" fill="#0f172a"/>
 <rect x="488" y="360" width="206" height="112" rx="8" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1.5"/>
 <text x="591.0" y="399.8" fill="white" font-size="18" font-weight="600" text-anchor="middle">工具与检索</text>
-<text x="591.0" y="422.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">查询馆藏</text>
-<text x="591.0" y="444.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">提交或核对预约</text>
+<text x="591.0" y="422.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">获取证据</text>
+<text x="591.0" y="444.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">读取或变更外部状态</text>
 <rect x="36" y="506" width="658" height="62" rx="8" fill="#0f172a"/>
 <rect x="36" y="506" width="658" height="62" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
-<text x="365.0" y="542.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">外部业务系统  ·  馆藏与预约记录的权威来源</text>
+<text x="365.0" y="542.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">外部系统  ·  知识索引、业务服务与执行环境</text>
 <rect x="742" y="151" width="174" height="88" rx="8" fill="#0f172a"/>
 <rect x="742" y="151" width="174" height="88" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
 <text x="829.0" y="189.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">权限</text>

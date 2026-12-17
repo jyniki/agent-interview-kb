@@ -9,7 +9,7 @@
 
 网关负责跨请求共享的配额、故障切换和计费。运行时提供任务标识、截止时间与允许使用的模型范围。若调用已经向用户输出文字，网关需要把中断交给运行时处理，避免重发后把两份答案混进同一条响应。
 
-相关章节　[core/10 安全与可靠性](../../governance/safety-reliability/README.md)、[04](../../tools/tool-orchestration/README.md)。
+排查延迟时可以先看[配额准入](#33-实现rpmitpmotpm-三维令牌桶)与[超时和降级](#53-两级超时与降级链)。切换模型之前，先判断[两个入口的共同故障](#45-多供应商的共同故障)和[断流时已交付的内容](#63-断流怎么恢复)。若重试的是外部工具写入，还需核对[业务幂等条件](../../tools/tool-orchestration/README.md#6-超时重试与幂等)。
 
 | 符号 | 含义 |
 |---|---|
@@ -555,22 +555,20 @@ message_stop
 
 ### 6.3 断流怎么恢复
 
-Anthropic 文档的做法：保存断流前已经收到的全部内容，再发一个续写请求。
+先确定断开的是哪一段连接。浏览器与网关断开时，上游推理可能仍在进行。若网关已持久化事件，可以从客户端确认的位置补发。网关到模型服务的流中断时，需要检查模型协议规定的结束事件。以本节的消息流为例，`content_block_stop` 只结束某个内容块，`message_stop` 才结束整条消息。
 
-- Claude 4.5 及以前：把部分回复作为新的 assistant 消息的开头，接着生成；
-- Claude 4.6 及以后：改成加一条 user 消息，里面带上部分回复并要求从断处继续，文档的示例提示是 “Your previous response was interrupted and ended with [previous_response]. Continue from where you left off.”；
-- 工具调用块和思考块不能部分恢复，只能从最近的文本块续。
+| 断开时的状态 | 运行时可以保留什么 | 下一步 |
+|---|---|---|
+| 部分文本已展示 | 已收到的文本和用户已看到的位置 | 保留原内容，明确标注续写或另起一次生成 |
+| 参数已经能解析成 JSON，但消息尚未完成 | 原始片段、尝试标识和块序号 | 暂缓派发，等待完整的工具调用信号 |
+| 消息结束原因为长度上限 | 保留截断状态及已展示内容 | 不执行截断的参数，按剩余预算重新生成 |
+| 工具已经发出，回执缺失 | 业务操作键和已发送状态 | 先核对执行结果，避免重复写入 |
 
-推出网关要做的几件事：
-
-1. **判断流是否完整**。没收到 `message_stop` 就是不完整，不管 TCP 连接是怎么结束的。
-2. **按块保留**。已经 `content_block_stop` 的块完整保留；没结束的文本块保留已收到的文字；没结束的工具调用块和思考块丢掉，它后面的块也丢掉。
-3. **续写还是重来，交给 Runtime**。已经推给用户的文字不能收回，续写能保持一致；但续写的结果和一次生成的不完全一样，有的场景（结构化输出）重来更稳。网关不要静默重发整条请求，否则用户会看到重复的开头。
-4. **计费**。断流前生成的输出 token 已经产生。续写只生成剩下的部分；从头重来要把已生成的部分再生成一遍，输入两种都要再付一次。
+是否允许把已有文字作为助手回复的前缀，取决于模型接口。下例将之前的文本作为续写请求的数据。续写可能出现重复或遗漏，结构化输出更适合从头生成后整体校验。重新请求产生的费用应按尝试分别记录。补发已保存的界面事件则无需重新推理。
 
 ### 6.4 实现：SSE 解析、事件累加和断流处理
 
-下面按 WHATWG 规则写一个增量 SSE 解析器，再按 Anthropic 的事件类型把流拼回一条消息。验证：网络包任意切分，结果都一样；CRLF 被切在两个包之间也能正确处理；usage 是覆盖不是相加；断在工具参数中间时丢掉半截工具调用；断在文字中间时保留半句并构造续写请求；末尾没空行的半个事件不分发；200 之后的过载以 `error` 事件出现。
+下面的解析器接收已经增量解码的文本，验证换行、分块和事件边界。消息累加器分别处理文本、工具参数和累计用量。示例只实现本节用到的事件，不承担工具参数的业务校验或授权。
 
 ```python
 # SSE 解析（按 WHATWG 规则）+ Anthropic 事件累加 + 断流处理。只用标准库。
@@ -587,6 +585,8 @@ class SSEParser:
 
     def feed(self, chunk):
         out = []
+        if not chunk:
+            return out
         if self.pending_cr and chunk.startswith("\n"):
             chunk = chunk[1:]                 # 上一块以 CR 结尾，这一块的 LF 属于同一个 CRLF
         self.pending_cr = chunk.endswith("\r")
@@ -659,6 +659,12 @@ class Accumulator:
             self.error = d["error"]["type"]              # HTTP 200 之后的错误只能这样出现
         # ping 和未知事件忽略：文档说事件类型以后可能增加
 
+    def complete_tool_turn(self):
+        # 这里只检查消息是否完整，调用前还要核对工具、参数、权限和幂等条件。
+        return (self.done and not self.open and not self.error
+                and self.stop_reason == 'tool_use'
+                and any(b['type'] == 'tool_use' for b in self.blocks.values()))
+
     def recoverable(self):
         """断流后能保留的部分：已关闭的块原样保留；没关闭的文本块保留已收到的文字；
         没关闭的 tool_use / thinking 块不能部分恢复，丢掉。"""
@@ -708,7 +714,13 @@ ref = run(RAW, [])
 for _ in range(200):
     acc = run(RAW, rng.sample(range(1, len(RAW)), 15))
     assert acc.blocks == ref.blocks and acc.usage == ref.usage
-assert ref.done and ref.stop_reason == "tool_use"
+assert ref.complete_tool_turn()
+# 参数完整、内容块已经关闭，整条消息仍可能因断流或长度上限而不可执行。
+missing_end = run(sse(EVENTS[:-1]), [])
+assert missing_end.blocks[1]['input'] == {'city': 'Paris'}
+assert not missing_end.complete_tool_turn()
+limited = run(RAW.replace('"stop_reason":"tool_use"', '"stop_reason":"max_tokens"'), [])
+assert limited.done and not limited.complete_tool_turn()
 assert ref.blocks[1]["input"] == {"city": "Paris"}
 assert ref.usage["output_tokens"] == 42                 # 累计值：不是 1 + 42
 
@@ -717,14 +729,16 @@ p = SSEParser()
 evs = p.feed("data:  two spaces\r\ndata: line2\r\rid: 7\nevent: x\ndata: y\n\n")
 assert evs == [("message", " two spaces\nline2", None), ("x", "y", "7")]
 p = SSEParser()
-assert p.feed("data: a\r") == [] and p.feed("\n\n") == [("message", "a", None)]  # CRLF 被切在两块之间
+assert p.feed("data: a\r") == [] and p.feed("") == []
+assert p.feed("\n") == []   # 跨块 CRLF 只结束一个字段，尚未到事件边界
+assert p.feed("\n") == [("message", "a", None)]
 
 # 3) 断在工具参数中间：文字块保留，半截 tool_use 丢掉；没有 message_stop 就不算完成
 cut = RAW.index("is\\\"}")                              # 第二片 partial_json 之前
 acc = run(RAW[:cut], [])
 assert not acc.done and acc.recoverable() == [{"type": "text", "text": "先查一下天气，再回答。"}]
 
-# 4) 断在文字中间：已收到的半句保留，构造续写请求（Claude 4.6 及以后：放进 user 消息）
+# 4) 断在文字中间，使用已收到的半句构造续写请求
 cut = RAW.index("再回答")
 acc = run(RAW[:cut], [])
 partial = "".join(b["text"] for b in acc.recoverable() if b["type"] == "text")

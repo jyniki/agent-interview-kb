@@ -2,7 +2,7 @@
 
 [返回知识库](../../README.md) · [个性化计划](#安排每天的学习) · [错题复习](#复习昨天的错题) · [模拟面试](#完成一场模拟面试) · [项目追问](#项目深挖)
 
-以下演示用虚构数据运行教练脚本。配图节选了实际排期、题目、复习日期和成绩汇总。若只想试答，直接打开[四关练习](../../kb/first-practice.md)即可。
+以下演示用虚构数据运行教练脚本。配图节选了实际排期、题目、复习日期和成绩汇总。若只想试答，直接打开[五道面试自测题](../../kb/first-practice.md)即可。
 
 ## 安装
 
@@ -84,13 +84,14 @@ python3 skills/interview-coach/scripts/coach.py record harness-jobs-002 0
 
 ## 完成一场模拟面试
 
-对教练说“给我四道运行时方向的题，一次问一道，全部答完再复盘”。自己练习时也可以在终端组卷。
+对教练说“给我四道运行时方向的题，一次问一道，全部答完再复盘”。没有学习画像也能组卷。按岗位选题时会优先从已学章节抽取，多个章节都有题时会尽量分散。只练工具和执行循环时，选用下面第二条命令。每次组卷都会生成独立的场次。
 
 ```bash
 python3 skills/interview-coach/scripts/coach.py mock --track harness -n 4 --json
+python3 skills/interview-coach/scripts/coach.py mock --chapters core/04,harness/01 -n 4 --json
 ```
 
-这次演示使用另一份画像，已学 `harness/09`、`harness/10` 和 `core/02`。脚本先抽出两道事件协议题，再问两道架构题。第三题选用企业知识库问答。若答“安排三个 Agent 分工”，可以继续追问“查一条年假制度时，每个角色分别解决了什么问题？”
+这次演示使用另一份画像，已学 `harness/09`、`harness/10` 和 `core/02`。按岗位组卷时，前两题分别考查事件协议与长任务，接着是两道架构题。第三题选用企业知识库问答。若答“安排三个 Agent 分工”，可以继续追问“查一条年假制度时，每个角色分别解决了什么问题？”
 
 ![模拟面试四题依次得 1、2、0、1 分，总分 4/8。优先重答得 0 分的企业知识库架构题。](../../assets/coach-mock.svg)
 
@@ -102,7 +103,7 @@ python3 skills/interview-coach/scripts/coach.py record harness-events-001 1 --mo
 python3 skills/interview-coach/scripts/coach.py mock-report --session "$session"
 ```
 
-复盘时先重答第三题。给出一次检索即可回答的场景，再说明遇到制度互相引用时怎样判断是否需要继续查询。[完整复盘示例](../../kb/method/04-mock-and-debrief.md)展示了如何定位遗漏的条件。
+报告中的“优先重答”按得分从低到高列出未得满分的题、记录的遗漏条件和正文位置。示例中先重答第三题。给出一次检索即可回答的场景，再说明遇到制度互相引用时怎样判断是否需要继续查询。[完整复盘示例](../../kb/method/04-mock-and-debrief.md)展示了如何定位遗漏的条件。
 
 ## 项目深挖
 

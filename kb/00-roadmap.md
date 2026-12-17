@@ -4,9 +4,16 @@
 
 ## 入门
 
-1. **跑通一次任务。** 读[架构与决策](domains/runtime/agent-architecture/README.md)，对比固定工作流和模型自行选择下一步。把[工具调用](domains/tools/tool-use-mcp/README.md)的结果作为下一轮输入，记录结束条件。
-2. **解释一次失败。** 做[四关练习](first-practice.md)。若重试条件没说清，读[任务状态](domains/context/context-compaction/README.md#4-event-logcheckpoint-与-resume)。若总分提高就认为可以上线，读[逐题评测](domains/evaluation/evaluation/README.md)。
-3. **换一个场景。** 合上正文，用[知识库问答设计题](design/01-enterprise-kb-qa/README.md)说明数据怎么来、如何验证引用，以及哪一步能判断任务完成。
+如果已经做过 Agent 项目，先做[五道面试自测题](first-practice.md)，再按遗漏的知识点选章节。初次接触时，按以下顺序学习。
+
+| 先理解什么 | 技术讲解 | 练习 |
+|---|---|---|
+| 谁决定下一步 | [架构与工作流](domains/runtime/agent-architecture/README.md) | [比较固定分支与模型决策](domains/runtime/agent-architecture/questions.md) |
+| 怎样调用外部能力 | [工具、MCP 与 Skills](domains/tools/tool-use-mcp/README.md) | [解释一次工具调用](domains/tools/tool-use-mcp/questions.md) |
+| 模型这一轮能看到什么 | [上下文装配](domains/context/prompt-context/README.md) | [分配输入预算](domains/context/prompt-context/questions.md) |
+| 如何核实结果 | [执行循环](domains/runtime/loop-and-harness/README.md)与[任务评测](domains/evaluation/evaluation/README.md) | [说明验收与停止条件](domains/runtime/loop-and-harness/questions.md) |
+
+合上正文，试做[企业知识库问答设计题](design/01-enterprise-kb-qa/README.md)，解释检索权限、引用核验和失败处理。再回答[配套追问](design/01-enterprise-kb-qa/questions.md)。
 
 ## 进阶
 
@@ -16,6 +23,8 @@
 | 建立实验对照 | [环境重置](domains/training/environments/README.md)与[评测设计](domains/evaluation/eval-design/README.md) | 能固定快照，解释失败从哪一步开始 |
 | 改进搜索策略 | [轨迹](domains/training/trajectory-data/README.md)与[多轮强化学习](domains/training/agentic-rl/README.md) | 能指出哪些位置参与损失、如何排除工具变化 |
 | 验证容量上限 | [KV Cache](domains/inference/kv-cache-memory/README.md)与[连续批处理](domains/inference/batching-pd/README.md) | 能从长度分布估显存，再测延迟约束下的吞吐 |
+
+还可以选做[恢复、归因、回归和延迟专项题](first-practice.md#专项练习)，或从[编程题库](coding/questions.md)选择实现题。
 
 ## 阅读顺序
 

@@ -230,6 +230,18 @@ class SvgTest(MiniKB):
 
 
 class DocsTest(MiniKB):
+    def test_navigation_requires_the_matching_exercises(self):
+        chapter = '../domains/runtime/demo/'
+        write(self.root, 'kb/overview.md', '[执行](domains/runtime/demo/README.md)')
+        index = write(self.root, 'kb/core/README.md', f'[演示]({chapter}README.md)')
+        kb = check_docs.load_kb(self.root)
+        for dest, number, expected in [('other', 1, '缺少题目入口'), ('demo', 3, '应标明 1 题')]:
+            with self.subTest(dest=dest, number=number):
+                index.write_text(f'[演示]({chapter}README.md) [{number} 题](../domains/runtime/{dest}/questions.md)', encoding='utf-8')
+                self.assertIn(expected, ' '.join(check_docs.check_navigation(kb)))
+        index.write_text(f'[演示]({chapter}README.md) [1 题]({chapter}questions.md)', encoding='utf-8')
+        self.assertEqual(check_docs.check_navigation(kb), [])
+
     def test_design_chapters_counted(self):
         write(self.root, "kb/design/design.json", json.dumps({"chapters": [
             {"id": "design/01-x", "title": "设计", "minutes": 45, "tags": ["harness"]}]}))

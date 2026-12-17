@@ -1272,14 +1272,23 @@ def suggest_session(state: State, day: dt.date) -> str:
 
 
 def cmd_mock(a, kb: KB):
-    profile = load_profile()
+    profile = read_profile()
     if a.n < 1:
         die("-n 至少是 1。")
     day = parse_date(a.date)
     state = load_state(kb, profile, day)
-    track = a.track or profile["primary"]
-    if track not in TRACKS:
-        die(f"--track 需从 {', '.join(TRACKS)} 中选")
+    chapters = []
+    if a.chapters is not None:
+        if a.design or a.track:
+            die("--chapters 仅用于指定章节的口试，不能同时指定 --track 或 --design。")
+        chapters = list(dict.fromkeys(resolve_chapter(kb, cid) for cid in csv(a.chapters)))
+        if not chapters:
+            die("请用 --chapters 指定章节，例如 core/04,harness/01。")
+        track = None
+    else:
+        track = a.track or (profile and profile["primary"])
+        if track not in TRACKS:
+            die(f"请用 --track 指定方向（{', '.join(TRACKS)}），或用 --chapters 指定章节。")
     learned = set(state.learned)
     if a.design:
         cands = [c for c in kb.design_order if track in kb.chapters[c].tags]
@@ -1298,10 +1307,6 @@ def cmd_mock(a, kb: KB):
                                     + (f"\n\n> {d['note']}" if d["note"] else ""))
         return
     weight = {q.id: kb.chapters[q.chapter].weight for q in kb.all_questions() if q.chapter}
-    pool_core = [q for c in kb.core_order for q in kb.chapters[c].questions]
-    pool_track = [q for c in kb.tracks[track]["chapter_ids"] for q in kb.chapters[c].questions]
-    tagged = [q for q in pool_core if track in q.tags]
-
     def key(qid: str):
         # 没练过、上次分低的在前；同分时学习优先级高的章节在前，再按难度从高到低
         it = state.items.get(qid)
@@ -1313,26 +1318,38 @@ def cmd_mock(a, kb: KB):
         it = state.items.get(q.id)
         return q.chapter in learned or bool(it and it.priority)
 
-    # 真实面试问过、还没答到 2 分的题和自记的面试题排在最前，最多占三分之一
-    special = sorted((it.qid for it in state.items.values() if (it.priority or it.qid in state.custom)
-                      and not it.qid.startswith("code-")), key=key)[:max(1, a.n // 3)]
-    picked: list[str] = list(special[:a.n])
-    for pool, k in (([q for q in pool_track if ok(q)], math.ceil(a.n * 0.5)),
-                    ([q for q in tagged if ok(q)], math.ceil(a.n * 0.3)),
-                    ([q for q in pool_core if ok(q)], a.n)):
-        for qid in sorted((q.id for q in pool), key=key):
-            if len(picked) >= a.n or k <= 0:
-                break
-            if qid not in picked:
-                picked.append(qid)
-                k -= 1
-    from_learned = len(picked)
-    for pool in (pool_track, tagged, pool_core):   # 已学的不够：从还没学的章节补，先方向再通用
-        for qid in sorted((q.id for q in pool), key=key):
-            if len(picked) >= a.n:
-                break
-            if qid not in picked:
-                picked.append(qid)
+    def select(pool, limit):
+        # 每轮每章至多取一道，避免按题号排序时同一章节占满整场。
+        groups = {}
+        for q in sorted(pool, key=lambda q: key(q.id)):
+            if q.id not in picked:
+                groups.setdefault(q.chapter, []).append(q.id)
+        for i in range(max(map(len, groups.values()), default=0)):
+            for group in groups.values():
+                if limit <= 0 or len(picked) >= a.n:
+                    return
+                if i < len(group):
+                    picked.append(group[i])
+                    limit -= 1
+
+    picked: list[str] = []
+    if chapters:
+        # 明确指定的范围优先于画像、已学标记和自记题。
+        select((q for c in chapters for q in kb.chapters[c].questions), a.n)
+    else:
+        pool_core = [q for c in kb.core_order for q in kb.chapters[c].questions]
+        pool_track = [q for c in kb.tracks[track]["chapter_ids"] for q in kb.chapters[c].questions]
+        tagged = [q for q in pool_core if track in q.tags]
+        special = sorted((it.qid for it in state.items.values() if (it.priority or it.qid in state.custom)
+                          and not it.qid.startswith("code-")), key=key)
+        picked += special[:max(1, a.n // 3)]
+        for pool, limit in ((pool_track, math.ceil(a.n * 0.5)), (tagged, math.ceil(a.n * 0.3)), (pool_core, a.n)):
+            select(filter(ok, pool), limit)
+        from_learned = len(picked)
+        for pool in (pool_track, tagged, pool_core):
+            select(pool, a.n)
+    if not picked:
+        die("所选范围没有可练习的题目。")
     not_future(day)
     with locked():
         state = load_state(kb, profile, day)
@@ -1340,17 +1357,17 @@ def cmd_mock(a, kb: KB):
         append_event({"type": "mock", "date": day.isoformat(), "session": session, "track": track,
                       "qids": picked})
     notes = []
-    if not pool_track:
+    if not chapters and not pool_track:
         notes.append(f"{track} 方向还没有题目，这套题全部来自通用层。")
-    if from_learned < len(picked):
+    if not chapters and from_learned < len(picked):
         notes.append(f"已学章节里可用的题只有 {from_learned} 道，另从还没学的章节补了 "
                      f"{len(picked) - from_learned} 道，复盘时将未学内容单列。")
     if len(picked) < a.n:
-        notes.append(f"题库里可用的题只有 {len(picked)} 道，少于要求的 {a.n} 道。")
-    data = {"track": track, "session": session,
+        notes.append(f"所选范围可用的题只有 {len(picked)} 道，少于要求的 {a.n} 道。")
+    data = {"track": track, "chapters": chapters, "session": session,
             "questions": [describe(kb, state, q) for q in picked], "note": "".join(notes) or None}
     out(data, a.json, lambda d: "\n".join(
-        [f"# 模拟面试：{d['track']}（{len(d['questions'])} 题，场次 {d['session']}）"]
+        [f"# 模拟面试：{d['track'] or '、'.join(chapters)}（{len(d['questions'])} 题，场次 {d['session']}）"]
         + [f"{i}. {q['id']} {q['title']}" for i, q in enumerate(d["questions"], 1)]
         + [f"\n复盘记分时用 `record <题号> <得分> --mock {d['session']}`。"]
         + ([f"\n> {d['note']}"] if d["note"] else [])))
@@ -1378,7 +1395,14 @@ def summarize_mock(kb: KB, state: State, sid: str, entries: list[dict]) -> dict:
     planned = state.mocks[sid]["qids"]
     done = {r["id"] for r in rows}
     unscored = [describe(kb, state, q) for q in planned if q not in done]
+    review = []
+    for row in sorted(rows, key=lambda r: r["score"]):
+        if row["score"] < 2:
+            question = kb.questions.get(row["id"])
+            review.append({"id": row["id"], "score": row["score"], "note": row["note"],
+                           "review": question.review() if question else None})
     return {"session": sid, "date": state.mocks[sid]["date"], "questions": rows, "unscored": unscored,
+            "review_queue": review,
             "total": total, "max": 2 * len(rows),
             "avg": round(total / len(rows), 2) if rows else None,
             "by_chapter": _dist([{**r, "chapter": r["chapter"] or "（知识库外）"} for r in rows], "chapter"),
@@ -1445,6 +1469,14 @@ def cmd_mock_report(a, kb: KB):
             L += [f"| {c[k] or '-'} | {c['n']} | {c['avg']} | {c['zeros']}/{c['ones']}/{c['twos']} |" for c in rows]
         if r["unscored"]:
             L += ["", "组卷时出了、但还没记分的题：" + "、".join(f"{q['id']} {q['title']}" for q in r["unscored"])]
+        if r["review_queue"]:
+            L += ["", "## 优先重答"]
+            for item in r["review_queue"]:
+                target = item["review"]
+                label = item["note"] or "先口述答案，再核对遗漏的条件"
+                L.append(f"- {item['id']}（{item['score']} 分）　{label}")
+                if target:
+                    L.append(f"  {target['title']} · {target['where']}")
         p_ = d["previous"]
         L.append("")
         if not p_:
@@ -1465,7 +1497,17 @@ def cmd_diagnose(a, kb: KB):
     profile = read_profile()
     state = load_state(kb, profile, parse_date(a.date))
     picked = []
+    if not profile:
+        # 与网页首次自测共用原题，不在代码中复制题面或答案。
+        for qid in ("core-agent-002", "core-tool-012", "core-prompt-006", "core-rag-007", "harness-loop-003"):
+            if qid in kb.questions and len(picked) < a.n:
+                picked.append(kb.questions[qid])
+    used = {q.chapter for q in picked}
     for c in chapter_sequence(profile, kb) if profile else kb.core_order:
+        if len(picked) >= a.n:
+            break
+        if c in used:
+            continue
         if not kb.chapters[c].questions:
             continue
         picked.append(min(kb.chapters[c].questions, key=lambda q: abs((q.level or 2) - 2)))
@@ -2809,6 +2851,7 @@ def main(argv=None):
 
     sp = add("mock", cmd_mock, "组模拟面试题")
     sp.add_argument("--track")
+    sp.add_argument("--chapters", help="只从指定章节抽题，逗号分隔，例如 core/04,harness/01")
     sp.add_argument("--design", action="store_true", help="改为抽一道系统设计整题")
     sp.add_argument("-n", type=int, default=6)
 

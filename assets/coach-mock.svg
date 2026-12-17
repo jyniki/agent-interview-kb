@@ -11,8 +11,8 @@
 <text x="275" y="133" fill="white" font-size="18" font-weight="600" text-anchor="start">重连后按钮重复，后台也执行了两次吗？</text>
 <text x="910" y="133" fill="#fbbf24" font-size="19" font-weight="700" text-anchor="end">1 / 2</text>
 <rect x="30" y="163" width="900" height="52" rx="9" fill="#0f172a" stroke="none"/>
-<text x="48" y="196" fill="#94a3b8" font-size="16" font-weight="400" text-anchor="start">harness-events-002</text>
-<text x="275" y="196" fill="white" font-size="18" font-weight="600" text-anchor="start">输出已是合法 JSON，能执行工具了吗？</text>
+<text x="48" y="196" fill="#94a3b8" font-size="16" font-weight="400" text-anchor="start">harness-jobs-001</text>
+<text x="275" y="196" fill="white" font-size="18" font-weight="600" text-anchor="start">超时重派后，旧进程的文件能直接发布吗？</text>
 <text x="910" y="196" fill="#34d399" font-size="19" font-weight="700" text-anchor="end">2 / 2</text>
 <rect x="30" y="226" width="900" height="52" rx="9" fill="#0f172a" stroke="#fb7185"/>
 <text x="48" y="259" fill="#94a3b8" font-size="16" font-weight="400" text-anchor="start">core-agent-006</text>

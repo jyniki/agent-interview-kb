@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="438" viewBox="0 0 960 438" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>任务验收  /  分开记录结束原因与交付结果</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#64748b"/></marker></defs>
+<rect x="1" y="1" width="958" height="436" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="436" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 242 172 L 302 172" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 600 172 L 660 172" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#ah1)"/>
+<path d="M 242 268 L 302 268" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 600 268 L 660 268" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#ah1)"/>
+<path d="M 242 364 L 302 364" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 600 364 L 660 364" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#ah1)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">任务验收  /  分开记录结束原因与交付结果</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">执行已结束时，交付物仍可能不合格，已发出的操作也可能尚未确认。</text>
+<text x="32" y="117" fill="#94a3b8" font-size="16" font-weight="650" text-anchor="start">结束原因</text>
+<text x="304" y="117" fill="#94a3b8" font-size="16" font-weight="650" text-anchor="start">已知证据</text>
+<text x="662" y="117" fill="#94a3b8" font-size="16" font-weight="650" text-anchor="start">交付结果与处理</text>
+<rect x="32" y="134" width="210" height="76" rx="8" fill="#0f172a"/>
+<rect x="32" y="134" width="210" height="76" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="137.0" y="177.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">验收通过</text>
+<rect x="304" y="134" width="296" height="76" rx="8" fill="#0f172a"/>
+<rect x="304" y="134" width="296" height="76" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="452.0" y="177.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">指定版本与测试结果一致</text>
+<rect x="662" y="134" width="266" height="76" rx="8" fill="#0f172a"/>
+<rect x="662" y="134" width="266" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="795.0" y="166.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">已完成</text>
+<text x="795.0" y="188.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">交付报告及对应版本</text>
+<rect x="32" y="230" width="210" height="76" rx="8" fill="#0f172a"/>
+<rect x="32" y="230" width="210" height="76" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="137.0" y="273.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">预算耗尽</text>
+<rect x="304" y="230" width="296" height="76" rx="8" fill="#0f172a"/>
+<rect x="304" y="230" width="296" height="76" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="452.0" y="273.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">部分测试尚未执行</text>
+<rect x="662" y="230" width="266" height="76" rx="8" fill="#0f172a"/>
+<rect x="662" y="230" width="266" height="76" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="795.0" y="262.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">未完成</text>
+<text x="795.0" y="284.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">列出未覆盖的用例</text>
+<rect x="32" y="326" width="210" height="76" rx="8" fill="#0f172a"/>
+<rect x="32" y="326" width="210" height="76" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="137.0" y="369.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">用户取消</text>
+<rect x="304" y="326" width="296" height="76" rx="8" fill="#0f172a"/>
+<rect x="304" y="326" width="296" height="76" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="452.0" y="369.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">写请求已发出，尚无回执</text>
+<rect x="662" y="326" width="266" height="76" rx="8" fill="#0f172a"/>
+<rect x="662" y="326" width="266" height="76" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="795.0" y="358.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">写入结果待确认</text>
+<text x="795.0" y="380.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">停止新调用，核对已有操作</text>
+</svg>

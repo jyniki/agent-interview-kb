@@ -5,9 +5,11 @@
 
 ## 1 从固定流程到运行时决策
 
-给定一个订单号，先查状态，再按模板生成答复。开发者已经确定每一步要做什么，可以把它写成固定流程。若用户问“为什么同一批订单只有部分发货”，下一次查询可能要根据前一次返回的缺货、分仓或地址异常信息来决定。这时，可以让模型在允许的操作范围内选择下一步。
+固定工作流（Workflow）预先规定下一步如何选择。程序可以调用模型抽取订单号，再按订单状态决定查询发货还是退款。即使不同订单走过的分支不同，调查步骤仍由预设规则控制。
 
-两种方案都能调用模型和工具。判断控制流由谁决定，可以看一次意外结果如何改变后续步骤。如果分支可以列举且需要逐项审计，固定流程通常更容易验证。需要根据新证据调整计划时，还要评估多步推理带来的额外开销和失败风险。
+Agent 允许模型根据中间结果选择后续动作。例如，用户询问同一批订单为什么只发出一部分，调查可能涉及缺货、分仓或地址异常。若异常组合难以枚举，可以让模型在已授权的查询工具中选择调查顺序。哪些订单可查、何时必须停止、哪些证据能支持答复，仍由应用约束。
+
+架构选择通常发生在具体决策点。保留固定的权限检查和结果验收，只把调查步骤交给模型，就可以用同一批订单比较两种策略。在[控制流对照实验](#23-workflow-与-agent-的边界)中，两种控制器会产生相同的执行记录。要判断任务完成率是否值得额外调用，还需比较[四种实现的成本与成功率](#5-数值例子同一个任务四种做法)。
 
 相关章节　[05 规划与推理](../../orchestration/planning-reasoning/README.md)、[04 工具调用与 MCP](../../tools/tool-use-mcp/README.md)、[08 多 Agent 系统](../../orchestration/multi-agent/README.md)、[harness/01](../loop-and-harness/README.md)。
 
@@ -142,15 +144,15 @@ Loop 和 Harness 的边界在 [harness/01](../loop-and-harness/README.md) 里深
 - 工具表 `TOOLS` 是环境，工具异常和未知工具都写回成工具结果，不中断循环；
 - 终止条件有四个：`finish` 带非空答案（正常完成）、步数上限 N、相同的（调用, 结果）连续出现 3 次（循环检测）、连续 2 次输出里没有可解析的动作。
 
-动作格式沿用 ReAct 论文的文本约定 `Action: 工具名[参数]`。今天的原生 Function Calling 把这一行换成结构化的工具调用块，解析错误少了很多，但循环结构不变，见 [04 第 3.6 节](../../tools/tool-use-mcp/README.md#36-实现最小-function-calling-循环)。模型用按脚本输出的假模型代替，这样每条终止路径都能确定地触发。
+动作格式沿用 ReAct 论文的文本约定 `Action: 工具名[参数]`。今天的原生 Function Calling 把这一行换成结构化的工具调用块，解析错误少了很多，但循环结构不变，见 [04 第 3.6 节](../../tools/tool-use-mcp/README.md#36-实现最小-function-calling-循环)。示例用脚本模拟模型输出，方便复现每条终止路径。任务是查明一个请求在队列中等待了多久，需要先从请求标识找到轨迹，再从轨迹中提取两个时间戳。
 
 ```python
 import re
 
-# ---------- 环境：工具表。每个工具吃一个字符串参数，返回工具结果字符串 ----------
+# 工具接收一个字符串参数，返回查询或计算结果。
 KB = {  # 虚构条目
-    "星河手册": "《星河手册》是一本虚构的小说，作者是林舟。",
-    "林舟": "林舟，虚构作家，1962 年出生。",
+    "请求 R8": "请求 R8 的轨迹标识为 T5。",
+    "轨迹 T5": "同一单调时钟下，162 ms 时入队，200 ms 时开始执行。",
 }
 
 def search(arg):
@@ -202,7 +204,7 @@ def react(task, policy, max_steps=8, max_repeat=3, max_bad_format=2):
     return {"reason": "max_steps", "answer": None, "steps": max_steps, "history": history}
 
 
-# ---------- 假模型：按脚本输出，脚本放完就重复最后一句 ----------
+# 轨迹脚本执行完毕后重复最后一行。
 def scripted(lines):
     def policy(history):
         k = sum(1 for role, _ in history if role == "model")
@@ -210,33 +212,33 @@ def scripted(lines):
     return policy
 
 good = scripted([
-    "Thought: 先查书的作者。\nAction: search[星河手册]",
-    "Thought: 作者是林舟，再查出生年份。\nAction: search[林舟]",
-    "Thought: 1962 年出生，算到 2000 年时的年龄。\nAction: calc[2000-1962]",
-    "Thought: 38 岁。\nAction: finish[38]",
+    "Thought: 查询请求对应的轨迹。\nAction: search[请求 R8]",
+    "Thought: 查询轨迹中的入队和执行时间。\nAction: search[轨迹 T5]",
+    "Thought: 计算排队时间，单位为毫秒。\nAction: calc[200-162]",
+    "Thought: 等待了 38 毫秒。\nAction: finish[38]",
 ])
-r = react("《星河手册》的作者在 2000 年多少岁？", good)
+r = react("请求 R8 排队等待了多少毫秒？", good)
 assert r["reason"] == "success" and r["answer"] == "38"
 assert r["steps"] == 4                                     # 4 次模型调用 = 3 次工具 + 1 次 finish
 assert [x for role, x in r["history"] if role == "obs"][-1] == "38"
 
 # 1) 死循环：一直查同一个不存在的条目。相同（调用, 结果）连续 3 次就停，不用等到步数上限
-stuck = scripted(["Thought: 再查一次。\nAction: search[星河]"])
-r = react("同上", stuck, max_steps=50)
+stuck = scripted(["Thought: 再查一次。\nAction: search[请求 R9]"])
+r = react("请求 R9 排队等待了多少毫秒？", stuck, max_steps=50)
 assert r["reason"] == "loop_detected" and r["steps"] == 3
 
 # 2) 去掉循环检测，只剩步数上限：一样会停，但把 50 次调用全部花掉
-r = react("同上", stuck, max_steps=50, max_repeat=10**9)
+r = react("请求 R9 排队等待了多少毫秒？", stuck, max_steps=50, max_repeat=10**9)
 assert r["reason"] == "max_steps" and r["steps"] == 50
 
 # 3) 工具异常、未知工具都写回成工具结果，模型下一步可以改正
 fix = scripted([
-    "Action: calc[2000 减 1962]",
-    "Action: compute[2000-1962]",
-    "Action: calc[2000-1962]",
+    "Action: calc[200 减 162]",
+    "Action: compute[200-162]",
+    "Action: calc[200-162]",
     "Action: finish[38]",
 ])
-r = react("2000 减 1962", fix)
+r = react("200 减 162", fix)
 obs = [x for role, x in r["history"] if role == "obs"]
 assert obs[0].startswith("错误：只支持") and obs[1].startswith("错误：没有工具")
 assert r["reason"] == "success" and r["steps"] == 4
@@ -248,15 +250,15 @@ assert r["reason"] == "invalid_output" and r["steps"] == 2
 # 5) finish 的参数为空不算完成
 r = react("随便", scripted(["Action: finish[]", "Action: finish[42]"]))
 assert r["reason"] == "success" and r["answer"] == "42" and r["steps"] == 2
-print("ReAct 循环：5 种终止路径都按预期")
+print("ReAct 循环的终止与错误处理符合预期")
 ```
 
-几点说明，都对应代码里的一行：
+检查这段循环时应区分动作解析、重复调用和答案验收。
 
 - **思考不调用环境**。只写 Thought、不写 Action 的输出，等于 ReAct 里从 L 选出的动作。论文的知识任务要求每步都有动作，所以这里把它当成格式错误写回提示；决策类任务里思考是稀疏的，可以允许连续几步只思考，但同样要计数，否则模型能一直“想”下去。
 - **循环检测比的是（调用, 结果）对**，不只比调用。轮询一个任务状态时，参数相同但结果在变，不能算重复。更多检测规则（来回打转、连续无新信息）见 [harness/01 第 7 节](../loop-and-harness/README.md#7-三种失败模式与检测)。
 - **finish 也要校验**。这里只查非空；真实系统里要查格式、引用、业务规则，校验不过就写回原因让模型继续，并对“连续校验不过”计数。
-- **断言 2 是本章最重要的一个数**：没有循环检测时，一个卡住的试次会把步数上限全部花完。第 6.1 节会算这笔钱。
+- **步数上限与成本**。同一个失败查询在开启循环检测时只消耗 3 步，关闭检测后会用完全部 50 步。第 6.1 节给出如何根据步数分布选择上限。
 
 ## 4 常见模式
 

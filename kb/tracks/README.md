@@ -1,12 +1,12 @@
-# 按岗位选方向
+# 按岗位备考
 
-同一套问答系统，四种工作需要不同的验证证据。根据你负责的决策选择主路径，遇到知识缺口再补[基础](../core/README.md)。若想直接查一个技术问题，回到[系统总览](../overview.md#技术领域)。
+先试答本方向的一道题，再根据回答暴露的问题选择章节。每个方向都列有前置知识、专项题目和相关设计题。跨方向准备时，可以从[基础路径](../core/README.md)查漏补缺。
 
-| 主要工作 | 专项路径 | 练习时要交付什么 |
+| 岗位与专项路径 | 先试一道题 | 系统设计追问 |
 |---|---|---|
-| 维护工具、运行时和长期任务 | [工程与运行时](harness/README.md) | 可重放的调用序列、失败恢复规则、不会重复提交的实验 |
-| 改进数据、训练环境和策略 | [后训练](training/README.md) | 数据划分、损失与奖励的计算、验证策略改进的对照组 |
-| 评估结果、跟踪退步和发布决策 | [评测](evaluation/README.md) | 带评分依据的样本、版本配对分析、需阻止发布的情形 |
-| 设计推理服务或端侧部署 | [推理](inference/README.md) | 给定请求分布下的显存、吞吐与延迟估算，以及实测方案 |
+| [Agent 工程与运行时](harness/README.md) | [执行循环与 Harness 怎么分工？](../domains/runtime/loop-and-harness/questions.md) | [仓库级 Coding Agent](../design/02-coding-agent/questions.md) |
+| [后训练与训练系统](training/README.md) | [Agent 轨迹与普通 SFT 数据有何区别？](../domains/training/trajectory-data/questions.md) | [工具调用后训练](../design/08-tool-agent-post-training/questions.md) |
+| [Agent 评测](evaluation/README.md) | [怎样定义任务成功？](../domains/evaluation/eval-design/questions.md) | [评测平台](../design/04-agent-eval-platform/questions.md) |
+| [推理与部署](inference/README.md) | [Prefill 和 Decode 的瓶颈为何不同？](../domains/inference/kv-cache-memory/questions.md) | [多租户推理服务](../design/05-agent-serving/questions.md) |
 
-工程与评测可以共用一份失败轨迹。训练与推理也可以共用一个长度分布，分别计算有效训练位置和服务容量。用[系统设计整题](../design/README.md)练习跨方向的取舍。
+准备跨岗位追问时，可以选同一项工程决策，分别解释实现和验证方法。例如，遇到长任务超时，工程方向需要说明如何恢复执行，评测方向需要设计能发现重复写入的测试。更多练习见[系统设计](../design/README.md)和[项目连续追问](../method/project-chains.md)。

@@ -34,7 +34,7 @@ def rope_apply(x, cos, sin):
 
 
 class TinyLM:
-    '''最简 decoder-only 模型：embedding + (RoPE attention + FFN) × L，权重绑定输出头。'''
+    '''最简 decoder-only 模型：embedding + L 层带 RoPE 的残差注意力，权重绑定输出头。'''
 
     def __init__(self, vocab=32, d_model=16, n_heads=4, n_layers=2, pad_id=PAD, seed=0):
         rng = np.random.default_rng(seed)
@@ -91,6 +91,9 @@ def generate(model, prompt, max_new, eos_id, rng=None):
         raise ValueError("max_new 必须非负")
     if max_new == 0:
         return out
+    valid = ids != model.pad_id
+    if ids.ndim != 2 or not ids.shape[1] or not np.all(valid[:, -1]) or np.any(valid[:, :-1] & ~valid[:, 1:]):
+        raise ValueError("每行至少需要一个有效输入，填充只能出现在左侧")
     logits, cache = model.forward(ids, None)
     finished = np.zeros(B, dtype=bool)
     for step in range(max_new):
@@ -210,3 +213,8 @@ one = _Scripted([[]])
 one.first = [4]
 assert generate(one, [[2]], max_new=1, eos_id=9) == [[2, 4]] and not one.feeds
 assert generate(None, [[2]], max_new=0, eos_id=9) == [[2]]
+
+for invalid in ([[PAD, PAD]], [[3, PAD]], [[3, PAD, 4]], [[]]):
+    with np.testing.assert_raises(ValueError):
+        generate(model, invalid, max_new=1, eos_id=9)
+assert generate(one, [[PAD, 2]], max_new=1, eos_id=9) == [[PAD, 2, 4]]

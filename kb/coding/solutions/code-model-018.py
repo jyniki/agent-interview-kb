@@ -30,6 +30,8 @@ class OutOfBlocks(RuntimeError):
 
 class PagedKV:
     def __init__(self, num_blocks: int, block_size: int, d: int):
+        if num_blocks < 0 or block_size < 1 or d < 1:
+            raise ValueError("块数量非负，块长与向量维度必须为正")
         self.B = block_size
         self.K = np.zeros((num_blocks, block_size, d))
         self.V = np.zeros((num_blocks, block_size, d))
@@ -58,6 +60,11 @@ class PagedKV:
 
     # ---------- 序列操作 ----------
     def allocate(self, seq: str, k: np.ndarray, v: np.ndarray) -> None:
+        if seq in self.table:
+            raise ValueError("序列已分配，必须先释放")
+        k, v = np.asarray(k, dtype=self.K.dtype), np.asarray(v, dtype=self.V.dtype)
+        if k.ndim != 2 or k.shape[1] != self.K.shape[-1] or k.shape != v.shape:
+            raise ValueError("初始 K 和 V 形状均应为 (T, d)")
         T = len(k)
         need = -(-T // self.B)                                 # ceil
         if need > self.num_free():
@@ -70,6 +77,9 @@ class PagedKV:
 
     def append(self, seq: str, k: np.ndarray, v: np.ndarray) -> None:
         blocks, p = self.table[seq], self.lens[seq]
+        k, v = np.asarray(k, dtype=self.K.dtype), np.asarray(v, dtype=self.V.dtype)
+        if k.shape != (self.K.shape[-1],) or v.shape != k.shape:
+            raise ValueError("新增 K 和 V 形状均应为 (d,)")
         off = p % self.B
         if off == 0:                                           # 尾块满了（或还没有块）：新块
             blocks.append(self._alloc())
@@ -85,6 +95,8 @@ class PagedKV:
         self.lens[seq] = p + 1
 
     def fork(self, src: str, dst: str) -> None:
+        if dst in self.table:
+            raise ValueError("目标序列已存在")
         self.table[dst] = list(self.table[src])               # 复制的是块号列表，不是 KV
         self.lens[dst] = self.lens[src]
         for b in self.table[dst]:
@@ -100,13 +112,15 @@ class PagedKV:
         """按块表把逻辑位置 0..T-1 翻译成物理位置。真实 kernel 不拼接，逐块读；这里拼出来便于对拍。"""
         T, blocks = self.lens[seq], self.table[seq]
         pos = np.arange(T)
-        phys_b = np.array(blocks)[pos // self.B]
+        phys_b = np.asarray(blocks, dtype=np.intp)[pos // self.B]
         off = pos % self.B
         return self.K[phys_b, off], self.V[phys_b, off]
 
     def attend(self, seq: str, q: np.ndarray) -> np.ndarray:
         """decode 一步：q (d,) 对该序列全部历史做注意力，按块累加（在线 softmax，见 code-model-017）。"""
         T, blocks = self.lens[seq], self.table[seq]
+        if T == 0:
+            raise ValueError("空序列没有可供注意力读取的位置")
         m, l, acc = -np.inf, 0.0, np.zeros_like(q)
         for i, b in enumerate(blocks):
             n = min(self.B, T - i * self.B)                    # 尾块只读已填部分
@@ -192,4 +206,28 @@ if __name__ == "__main__":
     paged_slots = int(sum(-(-n // B) * B for n in lens))
     assert paged_slots - lens.sum() <= 100 * (B - 1)
     assert paged_slots < 100 * 200                             # 按最大长度预留要 20,000 个槽位
+    # 9) 重名、形状不一致或写时复制空间不足，均不得改变已存在的序列与引用计数。
+    pool = PagedKV(1, B, d)
+    with np.testing.assert_raises(ValueError):
+        pool.allocate("bad", pk[:1], pv[:0])
+    pool.allocate("left", pk[:1], pv[:1])
+    pool.fork("left", "right")
+    with np.testing.assert_raises(ValueError):
+        pool.allocate("left", pk[:0], pv[:0])
+    with np.testing.assert_raises(ValueError):
+        pool.fork("left", "right")
+    with np.testing.assert_raises(ValueError):
+        pool.append("right", pk[1], pv[1, :-1])
+    with np.testing.assert_raises(OutOfBlocks):
+        pool.append("right", pk[1], pv[1])
+    assert pool.ref.tolist() == [2] and pool.lens == {"left": 1, "right": 1}
+    pool.free("left")
+    pool.append("right", pk[1], pv[1])
+    assert np.array_equal(pool.gather("right")[0], pk[:2])
+    pool.free("right")
+    assert pool.num_free() == 1
+    pool.allocate("empty", pk[:0], pv[:0])
+    assert pool.gather("empty")[0].shape == (0, d)
+    with np.testing.assert_raises(ValueError):
+        pool.attend("empty", q)
     print("code-model-018 全部通过")

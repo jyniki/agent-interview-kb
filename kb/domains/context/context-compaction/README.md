@@ -5,19 +5,21 @@
 
 ## 1 压缩后的上下文如何保留任务状态
 
-生成图书馆月报时，读取了三万行预约记录，计算出二号厅上月开放 120 小时。下一步要比较各分馆利用率，模型只需要统计口径、结果与根据。若值班员追问“停用的两天扣过没有”，系统还要能定位当时那份日历和计算脚本。把三万行全部压成一句结论会丢掉复核条件。
+压缩上下文时，需要分开处理可重新读取的原始材料、必须准确恢复的执行状态和本轮推理所需的证据。大段工具结果可以移出输入窗口，已经发出的写请求却要保留操作标识、参数和结果。仅凭一句“构建已完成”，恢复程序无法判断哪个提交通过了测试，甚至无法确认构建请求是否被接收。
+
+例如，编程助手分析了三万行构建日志，定位到一个失败的测试。下一轮模型只需要失败位置、错误摘要和相关的代码差异。如果用户追问“失败发生在修改之前还是之后”，系统还要能按构建编号找到当时的提交和测试日志。
 
 | 保存位置 | 这个任务要留下什么 | 恢复时怎样使用 |
 |---|---|---|
-| 业务事件日志 | 收到的要求、记录版本、调用意图、已确认结果和未决操作 | 从检查点之后按顺序恢复，不重新调用已经生效的写工具 |
-| 版本化材料 | 预约明细、停用日历、统计程序和候选表 | 按版本核验，不能用今天的日历替代上月生成报告时的快照 |
-| 本轮上下文 | 当前口径、已确认事实、材料引用、尚待回答的问题 | 随预算重建，优先保留下一步判断需要的依据 |
+| 执行事件日志 | 用户要求、工具调用意图、操作键、构建编号和未决请求 | 从检查点之后按顺序恢复，核对未决请求，避免重复触发构建 |
+| 版本化材料 | 代码提交、构建配置、完整日志和测试产物 | 按版本回查边界条件，不能把新提交的测试结果当作原版本的证据 |
+| 本轮上下文 | 当前故障、已验证的条件、日志引用和尚待验证的假设 | 随预算重建，优先保留下一步判断需要的依据 |
 
 [单次装配](../prompt-context/README.md)讨论哪些证据有资格进入本轮。长期任务多了一项约束，压缩前后要能识别同一笔业务操作，并知道上一次执行到哪一步。
 
 | 符号 | 含义 |
 |---|---|
-| P | 固定前缀：工具定义加系统提示 |
+| P | 固定前缀，含工具定义、系统提示和固定的记忆快照 |
 | U | 用户的任务描述 |
 | a | 每步模型输出的 token 数，含工具调用参数 |
 | r | 每步工具结果的 token 数 |
@@ -25,7 +27,7 @@
 | k, n | 第 k 次模型调用；一共 n 次 |
 | C_k | 第 k 次调用时的上下文长度 |
 | S_n | 累计输入 token，S_n = C_1 + … + C_n |
-| W | 上下文窗口 |
+| W | 本节可用于输入的窗口，已扣除输出预留 |
 | K | 清理时保留最近 K 个工具结果 |
 | T, s | 摘要的触发阈值、摘要长度 |
 | w, ρ | 缓存写入、读取的价格，相对基础输入价的倍数 |
@@ -36,7 +38,7 @@
 
 ![上下文的六个组成部分，以及清理、外置、摘要、重置四种压缩手段](assets/context-assembly.svg)
 
-Anthropic 把 context engineering 定义为：在推理时挑选并维护最优的一组 token。它是 prompt engineering 的延伸：prompt 写一次，上下文每次调用都要重新挑。
+[单次装配的预算分配器](../prompt-context/README.md#73-实现预算分配器)处理一轮输入。要估算多轮成本，还需要区分每次都出现的前缀、每步累积的内容和按需替换的材料。
 
 | 部分 | 变化频率 | 怎么增长 | 排列与预算原则 |
 |---|---|---|---|
@@ -47,7 +49,7 @@ Anthropic 把 context engineering 定义为：在推理时挑选并维护最优�
 | 工具结果 | 每步不同 | 每步加 r，文件、网页、日志动辄上千 | 返回时就裁剪；大块内容存外部、留引用 |
 | 当前指令 | 每轮更新 | 不累积 | 放末尾，靠近生成位置 |
 
-前两行和第三行加起来是固定前缀 P。后面三行里，只有模型输出和工具结果会逐步累积。
+下文假设同一任务中工具定义、系统提示和注入的记忆快照固定，合计为 `P`。用户目标 `U` 在各次调用中相同。只有模型输出和工具结果逐步累积。若记忆动态刷新或用户追加指令，应按每轮实际长度重新求和。
 
 ### 2.2 增长模型：工具结果是主要增长源
 
@@ -117,14 +119,22 @@ Manus 的文章把这件事说得很直接：任何不可逆的压缩都有风�
 
 #### 何时可以替换上下文中的原消息
 
-以下两种 Claude API 接口均按 2026 年 12 月 16 日的官方说明列出。消息列表是发送给模型的视图，原始事件及未决操作另存于业务系统。
+以下两种 Claude API 接口按 2026 年 12 月 17 日的官方说明列出。消息列表是发送给模型的视图，原始事件及未决操作另存于业务系统。
 
 | 接口 | 触发条件 | 获得有效摘要后怎样继续 |
 |---|---|---|
 | [阈值压缩](https://platform.claude.com/docs/en/build-with-claude/compaction-threshold)，`compact-2026-01-12` | `compact_20260112` 默认在 150,000 输入 token 时触发，下限 50,000 | 可把返回的内容块接在原消息后，服务端忽略有效压缩块之前的消息 |
 | [按需压缩](https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand)，`compact-2026-09-04` | 单独请求 `compaction`，类型为 `summarize` | 确认 `stop_reason` 为 `compaction`，在列表开头原样保留唯一的最新签名块，移除已摘要的消息，后续消息按原顺序接上。携带摘要块的请求仍需对应的 beta 请求头 |
 
-阈值压缩的 `instructions` 会替换默认摘要提示。即便收到了 `compaction` 块，也要检查其内容。定义了工具时，内部摘要步骤偶尔可能去调用工具，返回的块中 `content` 为 `null`。即使 `stop_reason` 为 `compaction`，空块也应保留旧历史。按需压缩如果没有产生有效摘要，同样需要保留原来的消息列表。最后一轮助手消息若以尚未返回结果的工具调用结束，应先回传工具结果，再请求按需压缩。两种接口不能在一次请求里混用 `compaction` 和 `context_management`。
+阈值压缩的 `instructions` 会替换默认摘要提示。开启 `pause_after_compaction` 后，即使服务没有生成摘要，请求也可能暂停。先找到 `compaction` 块并检查 `content`，再根据停止原因处理后续动作。
+
+| 返回情况 | 如何处理历史 |
+|---|---|
+| `stop_reason` 为 `compaction`，内容为空 | 没有可用摘要。保留原消息和未决操作，检查摘要生成是否尝试调用工具 |
+| `stop_reason` 为 `refusal`，内容为空 | 安全机制阻止了摘要生成。保留历史，检查可用的 `stop_details`，不要用空块开启新会话 |
+| 压缩块包含有效摘要 | 按接口规则继续，保留压缩期间新增的消息，不重复拼入已摘要的旧内容 |
+
+按需压缩同样需要检查摘要是否有效。最后一轮助手消息若以尚未返回结果的工具调用结束，应先回传工具结果，再请求按需压缩。两种接口不能在一次请求里混用 `compaction` 和 `context_management`。
 
 以下离线实验只演示历史消息的保留范围。假设压缩只覆盖 `prefix`，`tail` 在生成摘要时才到达。示例用字符串代替完整的消息，省略实际的 API 请求与签名校验。
 
@@ -139,15 +149,17 @@ def history(prefix, tail, block, mode, stop_reason):
     return prefix + tail
 
 
-before, after = ['查东馆', '结果待核对'], ['只在周五取书']
-summary = {'content': '东馆结果待核对', 'signature': 'demo'}
-assert history(before, after, {'content': None}, 'threshold', 'compaction') == before + after
+before, after = ['读取构建 17 的日志', '超时原因待核对'], ['先检查网络配置']
+summary = {'content': '构建 17 超时原因待核对', 'signature': 'demo'}
+for reason in ('compaction', 'refusal'):
+    assert history(before, after, {'content': None}, 'threshold', reason) == before + after
+assert history(before, after, None, 'threshold', 'end_turn') == before + after
 assert history(before, after, {'content': '摘要'}, 'threshold', 'end_turn') == before + [{'content': '摘要'}] + after
 assert history(before, after, summary, 'on_demand', 'compaction') == [summary] + after
 assert history(before, after, None, 'on_demand', 'max_tokens') == before + after
 ```
 
-若把已经摘要的消息放在签名块后面，服务端还会把这些消息交给模型。排查压缩后长度没有明显下降时，应先检查请求里哪些历史被保留，再看摘要是否过长。
+按需压缩的常见错误可以从下一次请求中区分。若签名块之前还有旧消息，请求会因位置不正确而被拒绝。若把旧消息留在签名块之后，请求可能正常返回，但模型会再次读到已经摘要的内容。若后续请求遗漏签名块，模型也可能正常回复，却失去摘要中的信息。测试时除了检查响应状态，还应验证下一次请求恰好携带一个原样签名块，后面只保留压缩期间新到的消息。
 
 ### 3.2 对正确性的影响：丢的是哪类信息
 
@@ -370,6 +382,20 @@ Agent 的恢复有同样的结构，还多了两个麻烦：
 - 两者都没有，交给人确认，不盲目重做。
 
 读操作若要求最新状态，可重读并记录新版本。若任务要求同一快照，按原版本读，版本已不可用时将依赖它的结论标为待核。
+
+**回执丢失实验**。在仓库根目录运行 [job_recovery.py](job_recovery.py)，观察同一份本地日志对应的两种下游状态。实验只用 Python 标准库。调用方把意图写入临时数据库，构建服务在独立的 SQLite 连接中保存任务。恢复时重新打开调用方数据库，只有原操作键和目标提交可用。
+
+```bash
+python3 kb/domains/context/context-compaction/job_recovery.py
+```
+
+| 恢复方法 | 请求未送到 | 服务已创建任务，调用方未收到回执 |
+|---|---|---|
+| 按键查询 | 未查到，保持待确认 | 找回任务 1，服务端共 1 个任务 |
+| 原键重试 | 创建任务 1 | 取回任务 1，服务端共 1 个任务 |
+| 换键重试 | 创建任务 1 | 新建任务 2，服务端共 2 个任务 |
+
+换键重试是反例。下游以操作键区分两次请求，目标提交相同也会创建两个任务。实验假设服务端一直保留去重记录，按键核对目标提交，并在同一事务中检查参数与创建任务。它只模拟单个客户端顺序恢复，没有模拟并发、网络延迟和去重记录过期。任务编号只证明服务接收了请求，构建是否通过仍需查看运行结果。
 
 **LangGraph 里的对应物**。LangGraph 的 checkpointer 按 `thread_id` 存图状态的快照，用于人工介入、回到历史状态和故障恢复。几条和恢复直接相关的规则（以当前文档为准）：
 
@@ -1078,7 +1104,7 @@ assert sum(isolated(reread=int(x_star) + 1)[1]) > sum(calls_in)
 
 **4. 清理旧工具结果**。工具结果占每步新增的 2,500 / 2,800 = 89.3%。保留最近 3 个、其余换成 20 token 的占位符后，斜率从 2,800 降到 320，是原来的 1/8.75。80 步时上下文 41,220，离窗口还很远。
 
-**5. 只用摘要**。T = 100K、s = 4K：第 33 次调用的上下文是 98,100，还没超过 T；第一次摘要发生在第 ⌈(100,000 − 8,500) / 2,800⌉ + 1 = ⌈32.7⌉ + 1 = 34 次调用，之后每 32 次一次。
+**5. 只用摘要**。T = 100K、s = 4K：第 33 次调用的上下文是 98,100，还没超过 T；只在长度严格超过阈值时触发。第一次摘要发生在第 ⌊(100,000 − 8,500) / 2,800⌋ + 2 = 34 次调用，之后每 32 次一次。若恰好等于阈值，仍可继续当前调用。
 
 ```python
 # 第 8 节的手算：P+U = 8,500，每步新增 2,800（工具结果 2,500），80 步
@@ -1087,7 +1113,14 @@ w, rho = 1.25, 0.1
 
 C = [PU + (k - 1) * g for k in range(1, n + 1)]
 S = n * PU + g * n * (n - 1) // 2
-k_star = -(-(W - PU) // g) + 1
+def first_over(limit):
+    # 第一次严格超过上限。第 1 次调用就包含 PU 个 token。
+    return 1 if limit < PU else (limit - PU) // g + 2
+
+
+k_star = first_over(W)
+assert first_over(PU - 1) == 1 and first_over(PU) == 2
+assert first_over(PU + 3 * g) == 5
 assert sum(C) == S == 9_528_000
 assert k_star == 70 and C[68] == 198_900 and C[69] == 201_700
 
@@ -1100,14 +1133,14 @@ assert round(r / g, 3) == 0.893 and g / (g - r + 20) == 8.75
 
 # 摘要（T=100K，s=4K）：第一次触发的步数和之后的周期
 T, s = 100_000, 4_000
-first, period = -(-(T - PU) // g) + 1, (T - PU - s) // g + 1
+first, period = first_over(T), (T - PU - s) // g + 1
 assert (first, period) == (34, 32) and C[32] <= T < C[33]
 print(k_star, S, round(cached), first, period)
 ```
 
 ## 9 压缩边界上的一致性实验
 
-假设摘要程序在处理第 2 条记录时开始工作。它还没写完，日志已经追加了两件事。值班人员更正了二号厅的停用时间，统计程序提交了新版表格。若把“摘要写完时的日志长度”当作覆盖范围，下一次组装会同时漏掉更正和提交结果。
+摘要程序读取了前两条事件，此时构建还在排队。摘要生成期间，构建开始运行，随后测试失败并记录终态。若按摘要写完时的日志长度记录覆盖范围，恢复程序会误以为这两条新事件都已处理，模型读到的状态就会一直停在排队。
 
 ```mermaid
 sequenceDiagram
@@ -1115,17 +1148,17 @@ sequenceDiagram
     participant S as 摘要任务
     participant H as 恢复程序
     L->>S: 读取事件 1 到 2
-    L->>L: 追加 3 更正时长和 4 提交表格
+    L->>L: 追加 3 开始运行和 4 测试失败
     S->>H: 摘要仅覆盖到 2
     L->>H: 重放事件 3 到 4
-    H->>H: 核对新时长和已提交的版本
+    H->>H: 核对任务编号与失败状态
 ```
 
 给摘要附上它实际读取的最后一个事件序号。恢复时只重放超过该序号的事件。下面把一次结构化摘要简化成字段的最新值，便于验证同一条日志从任一截断点恢复都得到相同的状态。
 
 ```python
-log = [(1, "calendar", "v1"), (2, "hours", 120),
-       (3, "hours", 108), (4, "published", "report-v2")]
+log = [(1, "job", 17), (2, "status", "queued"),
+       (3, "status", "running"), (4, "status", "failed")]
 
 def apply(state, tail):
     result = state.copy()
@@ -1141,8 +1174,8 @@ for boundary in range(len(log) + 1):
     projected = apply({}, log[:boundary])
     assert restore(projected, boundary) == baseline
 stale = restore(apply({}, log[:2]), 4)
-assert stale["hours"] == 120 and "published" not in stale
-assert baseline["hours"] == 108 and baseline["published"] == "report-v2"
+assert stale == {"job": 17, "status": "queued"}
+assert baseline == {"job": 17, "status": "failed"}
 ```
 
 这里的每条记录都能覆盖同名字段。累计计费、计数器等操作对重复事件敏感，需要按事件标识去重并检查序号是否连续。分支会话还要保留分支标识和读入时的版本，避免另一个分支恰好有同样的事件序号。
@@ -1158,8 +1191,8 @@ assert baseline["hours"] == 108 and baseline["published"] == "report-v2"
 - Anthropic，[How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)，2025-06
 - Anthropic，[Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)，Claude API 文档，2026-11 查阅
 - Anthropic，[Context editing](https://platform.claude.com/docs/en/build-with-claude/context-editing)，Claude API 文档，2026-11 查阅
-- Anthropic，[Compaction at a token threshold](https://platform.claude.com/docs/en/build-with-claude/compaction-threshold)，Claude API 文档，2026-12-16 查阅
-- Anthropic，[Compaction on demand](https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand)，Claude API 文档，2026-12-16 查阅
+- Anthropic，[Compaction at a token threshold](https://platform.claude.com/docs/en/build-with-claude/compaction-threshold)，Claude API 文档，2026-12-17 核对阈值、暂停与空摘要处理
+- Anthropic，[Compaction on demand](https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand)，Claude API 文档，2026-12-17 核对[签名块的放置和错误处理](https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand.md)
 - Anthropic，[How the agent loop works](https://code.claude.com/docs/en/agent-sdk/agent-loop)，Claude Agent SDK 文档，2026-11 查阅
 - Yichao Ji，[Context Engineering for AI Agents: Lessons from Building Manus](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus)，Manus 博客，2025-07-18
 - Nelson F. Liu 等，[Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172)，arXiv 2307.03172，2023-07

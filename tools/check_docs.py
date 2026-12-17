@@ -110,9 +110,17 @@ def check_navigation(kb) -> list[str]:
     for ch in kb.chapters.values():
         group = layer_of(ch.id)
         path = (root / group if group in ('core', 'design') else root / 'tracks' / group) / 'README.md'
-        links = re.findall(r'\]\(([^)#]+)', path.read_text(encoding='utf-8'))
-        if ch.path / 'README.md' not in {(path.parent / v).resolve() for v in links}:
+        index = path.read_text(encoding='utf-8')
+        links = re.findall(r'\[([^\]]*)\]\(([^)#]+)', index)
+        destinations = {(path.parent / target).resolve(): label for label, target in links}
+        chapter_dir = ch.path.resolve()
+        if chapter_dir / 'README.md' not in destinations:
             errors.append(f'{ch.id} 缺少学习路径入口')
+        label = destinations.get(chapter_dir / 'questions.md')
+        if label is None:
+            errors.append(f'{ch.id} 缺少题目入口')
+        elif label != f'{len(ch.questions)} 题':
+            errors.append(f'{ch.id} 题目入口应标明 {len(ch.questions)} 题')
         if not ch.questions:
             errors.append(f'{ch.id} 没有可练习的题目')
         if group != 'design' and f'(domains/{ch.path.parent.name}/' not in overview:

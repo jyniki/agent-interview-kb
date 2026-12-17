@@ -14,6 +14,8 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
+from copy import deepcopy
 import math
 import re
 import threading
@@ -24,7 +26,7 @@ from typing import Optional
 DEFAULT_THRESHOLD = 0.85
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+|[一-鿿]+")
-_ENTITY_RE = re.compile(r"\b[A-Za-z]*-?\d{2,}\b")  # 订单号、单号之类带数字的实体
+_ENTITY_RE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]*-?\d+(?![A-Za-z0-9])")  # 订单号、单号之类带数字的实体
 
 
 class Embedder:
@@ -72,11 +74,11 @@ def _canonical(text: str) -> str:
 def entities(text: str) -> frozenset:
     """抽取“相似但不同”的实体：带数字的编号 + 引号 / 书名号里的内容。
 
-    “取消订单 A”和“取消订单 B”向量几乎一样，靠这里区分。
+    示例识别 A100、B200 等编号。业务中应按实际实体规则解析，不保证覆盖所有标识。
     """
-    found = set(m.lower() for m in _ENTITY_RE.findall(text))
-    for pattern in (r'"([^"]+)"', r"'([^']+)'", r"「([^」]+)」", r"《([^》]+)》"):
-        found.update(m.strip().lower() for m in re.findall(pattern, text))
+    found = set(_ENTITY_RE.findall(text))
+    for pattern in (r'"([^"]+)"', r"'([^']+)'", r"「([^」]+)」", r"《([^》]+)》", r"“([^”]+)”"):
+        found.update(m.strip() for m in re.findall(pattern, text))
     return frozenset(found)
 
 
@@ -98,7 +100,6 @@ class Entry:
     scope: frozenset
     expire_at: float
     ents: frozenset
-    last_used: float
 
 
 @dataclass
@@ -131,7 +132,7 @@ class SemanticCache:
         self._clock = clock
         self._embedder = embedder or Embedder()
         self._lock = threading.RLock()
-        self._entries: dict[tuple[str, tuple[str, ...], str], Entry] = {}
+        self._entries: OrderedDict[tuple[str, tuple[str, ...], str], Entry] = OrderedDict()
         self.bypass_reasons: dict[str, int] = {}  # 统计：为什么没缓存
 
     # ------------------------------------------------------------ 写入
@@ -149,14 +150,17 @@ class SemanticCache:
 
     def store(self, query: str, answer: Answer, *, tenant: str = "default", scope: frozenset = frozenset()) -> bool:
         """写入缓存。不可缓存的回答直接拒绝，返回 False。"""
+        answer = deepcopy(answer)  # 调用方后续修改不能改变已通过校验的缓存内容
         ok, reason = self.cacheable(answer)
         if not ok:
-            self.bypass_reasons[reason] = self.bypass_reasons.get(reason, 0) + 1
+            with self._lock:
+                self.bypass_reasons[reason] = self.bypass_reasons.get(reason, 0) + 1
             return False
         with self._lock:
             vector = self._embedder.embed(query)
             key = (tenant, tuple(sorted(scope)), _canonical(query))
             now = self._clock()
+            self._purge_expired()
             self._entries[key] = Entry(
                 key=key,
                 vector=vector,
@@ -165,9 +169,10 @@ class SemanticCache:
                 scope=frozenset(scope),
                 expire_at=now + self.ttl,
                 ents=entities(query),
-                last_used=now,
             )
-            self._evict(now)
+            self._entries.move_to_end(key)
+            if len(self._entries) > self.capacity:
+                self._entries.popitem(last=False)
             return True
 
     # ------------------------------------------------------------ 查询
@@ -182,7 +187,7 @@ class SemanticCache:
             best_score = -1.0
             blocked, rejected_score = "", -1.0  # 被拒候选不能改变合格候选的排名
             for entry in self._entries.values():
-                # 租户 / 权限先过滤：一个用户的回答绝不能命中另一个用户
+                # 同租户、所需权限一致的用户仍可能共享结果。个性化内容需要另设主体边界。
                 if entry.tenant != tenant:
                     continue
                 if not entry.scope.issubset(frozenset(scope)):
@@ -193,7 +198,7 @@ class SemanticCache:
                         rejected_score = score
                         blocked = "below_threshold" if score < self.threshold else "entity_mismatch"
                     continue
-                if score < best_score:
+                if score < best_score or (score == best_score and best and entry.key >= best.key):
                     continue
                 best = entry
                 best_score = score
@@ -202,8 +207,8 @@ class SemanticCache:
             if best is None:
                 return LookupResult(False, None, max(rejected_score, 0.0), blocked or "miss")
             # 顺序无关：命中后刷新 LRU 时间，但不重置 TTL（过期时间以写入为准）
-            best.last_used = self._clock()
-            return LookupResult(True, best.answer, best_score, "hit")
+            self._entries.move_to_end(best.key)
+            return LookupResult(True, deepcopy(best.answer), best_score, "hit")
 
     # ------------------------------------------------------------ 维护
 
@@ -213,11 +218,6 @@ class SemanticCache:
         for key in dead:
             del self._entries[key]
         return len(dead)
-
-    def _evict(self, now: float) -> None:
-        while len(self._entries) > self.capacity:
-            victim = min(self._entries.values(), key=lambda e: (e.last_used, e.key))
-            del self._entries[victim.key]
 
     def delete(self, query: str, *, tenant: str = "default", scope: frozenset = frozenset()) -> bool:
         """按条删除：缓存了错误回答时用。"""
@@ -244,6 +244,7 @@ class SemanticCache:
 
     def keys(self) -> list[str]:
         with self._lock:
+            self._purge_expired()
             return sorted(key[2] for key in self._entries)
 
 
@@ -485,3 +486,25 @@ if __name__ == "__main__":
         assert hit.hit and hit.answer.text == "a"
         embedding = Embedder()
         assert hit.score == cosine(embedding.embed(query), embedding.embed(records[1][0]))
+
+    # 编号紧贴中文、带引号的内容及缓存值的可变对象都不能导致误命中。
+    clock = FakeClock()
+    cache = SemanticCache(threshold=0.1, ttl=10, capacity=2, clock=clock)
+    original = ans("已核实的结果")
+    cache.store("查询订单A21的信息", original)
+    original.text = "调用方后来修改的内容"
+    assert not cache.lookup("查询订单A22的信息").hit
+    assert entities("比对“甲”与“乙”") == {"甲", "乙"}
+    copy = cache.lookup("查询订单A21的信息").answer
+    assert copy.text == "已核实的结果"
+    copy.text = "不应写回缓存"
+    assert cache.lookup("查询订单A21的信息").answer.text == "已核实的结果"
+    clock.advance(6)
+    cache.store("条目2", ans("b"))
+    cache.lookup("查询订单A21的信息")
+    clock.advance(5)
+    cache.store("条目3", ans("c"))
+    assert cache.keys() == ["条目2", "条目3"]  # 已过期的热门项不能挤掉未过期的项
+    cache.lookup("条目2")
+    cache.store("条目4", ans("d"))
+    assert cache.keys() == ["条目2", "条目4"]  # 同一时钟刻度仍按访问顺序淘汰

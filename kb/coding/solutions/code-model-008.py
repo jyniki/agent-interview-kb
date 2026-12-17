@@ -1,7 +1,7 @@
 '''code-model-008：手写 top-k / top-p 采样。
 
 题目：logits (B, V)、temperature、k、p，输出下一个 token。顺序为 温度 → top-k → top-p → softmax → 采样。
-复杂度：时间 O(B·V log V)（排序；先 top-k 再 top-p 可降到 O(B·V + B·k log k)），空间 O(B·V)。
+复杂度：时间 O(B·V log V)（排序；若压缩到每行 m 个候选再排序，可降到 O(B·V + B·m log m)，并列时 m 可能大于 k），空间 O(B·V)。
 '''
 import numpy as np
 
@@ -16,18 +16,17 @@ def top_k_filter(logits, k):
 
 
 def top_p_filter(logits, p):
-    '''按概率降序取累计到 p 的最小集合：remove = cumsum(probs) − probs >= p。
-    这样跨过 p 的那个 token 一定保留；p 很小时退化成贪心，集合不会为空。'''
-    if p is None or p >= 1.0:
+    """降序累计未归一化权重，取达到目标质量的最短前缀。并列时按原下标排序。"""
+    if p is None or p == 1.0:
         return logits
-    p = max(float(p), 1e-12)          # p <= 0 时避免把第一个 token 也删掉、softmax 得到 nan
-    probs = softmax(logits)
-    order = np.argsort(-probs, axis=-1)
-    sorted_p = np.take_along_axis(probs, order, axis=-1)
-    keep = np.cumsum(sorted_p, axis=-1) - sorted_p < p
-    keep[..., 0] = True               # 概率最大的 token 永远保留
+    order = np.argsort(-logits, axis=-1, kind='stable')
+    ordered = np.take_along_axis(logits, order, axis=-1)
+    weights = np.exp(ordered - ordered[..., :1])
+    cumulative = np.cumsum(weights, axis=-1)
+    keep = np.ones_like(ordered, dtype=bool)
+    keep[..., 1:] = cumulative[..., :-1] < p * cumulative[..., -1:]
     out = np.full_like(logits, -np.inf)
-    np.put_along_axis(out, order, np.where(keep, np.take_along_axis(logits, order, axis=-1), -np.inf), axis=-1)
+    np.put_along_axis(out, order, np.where(keep, ordered, -np.inf), axis=-1)
     return out
 
 
@@ -42,6 +41,12 @@ def softmax(x, axis=-1):
 def sample_probs(logits, temperature=1.0, k=None, p=None):
     '''返回截断并重新归一化后的 (B, V) 概率；temperature = 0 时返回 one-hot argmax。'''
     logits = np.atleast_2d(np.asarray(logits, dtype=np.float64))
+    if logits.ndim != 2 or not logits.shape[-1]:
+        raise ValueError("logits 应为非空词表上的向量或二维批次")
+    if p is not None and not 0 <= p <= 1:
+        raise ValueError("p 必须位于 [0, 1]")
+    if k is not None and (not isinstance(k, (int, np.integer)) or k < 0):
+        raise ValueError("k 必须是非负整数")
     if np.any(np.isnan(logits) | np.isposinf(logits)) or not np.all(np.isfinite(logits).any(axis=-1)):
         raise ValueError("每行至少保留一个有限 logit，只允许用 −inf 屏蔽候选")
     if not np.isfinite(temperature) or temperature < 0:
@@ -50,7 +55,13 @@ def sample_probs(logits, temperature=1.0, k=None, p=None):
         out = np.zeros_like(logits)
         out[np.arange(logits.shape[0]), logits.argmax(axis=-1)] = 1.0
         return out
-    scaled = logits / temperature            # 温度先于截断
+    # 温度很小时先平移，最大候选保持为零。温度较高时先缩放，避免大数异号相减溢出。
+    with np.errstate(over="ignore"):
+        if temperature < 1:
+            scaled = (logits - logits.max(axis=-1, keepdims=True)) / temperature
+        else:
+            scaled = logits / temperature
+            scaled -= scaled.max(axis=-1, keepdims=True)
     scaled = top_k_filter(scaled, k)
     scaled = top_p_filter(scaled, p)
     return softmax(scaled)
@@ -143,3 +154,11 @@ assert sample([[-np.inf, 0.0]], rng=ZeroDraw())[0] == 1
 for temp in (0.0, 1.0):
     with np.testing.assert_raises(ValueError):
         sample([[-np.inf, -np.inf]], temperature=temp)
+
+# 6 个等概率候选，5/6 恰好落在边界。并列时按原下标取最短前缀。
+assert np.allclose(sample_probs([[0.] * 6], p=5/6), [[0.2] * 5 + [0.]])
+assert np.allclose(sample_probs([[10., 5.]], temperature=1e-310), [[1., 0.]])
+assert np.allclose(sample_probs([[5., 5., 0.]], k=1), [[0.5, 0.5, 0.]])
+for bad in (dict(p=np.nan), dict(p=1.1), dict(k=-1), dict(k=0.5)):
+    with np.testing.assert_raises(ValueError):
+        sample_probs(ex, **bad)

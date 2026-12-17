@@ -34,7 +34,7 @@
 <rect x="32" y="346" width="262" height="82" rx="8" fill="#0f172a"/>
 <rect x="32" y="346" width="262" height="82" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
 <text x="163.0" y="382.3" fill="white" font-size="18" font-weight="600" text-anchor="middle">工程修改</text>
-<text x="163.0" y="404.3" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">查单、检索、提示或状态机</text>
+<text x="163.0" y="404.3" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">检索、提示、工具或状态机</text>
 <rect x="341" y="346" width="262" height="82" rx="8" fill="#0f172a"/>
 <rect x="341" y="346" width="262" height="82" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
 <text x="472.0" y="382.3" fill="white" font-size="18" font-weight="600" text-anchor="middle">可选的模型训练</text>
