@@ -156,7 +156,10 @@ def select_tools(
 
     result = always_on + chosen
     if search_tool is not None:
-        result = result + [search_tool]
+        if search_tool.allowed_roles is None or role in search_tool.allowed_roles:
+            result.append(search_tool)
+        else:
+            dropped.append(search_tool.name)
     # 输出顺序保持稳定：常驻工具 → 按相关度降序的 top-k → 搜索工具。
     # 工具集不变时同一 query 每次得到同样的顺序；若更在意前缀缓存，可再按工具名排序。
     result = list({t.name: t for t in result}.values())
@@ -327,3 +330,8 @@ if __name__ == "__main__":
     dup = [ToolSpec("same", "天气"), ToolSpec("same", "酒店")]
     sel = select_tools("天气 酒店", dup, k=5)
     assert sel.names().count("same") == 1
+
+    # 外加的搜索工具也按调用者权限过滤，包括 k=0 的纯常驻工具场景。
+    restricted_search = ToolSpec("catalog", "查询工具目录", allowed_roles=frozenset({"admin"}))
+    assert not select_tools("", [], k=0, role="user", search_tool=restricted_search).names()
+    assert select_tools("", [], k=0, role="admin", search_tool=restricted_search).names() == ["catalog"]
