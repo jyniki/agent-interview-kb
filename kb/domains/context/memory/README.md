@@ -3,18 +3,22 @@
 > 预计 160 分钟 · [配套练习](questions.md)
 > 前置：[03 Prompt 与 Context Engineering](../prompt-context/README.md)、[05 规划与推理](../../orchestration/planning-reasoning/README.md)
 
-## 1 同一位读者在不同任务里需要哪段历史
+## 1 长期偏好、临时约束与历史事实
 
-读者常去东馆，但最近一周在西馆参加培训。今天问“帮我找最近的自习位”，当前地点优先。下周问“还按老地方来”，默认偏好仍是东馆。若要查两个月前那次预约，答案应来自当时的订单。把三种信息合并到一个名叫 `branch` 的字段里，无论按更新时间还是相似度选择都会丢掉必要的区别。
+记忆系统负责跨轮次或跨会话保存信息，并在需要时取回。写入前先判断一条信息描述的是长期偏好、临时要求，还是已经发生的事件。它们可以指向同一个属性，却有不同的生效条件和可信来源。只保留最新值会抹去这些区别。
+
+复习时可以沿一条记忆的生命周期查阅[写入与去重](#25-写入什么值得记怎么抽取和去重)、[冲突处理](#26-更新与冲突新旧冲突听谁的)、[检索排序](#24-generative-agents检索打分)和[删除传播](#52-过期通知晚于删除到达)。要恢复一个中断的任务，还需要[执行日志与检查点](../context-compaction/README.md#4-event-logcheckpoint-与-resume)。
+
+以面试练习中的编程语言为例，用户平时用 Python，本周准备 Go 岗面试。今天的练习应当使用 Go，下周仍可按默认偏好出 Python 题。若用户想复盘上次提交的代码，应读取那次提交，不能用现在的偏好推测当时用了哪种语言。
 
 | 信息 | 事实来源 | 生效范围 | 可以回答的问题 |
 |---|---|---|---|
-| 默认去东馆 | 读者明确设置 | 本人、长期，直到更正或删除 | 缺少位置条件时优先查哪里 |
-| 培训周在西馆 | 读者补充的临时安排 | 本人、本周 | 当前建议要不要改变 |
-| 两个月前预约了南馆 | 预约服务的业务记录 | 对应订单与发生时间 | 那张订单实际订了哪里 |
-| 东馆有安静阅览室 | 分馆维护的知识库 | 指定馆区与资料版本 | 哪个房间符合要求 |
+| 默认用 Python | 用户明确设置 | 本人，直到更正或删除 | 未指定语言时选什么 |
+| 本周练习 Go | 用户临时要求 | 本人、本周的练习 | 本轮是否覆盖默认值 |
+| 上次提交使用 Java | 代码提交记录 | 对应练习与提交版本 | 上次解答用了什么语言 |
+| 本题只提供 Go 测试环境 | 题库配置 | 对应题目和评测版本 | 这道题允许用什么语言 |
 
-系统处理这些材料有两步。先按来源、对象、有效时间与权限选出有资格参与回答的记录，再按需要把其中一部分放进模型上下文。历史检索可以帮助找到订单号，但不能替代订单事实。
+系统先核对记录的主体、来源、生效范围和访问权限，再从合格记录中选出本轮需要的材料。若评测环境只支持 Go，而用户明确要求使用 Python，助手应说明限制并询问是否换题。一次练习的环境限制不应写成新的用户偏好。
 
 | 符号 | 含义 |
 |---|---|
@@ -60,7 +64,7 @@ memory_{t+1} = update( memory_t, extract(turn_t) )
 |---|---|---|---|
 | 工作记忆 | 当前决策周期里活跃、随时可用的信息：感知输入、推理或检索得到的知识、上一周期带过来的目标 | 计划的步骤列表、已查到的结果 | 上下文 + 任务状态文件 |
 | 情景记忆 | 早先决策周期的经历：事件流、轨迹、输入输出对 | “上次修这个 bug 时测试 A 失败过” | 带时间戳的事件日志 |
-| 语义记忆 | 关于世界和自身的知识 | “用户偏好靠窗座位”“项目用 pnpm” | 结构化字段或短文本条目 |
+| 语义记忆 | 关于世界和自身的知识 | “用户偏好 Python”“项目用 pnpm” | 结构化字段或短文本条目 |
 | 程序性记忆 | 两种：权重里的隐式知识，以及写在 Agent 代码里的显式知识 | 一段验证过的部署脚本、一个操作流程 | 代码、技能文件 |
 
 两点容易说错：
@@ -142,7 +146,7 @@ score(m) = α_rec · rêc(m) + α_imp · împ(m) + α_rel · rêl(m)          �
 
 ### 2.5 写入：什么值得记，怎么抽取和去重
 
-“今天选西馆”与“以后默认选西馆”只有几个字的差别，前者通常只适用于当天。写入时就要决定内容的作用域，不能等到检索时再猜。
+“今天用 Go”与“以后默认用 Go”只有几个字的差别，前者通常只适用于当天。写入时就要决定内容的作用域，不能等到检索时再猜。
 
 **判断标准**：未来是否会用到，且无法从别处廉价地重新获得。
 
@@ -192,9 +196,9 @@ Mem0 的更新阶段有代表性。对每条候选事实，先用向量检索取
 
 论文强调不另训分类器，直接用模型的推理选操作。论文报告，在 LOCOMO 上和把全部历史塞进上下文相比，p95 延迟降低 91%，token 成本降低 90% 以上。
 
-Mem0 的 DELETE 是物理删除，判断全交给模型。工程上通常再加三条确定性的规则，不完全依赖模型：
+模型提出更新或删除建议后，应用还要检查写入权限、事实类型和版本。删除事实表记录与清理检索副本是两个操作，详见[多客户端一致性](#5-多个客户端怎样共享一条记忆)。
 
-**1. 时间戳**。同一可信度的来源，新的覆盖旧的。但要区分两类变化：
+**1. 生效时间。** 比较同一主体、同一属性和相同来源的声明时，以事实生效顺序为准。延迟送达的旧消息可能比当前值更早生效。还要区分两类变化。
 
 - **状态改变**（搬家了、换工作了）：覆盖底值。
 - **临时情况**（这周出差、今天不吃辣）：不覆盖底值，叠一层带有效期的临时值，到期自动失效。
@@ -203,7 +207,7 @@ Mem0 的 DELETE 是物理删除，判断全交给模型。工程上通常再加�
 
 **2. 来源可信度**。在本例的个人偏好和常住地记录中，用户的明确陈述优先于模型推断。若低可信来源提出冲突值，先保留原值并标注冲突。对于订单是否已经退款，权威记录则来自支付系统。不同字段需分别指定可信来源。
 
-**3. 显式覆盖**。用户说“改成……”“以后都……”时，不管可信度和时间顺序，直接覆盖。这是用户在行使控制权。
+**3. 显式覆盖。** 先确认发起者有权修改这个字段，再识别“这次”和“以后”的作用范围。用户可以更正自己的常住地，却不能凭一条消息改变支付系统的退款状态。重复处理或延迟送达的更正还需要版本检查。
 
 **软删除**。被覆盖的旧值进历史表，不物理删除，便于审计和回滚：模型判断错了，可以恢复。用户要求删除的数据除外，见第 2.9 节。
 
@@ -517,78 +521,73 @@ print(ctx.events[:4], ctx.size())
 
 ### 3.3 冲突消解：时间戳、来源可信度和显式覆盖
 
-按第 2.6 节的三条规则处理一个“城市”槽位。被覆盖的旧值进历史，临时值带有效期叠在底值上，低可信来源的改动进冲突队列。
+下面模拟一名用户的城市设置。长期记录表示常住地，出差期间的临时记录只影响本地推荐。`ts` 表示生效时刻，`expires` 表示临时记录的失效时刻，区间左闭右开。示例按生效顺序处理已授权的用户声明，低可信的推测进入待确认队列。同一小时的重复事件若存在冲突，需要先向用户澄清。
 
 ```python
 from dataclasses import dataclass, field
 
-TRUST = {"user_explicit": 3, "tool_result": 2, "model_inferred": 1}   # 来源可信度
-
-
-@dataclass
+@dataclass(frozen=True)
 class Fact:
-    key: str            # 槽位，例如 "city"
-    value: str
-    source: str         # user_explicit / tool_result / model_inferred
-    ts: int             # 写入时间（小时）
-    expires: int = None # 临时情况的有效期；None 表示状态性事实
-    override: bool = False   # 用户显式说“改成/以后都”
+    city: str
+    ts: int
+    expires: int | None = None
+    confirmed: bool = True   # 由宿主核实，不能直接采用模型给出的标志
 
 
 @dataclass
-class Slot:
-    current: Fact = None
-    history: list = field(default_factory=list)   # 软删除：旧值进历史，不物理删除
-    conflicts: list = field(default_factory=list) # 拿不准的候选，等向用户确认
+class Cities:
+    home: Fact | None = None
+    trips: list[Fact] = field(default_factory=list)
+    history: list[Fact] = field(default_factory=list)
+    conflicts: list[Fact] = field(default_factory=list)
 
-
-def resolve(slot, new):
-    """返回采取的操作：ADD / UPDATE / NOOP / CONFLICT / TEMP。"""
-    old = slot.current
-    if old is None:
-        slot.current = new
-        return "ADD"
-    if new.value == old.value:
-        old.ts = max(old.ts, new.ts)              # 同值：只刷新时间
-        return "NOOP"
-    if new.expires is not None:                   # 临时情况：不覆盖底值，叠一层
-        slot.conflicts = [f for f in slot.conflicts if f.expires is None]
-        slot.history.append(("temp", new))
-        return "TEMP"
-    if new.override or TRUST[new.source] > TRUST[old.source]:
-        slot.history.append(("replaced", old))
-        slot.current = new
+    def write(self, fact):
+        if not fact.confirmed:
+            self.conflicts.append(fact)
+            return "CONFLICT"
+        if fact.expires is not None:
+            if fact.expires <= fact.ts:
+                raise ValueError("出差结束时间应晚于开始时间")
+            if fact not in self.trips:
+                self.trips.append(fact)
+            return "TEMP"
+        if self.home is not None:
+            if fact.ts < self.home.ts:
+                return "STALE"
+            if fact.ts == self.home.ts:
+                if fact == self.home:
+                    return "NOOP"
+                self.conflicts.append(fact)
+                return "CONFLICT"
+            self.history.append(self.home)
+        self.home = fact
         return "UPDATE"
-    if TRUST[new.source] == TRUST[old.source] and new.ts > old.ts:
-        slot.history.append(("replaced", old))
-        slot.current = new
-        return "UPDATE"
-    slot.conflicts.append(new)                    # 低可信来源想改高可信的值：不静默覆盖
-    return "CONFLICT"
+
+    def local_city(self, now):
+        active = {f.city for f in self.trips if f.ts <= now < f.expires}
+        if active:
+            return active.pop() if len(active) == 1 else None  # 同时有两地记录，先澄清
+        return self.home.city if self.home and self.home.ts <= now else None
 
 
-def read(slot, now):
-    """读的时候先看未过期的临时值，再看底值。"""
-    temps = [f for kind, f in slot.history if kind == "temp" and f.expires > now]
-    if temps:
-        return max(temps, key=lambda f: f.ts).value
-    return slot.current.value if slot.current else None
+city = Cities()
+city.write(Fact("北京", 0))
+assert city.write(Fact("上海", 500, confirmed=False)) == "CONFLICT"
+assert city.write(Fact("广州", 600, expires=768)) == "TEMP"
+assert city.local_city(599) == "北京" and city.local_city(600) == "广州"
+assert city.home.city == "北京" and city.local_city(768) == "北京"
+assert city.write(Fact("上海", 900)) == "UPDATE"
+assert city.write(Fact("北京", 850)) == "STALE"
+assert city.local_city(900) == "上海" and city.history == [Fact("北京", 0)]
 
-
-city = Slot()
-assert resolve(city, Fact("city", "北京", "user_explicit", ts=0)) == "ADD"
-# 模型从一句“上海天气真热”推断用户在上海：可信度低，不能覆盖用户自己说的
-assert resolve(city, Fact("city", "上海", "model_inferred", ts=500)) == "CONFLICT"
-assert read(city, now=500) == "北京" and len(city.conflicts) == 1
-# 用户说“这周在广州出差”：临时情况，7 天后失效，底值不变
-assert resolve(city, Fact("city", "广州", "user_explicit", ts=600, expires=600 + 168)) == "TEMP"
-assert read(city, now=650) == "广州" and read(city, now=800) == "北京"
-# 用户明确说“我搬到上海了”：状态改变，显式覆盖，旧值进历史
-assert resolve(city, Fact("city", "上海", "user_explicit", ts=900, override=True)) == "UPDATE"
-assert read(city, now=900) == "上海"
-assert [f.value for kind, f in city.history if kind == "replaced"] == ["北京"]   # 可审计、可回滚
-print(read(city, 900), [(k, f.value) for k, f in city.history])
+# 首条记录就是临时出差，不能据此推断常住地。
+visitor = Cities()
+visitor.write(Fact("广州", 24, expires=48))
+assert visitor.local_city(23) is None and visitor.local_city(24) == "广州"
+assert visitor.local_city(48) is None and visitor.home is None
 ```
+
+`local_city` 只服务于当前的本地推荐，历史查询还需要按生效时间检索旧版本。跨设备同步不能依赖各设备时钟一致，可采用第 5 节的服务端修订号。
 
 ### 3.4 安全：路径校验、写入门控、租户隔离和删除
 
@@ -754,7 +753,7 @@ print(s, archived)
 
 ## 5 多个客户端怎样共享一条记忆
 
-预约网页和移动端同时使用记忆服务。读者上午在网页上把默认馆区从东馆改成西馆，移动端仍能搜到旧内容。为了区分写入失败、索引延迟和缓存过期，先追踪同一条记录的标识、作用范围和版本。
+用户在网页端把默认练习语言从 Python 改成 Go，移动端仍按 Python 出题。为了区分写入失败、索引延迟和缓存过期，先追踪同一条记录的标识、作用范围和版本。
 
 ```mermaid
 flowchart TD
@@ -772,7 +771,7 @@ flowchart TD
 
 ### 5.1 将检索排序与事实裁决分开
 
-事实表用 `(组织, 主体, 记忆类别, 属性)` 标识记录。个人偏好只对该读者可见，馆区规则属于管理员维护的公共材料，订单号对应业务系统中的一条记录。共享同一套向量索引也要先限定可见集合，再比较相似度。若先全局取前十再过滤，十条都可能来自其他组织，本来排在本组织第一位的有效答案反而被漏掉。
+事实表用 `(组织, 主体, 记忆类别, 属性)` 标识记录。在练习系统里，个人偏好只对本人可见，题目规则由题库维护，具体提交则要按练习的访问权限查询。共享同一套向量索引也要先限定可见集合，再比较相似度。若先全局取前十再过滤，十条都可能来自其他组织，本来排在本组织第一位的有效答案反而被漏掉。
 
 一个可行的写入办法是把事实变更和待处理事件放在同一事务中，后台消费者按版本更新索引和摘要。显式属性可直接从事实表读取，语义检索先给出候选标识，再核对原记录。这个方法让读路径多一次查询，但可以使旧索引暂时只影响召回数量。对刚发生的修改，当前请求还可以直接合并已确认的新记录，避免在索引更新之前暂时找不到结果。
 
@@ -783,7 +782,7 @@ flowchart TD
 ```python
 from itertools import permutations
 
-events = [(1, "东馆"), (2, "西馆"), (3, None)]
+events = [(1, "Python"), (2, "Go"), (3, None)]
 
 def project(deliveries):
     version, entry = 0, None
@@ -795,15 +794,15 @@ def project(deliveries):
 
 for order in permutations(events):
     assert project(order + order) == (3, None)
-assert project([events[1], events[0]]) == (2, "西馆")
-assert project([events[2], events[0], (4, "南馆")]) == (4, "南馆")
+assert project([events[1], events[0]]) == (2, "Go")
+assert project([events[2], events[0], (4, "Java")]) == (4, "Java")
 ```
 
 实验假设同一属性有唯一的版本分配者，每次更正给出完整新值。若事件只表示“再增加一次访问”，丢弃迟到的旧增量会算错，需要按事件标识去重并补齐缺失项。两个设备同时提交修改时，还要检查各自的旧版本并处理冲突，单纯比较客户端时间无法恢复用户意图。
 
-### 5.3 衡量读者真正看见的结果
+### 5.3 删除生效时间与副本清理时间
 
-从删除请求被接受开始，分别测量查询停止返回该事实的时间、所有派生副本清理完成的时间。前者由权限和事实回查决定，后者还包括更新队列、摘要、缓存和归档的处理周期。若生成过“偏好东馆且需要安静区域”的组合摘要，删除馆区偏好后应按仍有效的来源重建摘要。只删原文会让旧偏好继续影响推荐。
+从删除请求被接受开始，分别测量查询停止返回该事实的时间、所有派生副本清理完成的时间。前者由权限和事实回查决定，后者还包括更新队列、摘要、缓存和归档的处理周期。若旧摘要同时记录了练习语言和难度，删除语言偏好后，应根据仍然有效的难度设置重建摘要。只删原文会让旧偏好继续影响出题。
 
 测试时固定同一批请求，使旧版本重复送达、重排、延迟，并在另一个组织里创建同名属性。分别核对错误覆盖次数、旧值继续可见的时长、不同主体的返回集合，以及查不到新值的比例。这几项可以分辨推荐失误究竟发生在写入、排序还是权限与版本检查。
 

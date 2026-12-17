@@ -5,11 +5,16 @@
 
 ## 1 并行分派后的任务归属
 
-主 Agent 并行派出八项调研。六项完成，一项超时，一项仍在运行。用户此时取消任务，已经提交的费用还要结算，迟到的结果也不能覆盖最终状态。单个任务的停止标志无法表达这些差异。
+多 Agent 运行时要分别跟踪任务、执行尝试和业务操作。一次任务可以重试多次，每次尝试都可能产生费用。如果多次尝试对应同一笔业务写入，就要复用同一个操作键，避免重复生效。
 
-运行时需要记录父子关系、每次尝试的状态、预算预留和结果版本。恢复时先读取已经完成的节点，再判断其余分支能否安全重派。一个分支可以有多次计费尝试，但对外写入仍可能属于同一次业务操作。
+例如主 Agent 并行派出八项调研。用户取消时，六项已完成，一项超时，一项仍在运行。运行时要保留已完成的证据，核实超时任务的费用，并通知运行中的分支停止。迟到的结果可以用于结算，但不能把已取消的任务改回成功。恢复时需要依据父子关系、尝试状态、预算预留和结果版本，判断哪些工作仍可继续。
 
-相关章节　[core/08](../multi-agent/README.md)、[harness/01](../../runtime/loop-and-harness/README.md)、[harness/02 第 4 节](../../context/context-compaction/README.md#4-event-logcheckpoint-与-resume)、[harness/04 第 6 节](../../tools/tool-orchestration/README.md#6-超时重试与幂等)、[harness/05](../../services/gateway-reliability/README.md)、[harness/06](../../services/tracing-replay/README.md)。
+| 运行时现象 | 优先核对 | 对应机制 |
+|---|---|---|
+| 多个分支几乎同时启动，任务却迟迟未完成 | 必须等齐的分支、部分交付规则和剩余时间 | [等待策略](#3-fan-out-的等待策略截断截止与对冲) |
+| 单个子任务都未超额，合计费用却超出上限 | 启动前是否预留费用、汇总成本有没有单列 | [任务树预算](#4-并发与预算在任务树上的分配) |
+| 重启后重复写入，或旧结果覆盖了新版本 | 执行尝试标识、操作键和版本条件 | [共享状态](#5-共享状态写冲突幂等写与权限边界) · [故障恢复](#6-故障处理与任务树恢复) |
+| 用户取消后还有任务继续计费 | 远端是否收到取消、尝试是否真的终止 | [取消与预算传播](#7-取消与预算传播) · [跨服务任务](#91-a2a-跨服务任务) |
 
 | 符号 | 含义 |
 |---|---|
@@ -111,7 +116,9 @@ P(T' ≤ t) = 1 − e^{−h/μ} · e^{−2(t−h)/μ}           t > h
 E[T'] = E[min(T, h)] + P(T > h) · μ/2 = μ(1 − e^{−h/μ}) + e^{−h/μ} · μ/2 = μ · (1 − e^{−h/μ}/2)
 ```
 
-n 个取最慢时，把 P(T' ≤ t)^n 代入 ∫[1 − F(t)^n] dt。每个子任务多发副本的概率是 P(T > h) = e^{−h/μ}。
+令 `F(t) = P(T′ ≤ t)`。各对原请求与副本相互独立时，等齐 n 个逻辑任务的期望为 `∫₀^∞ [1 − F(t)^n] dt`。若 10 项任务均值为 60 秒，在第 60 秒对冲，积分约为 117.8 秒。每个子任务需要补发的概率为 `e^(−h/μ)`，整批平均多发约 3.68 个请求。
+
+这个结果依赖副本能独立执行。反例是两份请求都在等待同一个上游事件。若只有原请求完成后副本才能返回，两者取最小值仍是原请求的完成时刻。即使原请求的边际分布依然符合上述假设，对冲也无法缩短等待。
 
 **对冲的成本**。按“Agent 运行秒数”计，原件和副本在 h 之后并跑到先完成者为止：
 
@@ -817,32 +824,32 @@ Anthropic 文中提到，加上完整的生产 Trace 后才能系统地诊断 Ag
 
 ### 9.1 A2A 跨服务任务
 
-假设图书馆的咨询助手能查书，但跨馆调阅由另一家图书馆独立办理。问“能否借阅期刊”可能只需一条回复。提交一项调阅申请后，对方要查馆藏、确认取书地点、生成办理回执。此时双方需要约定谁跟踪任务，以及中途断线后如何继续。下文按 [A2A 1.0 规范](https://a2a-protocol.org/v1.0.0/specification/)讨论。
+跨服务委派中，一次通信、一次任务和一份成果的生命周期各不相同。按 [A2A 1.0 规范](https://a2a-protocol.org/v1.0.0/specification/)，客户端要根据响应类型选择后续动作。询问评测服务支持哪些指标，可能当场得到回复。要求服务评测候选模型时，对方可能要先确认数据集版本，再分配计算资源、运行评测并返回报告。客户端需要保存任务标识，才能在通知中断后继续查询进度。
 
 **先选择接口**。客户端读取服务方的 Agent Card，检查声明的技能、输入输出形式和可选能力。从 `supportedInterfaces` 按偏好顺序选出双方都能使用的协议版本和传输绑定，使用该项的地址及租户信息。业务软件的发布版本与接口中的 `protocolVersion` 分开演进。卡片描述了服务能处理什么，服务端仍需核对本次请求的身份、授权与资源范围。
 
-**一次往返里有哪些对象**。`Message` 表示一次通信，包含一个或多个 `Part`，可承载文本、结构化内容或文件。`Task` 是可跟踪的工作单元，用当前状态表示进展。`Artifact` 是任务交付的成果，如一份回执，可能由多个内容片段组成。`SendMessage` 可以直接返回 `Message`，也可以返回 `Task`。收到即时答复时，客户端无需凭空创建一个远端任务 ID。
+**消息、任务与成果**。`Message` 表示一次通信，包含一个或多个 `Part`，可承载文本、结构化内容或文件。`Task` 是具有独立状态的工作单元。`Artifact` 表示任务产生的成果，可分片传输。`SendMessage` 可以直接返回 `Message`，也可以返回 `Task`。若对方只返回消息，客户端没有可供查询的远端任务 ID。
 
-| 标识 | 在调阅案例中的含义 | 需要避免的混淆 |
+| 标识 | 模型评测中的用途 | 约束 |
 |---|---|---|
-| `messageId` | 提交申请与补充取书地点各用一条新消息 | 服务端可以据此识别重复消息，协议没有普遍保证发送幂等 |
-| `contextId` | 一段连续的咨询上下文 | 同一上下文可以先后关联不同任务 |
-| `taskId` | 需要继续处理的具体申请，对应 `Task.id` | 补充输入沿用该任务。终态任务不能继续接收消息 |
-| `artifactId` | 该任务中一份可交付的成果 | 同一成果可能分片传输，收到第一片还不能判定交付完成 |
+| `messageId` | 提交评测目标与补充数据集版本各用一条新消息 | 服务可据此识别重复消息，业务去重仍需单独约定 |
+| `contextId` | 关联对同一个候选模型的多轮讨论 | 同一上下文可以关联多次评测任务 |
+| `taskId` | 关联待补充输入的评测任务，对应 `Task.id` | 沿用原任务时需检查状态，终态任务不能继续接收消息 |
+| `artifactId` | 区分同一任务的指标摘要和错误明细 | 一份成果可能有多个分片，首片到达时内容未必完整 |
 
 ```mermaid
 sequenceDiagram
-    participant C as 咨询助手
-    participant L as 调阅服务
-    C->>L: SendMessage 提交调阅申请
-    L-->>C: Task T7 等待取书地点
+    participant C as 评测客户端
+    participant R as 远端评测服务
+    C->>R: SendMessage 提交候选模型与评测目标
+    R-->>C: Task T7 等待数据集版本
     Note over C: 保存任务 T7 与上下文 C2
-    C->>L: SendMessage 指定 T7、C2 和新消息 ID
-    L-->>C: T7 正在办理
-    Note over C,L: 通知中断，任务可能仍在进行
-    C->>L: GetTask 查询 T7
-    L-->>C: T7 已完成，返回回执
-    Note over C: 核对回执与申请，按业务键记录一次
+    C->>R: SendMessage 补充数据集版本，关联 T7、C2 和新消息 ID
+    R-->>C: T7 正在运行
+    Note over C,R: 通知中断，任务可能仍在进行
+    C->>R: GetTask 查询 T7
+    R-->>C: T7 已完成，返回指标摘要和错误明细
+    Note over C: 核对模型、数据集与运行编号，按业务键登记
 ```
 
 图中第二次发送要求立即返回。等待式请求则可以持续到任务中断或结束。若需要增量结果，先确认对方支持流式传输，再选 `SendStreamingMessage`。流的第一项可能是单条消息，也可能是任务快照，只有后者才有后续状态与成果事件。长时间离线的客户端还可以在服务声明支持时设置推送，收到通知后读取任务现状。
@@ -855,16 +862,16 @@ sequenceDiagram
 | `INPUT_REQUIRED` | 向用户索取缺失条件，以新消息继续原任务 |
 | `AUTH_REQUIRED` | 等待身份验证流程完成，依据服务约定恢复 |
 | `COMPLETED` | 读取并验证成果，检查是否满足本地交付条件 |
-| `FAILED`、`REJECTED`、`CANCELED` | 记录终态，核对已发生的业务效果。若要再办，单独判断新任务是否允许 |
+| `FAILED`、`REJECTED`、`CANCELED` | 记录终态，核对已发生的业务效果。若要重新评测，先核对权限和剩余额度 |
 | `UNSPECIFIED` 或未识别状态 | 保留原始值，查询当前快照或交给人工判断 |
 
-`SubscribeToTask` 用于未结束的任务。它在订阅开始时先返回当前快照。若查询时仍在运行，订阅时却已完成，服务可以拒绝这次订阅。客户端再次读取 `GetTask`，无须重新提交申请。`CancelTask` 允许重复请求，但任务可能已经完成，取消也不会自动撤销已经生效的操作。
+`SubscribeToTask` 用于未结束的任务。它在订阅开始时先返回当前快照。若查询时仍在运行，订阅时却已完成，服务可以拒绝这次订阅。客户端再次读取 `GetTask`，无须重新发起评测。`CancelTask` 允许重复请求，但任务可能已经完成，取消也不会自动撤销已经生效的操作。
 
 ### 9.2 断线后恢复与重复通知
 
-断线有两个不同的位置。若本地保存了任务 ID，就先查原任务。若服务已经接收申请，本地却没来得及保存 ID，则只能从发送前记录的意图和对方支持的查询能力开始核对。`TaskNotFoundError` 也可能表示不可访问、已过期或已清理，无法证明申请从未生效。恢复时核对调阅单或联系办理方，保留“结果待确认”状态，详见[写操作恢复](../../context/context-compaction/README.md#42-重放和副作用为什么恢复时不能重新执行)。
+断线后先看本地有没有保存任务 ID。已保存时，先调用 `GetTask` 查原任务。若服务已经启动评测，客户端却在收到响应前断线，就要按提交前保存的业务键查询远端运行记录。`TaskNotFoundError` 也可能表示不可访问、已过期或已清理。贸然重发可能产生两次计算费用。若服务不提供核对渠道，保留“结果待确认”状态，详见[写操作恢复](../../context/context-compaction/README.md#42-重放和副作用为什么恢复时不能重新执行)。
 
-下例模拟订阅与完成同时发生。为使实验不依赖网络，输入均是已验证的任务快照。应用将回执核验与登记分开，登记键代表调阅申请。生产实现应把“该键尚未交付”的判断与写入做成同一次原子操作。
+下例模拟查询与订阅之间任务恰好完成的情况。假定客户端提交前生成 `eval-7`，业务约定同一键只对应一次评测。`run-21` 是评测系统分配的运行编号。示例用内存字典模拟串行处理已核验的任务快照。
 
 ```python
 terminal = {"COMPLETED", "FAILED", "CANCELED", "REJECTED"}
@@ -883,29 +890,37 @@ def next_action(state, streaming):
 assert next_action("INPUT_REQUIRED", True) == "ask"
 assert next_action("WORKING", True) == "subscribe"
 # 订阅时服务端已结束。再次 GetTask，读取最终快照。
-snapshots = [("COMPLETED", "R21"), ("COMPLETED", "R21")]
 delivered = {}
-for state, receipt in snapshots:
-    if next_action(state, True) == "verify" and receipt == "R21":
-        delivered.setdefault("application-7", receipt)
-assert delivered == {"application-7": "R21"}
+
+def register(key, run_id):
+    if key not in delivered:
+        delivered[key] = run_id
+        return "registered"
+    return "duplicate" if delivered[key] == run_id else "conflict"
+
+snapshots = [("COMPLETED", "run-21"), ("COMPLETED", "run-21")]
+outcomes = [register("eval-7", run_id) for state, run_id in snapshots
+            if next_action(state, True) == "verify"]
+assert outcomes == ["registered", "duplicate"]
+assert register("eval-7", "run-22") == "conflict"
+assert delivered == {"eval-7": "run-21"}
 assert not any(next_action(s, True) == "subscribe" for s in terminal)
 assert next_action("UNSPECIFIED", True) == "inspect"
 ```
 
-这里假设回执编号已经由业务系统验证。若同一申请收到了两份不同编号的有效回执，去重只会掩盖异常。应保留两份记录，暂停后续交付并核对远端。协议解决了消息与任务的关联，调阅单的唯一性仍需办理服务保证。
+并发处理通知时，应由持久化存储保证业务键唯一，并原子地完成登记。两个不同运行编号出现在同一业务键下，可能意味着服务执行了两次。应保留冲突记录，暂停后续交付，核对远端运行与计费明细。本地登记去重只能防止重复接收成果，无法追回重复执行产生的费用。
 
 ### 9.3 成果分片与任务终态
 
-假设调阅服务先发一份办理回执，再生成馆际转运清单。按照 [A2A 1.0 第 4.1.7 和 4.2.2 节](https://a2a-protocol.org/v1.0.0/specification/)，成果标识只保证在任务内唯一。客户端还要区分服务与任务。`append` 为真时把内容追加到同一成果，`lastChunk` 为真时这份成果的最后一片已到。另一份成果可能仍在生成，任务也可能随后失败。
+假设评测服务先发一份指标摘要，再逐批发回错误明细。按照 [A2A 1.0 第 4.1.7 和 4.2.2 节](https://a2a-protocol.org/v1.0.0/specification/)，成果标识只保证在任务内唯一。客户端还要区分服务与任务。`append` 为真时把内容追加到同一成果，`lastChunk` 为真时这份成果的最后一片已到。另一份成果可能仍在生成，任务也可能随后失败。
 
 ```mermaid
 sequenceDiagram
-    participant R as 调阅服务
-    participant C as 咨询助手
-    R-->>C: T7 办理回执 A 完整送达
+    participant R as 远端评测服务
+    participant C as 评测客户端
+    R-->>C: T7 指标摘要 A 完整送达
     Note over C: 保存 A，任务仍在进行
-    R-->>C: T7 转运清单 B 的第一部分
+    R-->>C: T7 错误明细 B 的第一部分
     Note over R,C: 通知中断
     C->>R: GetTask 查询 T7
     R-->>C: T7 完成，附完整的 A 与 B
@@ -930,19 +945,19 @@ def receive(task, artifact, text, append, last):
     return 'stored'
 
 
-receive('T7', 'A', 'R21', False, True)
+receive('T7', 'A', 'failed=2', False, True)
 assert ('T7', 'A') in ended and ('T7', 'B') not in ended
-receive('T7', 'B', '东馆', False, False)
-assert receive('T8', 'B', '二楼', True, True) == 'fetch_snapshot'
+receive('T7', 'B', 'case-1,', False, False)
+assert receive('T8', 'B', 'case-2,', True, True) == 'fetch_snapshot'
 for _ in range(2):  # 同一条增量被投递两次
-    receive('T7', 'B', '二楼', True, True)
-assert parts['T7', 'B'] == '东馆二楼二楼'
+    receive('T7', 'B', 'case-2,', True, True)
+assert parts['T7', 'B'] == 'case-1,case-2,case-2,'
 
 # 取回完成时的完整快照，仅替换 T7 的成果。重复应用快照不改变结果。
 for _ in range(2):
-    for aid, text in [('A', 'R21'), ('B', '东馆二楼')]:
+    for aid, text in [('A', 'failed=2'), ('B', 'case-1,case-2,')]:
         receive('T7', aid, text, False, True)
-assert parts['T7', 'B'] == '东馆二楼'
+assert parts['T7', 'B'] == 'case-1,case-2,'
 ```
 
 若两条合法增量恰好是相同文字，按文本哈希去重也会丢字。规范第 3.7 节说明重连期间可能丢失状态消息，历史记录也未必完整。客户端应在切换快照时停用旧订阅的迟到事件。没有可重建的快照或额外约定的分片序号时，保留缺口，向服务方核对原始成果。应用自己控制的有序事件流可以采用[快照与高水位](../../services/event-protocol/README.md#3-让界面可以重建)。

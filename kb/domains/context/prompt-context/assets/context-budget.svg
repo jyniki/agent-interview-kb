@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="407" viewBox="0 0 960 407" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>上下文预算  /  还能放入哪些证据？</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb7185"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb7185"/></marker></defs>
+<rect x="1" y="1" width="958" height="405" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="405" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 430 321 L 516 321" fill="none" stroke="#fb7185" stroke-width="2" marker-end="url(#ah0)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">上下文预算  /  还能放入哪些证据？</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">输入与输出共用 32,000 token。各段宽度按预算比例绘制。</text>
+<rect x="33" y="110" width="247.2" height="83" rx="4" fill="#0f172a"/>
+<rect x="33" y="110" width="247.2" height="83" rx="4" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="156.6" y="144.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">固定输入 F</text>
+<text x="156.6" y="170.4" fill="#94a3b8" font-size="18" font-weight="400" text-anchor="middle">8,900</text>
+<rect x="282.2" y="110" width="255.60000000000002" height="83" rx="4" fill="#0f172a"/>
+<rect x="282.2" y="110" width="255.60000000000002" height="83" rx="4" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="410.0" y="144.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">必要历史与证据 M</text>
+<text x="410.0" y="170.4" fill="#94a3b8" font-size="18" font-weight="400" text-anchor="middle">9,200</text>
+<rect x="539.8" y="110" width="163.2" height="83" rx="4" fill="#0f172a"/>
+<rect x="539.8" y="110" width="163.2" height="83" rx="4" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="621.4" y="144.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">可选材料</text>
+<text x="621.4" y="170.4" fill="#94a3b8" font-size="18" font-weight="400" text-anchor="middle">5,900</text>
+<rect x="705.0" y="110" width="222.0" height="83" rx="4" fill="#0f172a"/>
+<rect x="705.0" y="110" width="222.0" height="83" rx="4" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="816.0" y="144.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">预留输出 O</text>
+<text x="816.0" y="170.4" fill="#94a3b8" font-size="18" font-weight="400" text-anchor="middle">8,000</text>
+<text x="480" y="236" fill="#34d399" font-size="19" font-weight="650" text-anchor="middle">可选材料上限 = 32,000 − 8,900 − 9,200 − 8,000 = 5,900 token</text>
+<rect x="32" y="273" width="398" height="96" rx="8" fill="#0f172a"/>
+<rect x="32" y="273" width="398" height="96" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="231.0" y="315.8" fill="white" font-size="18" font-weight="600" text-anchor="middle">新增必备文档 6,000 token</text>
+<text x="231.0" y="338.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">移除全部可选材料，仍超出 100 token</text>
+<rect x="518" y="273" width="410" height="96" rx="8" fill="#0f172a"/>
+<rect x="518" y="273" width="410" height="96" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="723.0" y="315.8" fill="white" font-size="18" font-weight="600" text-anchor="middle">调整输入或拆分请求</text>
+<text x="723.0" y="338.8" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="middle">保留目标、有效约束与未完成调用的标识</text>
+</svg>

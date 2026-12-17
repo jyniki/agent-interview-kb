@@ -1,35 +1,34 @@
 # Agent 系统原理与面试实践
 
-从一次图书馆预约开始，沿着请求查清模型怎样选择工具、运行时怎样记录进度、系统怎样确认任务完成。再用同一批失败样本比较两个版本，判断应该改检索、改程序，还是训练模型。
+面向学习 Agent 技术、准备工程与算法面试的开发者。全库有 50 个知识章节和 9 道系统设计整题。题库共 632 道题，包括 530 道知识题、68 道设计追问和 34 道编程题。
 
-**[系统总览](kb/overview.md) · [入门与进阶](kb/00-roadmap.md) · [岗位路径](kb/tracks/README.md) · [四关自测](kb/first-practice.md) · [学习教练](skills/interview-coach/README.md)**
+**[15 分钟面试自测](kb/first-practice.md) · [技术总览](kb/overview.md) · [学习路径](kb/00-roadmap.md) · [按岗位备考](kb/tracks/README.md) · [学习教练](skills/interview-coach/README.md)**
+
+## 选一个专题开始练习
+
+先口述答案，再展开题目下方的要点和追问。遇到没讲清的条件，点答案里的正文链接，回到对应的推导或工程案例。
+
+| 面试问题 | 技术讲解 | 配套题目 |
+|---|---|---|
+| 一条执行轨迹能说明控制权在模型手里吗？ | [Agent 与工作流](kb/domains/runtime/agent-architecture/README.md) | [架构选型](kb/domains/runtime/agent-architecture/questions.md#core-agent-002-agent-和-workflow-怎么选) |
+| 模型提出工具调用后，谁检查参数，谁执行？ | [工具、MCP 与 Skills](kb/domains/tools/tool-use-mcp/README.md) | [工具调用](kb/domains/tools/tool-use-mcp/questions.md) |
+| 对话里出现过的要求，为什么这一轮没生效？ | [上下文装配](kb/domains/context/prompt-context/README.md) | [上下文预算与冲突](kb/domains/context/prompt-context/questions.md) |
+| RAG 引用了错误的段落，怎么定位原因？ | [检索、重排与生成](kb/domains/data/rag-search/README.md) | [RAG 评测](kb/domains/data/rag-search/questions.md#core-rag-007-怎么评测一个-rag-系统) |
+| 模型说任务完成了，系统还要检查什么？ | [执行循环与 Harness](kb/domains/runtime/loop-and-harness/README.md) | [终止条件](kb/domains/runtime/loop-and-harness/questions.md#harness-loop-003-agent-什么时候该停为什么不能只靠模型说完成) |
+
+[按技术领域找章节和题目](kb/overview.md#技术领域) · [基础课程与习题](kb/core/README.md) · [论文精读](kb/papers/README.md) · [基础模型配置与显存估算](https://github.com/jyniki/awesome-base-llm)
+
+## 按面试环节训练
+
+| 环节 | 练习方式 |
+|---|---|
+| 岗位专业题 | 选[运行时工程](kb/tracks/harness/README.md)、[后训练](kb/tracks/training/README.md)、[评测](kb/tracks/evaluation/README.md)或[推理部署](kb/tracks/inference/README.md)，按章节做题 |
+| 系统设计 | 从[九道设计题](kb/design/README.md)中选一道，先画架构再看评分表。也可以直接练 [Coding Agent 设计追问](kb/design/02-coding-agent/questions.md) |
+| 编程 | 从[题目清单](kb/coding/README.md)选择算法或工程题，独立实现后对照[解法和边界条件](kb/coding/questions.md) |
+| 项目深挖 | 用[项目介绍](kb/method/02-project-pitch.md)说明目标和个人决策，再按[连续追问](kb/method/project-chains.md)练习方案比较、指标和失败分析 |
+| 模拟面试 | 按[组卷与复盘方法](kb/method/04-mock-and-debrief.md)完成一轮口试，集中复习遗漏的条件 |
 
 ![Agent 技术全景。十二个领域按执行、数据、服务、模型和验证职责组织。](assets/atlas.svg)
-
-## 从一次预约开始
-
-图书馆助手发出了预约请求，服务重启后只找到一条发送日志。读者只想预约一次，查询接口暂时不可用。能直接重发吗？
-
-<details><summary>先口述恢复方案，再展开判断条件</summary>
-
-第一次请求可能已经成功。先把结果标为待确认，避免用户再次提交。如果首次请求带有业务键、服务端保证同键同内容去重、记录仍有效，才可以依赖这个键重试。事后新建的键无法单独证明两次请求属于同一笔预约。
-
-[运行六种恢复情形的对照实验](kb/overview.md#实验相同的日志两种预约结果) · [查看这道题的评分依据](kb/first-practice.md#第一关预约到底成功了吗)
-
-</details>
-
-同一个案例还有三个问题。换了模型和检索器，改进归谁？总分提高，哪些题反而退步？两项延迟分别达标，用户体验一定达标吗？[继续练习](kb/first-practice.md)。
-
-## 按任务选内容
-
-| 想做的事 | 从这里开始 |
-|---|---|
-| 查一项机制 | [按技术领域查阅](kb/overview.md#技术领域) · [论文实验与原始证据](kb/papers/README.md) |
-| 估算模型需要的显存 | [KV Cache 容量推导](kb/domains/inference/kv-cache-memory/README.md) · [基础模型配置与显存估算](https://github.com/jyniki/awesome-base-llm) |
-| 设计系统并检验取舍 | [九道系统设计题](kb/design/README.md) · [编程题与参考实现](kb/coding/README.md) |
-| 练习表达和连续追问 | [模拟面试与复盘](kb/method/04-mock-and-debrief.md) · [用自己的项目练习](kb/method/project-chains.md) |
-
-全库有 50 个知识章节和 9 道系统设计整题。题库共 632 道题，包括 530 道知识题、68 道设计追问和 34 道编程题。[查看各方向的分布](kb/00-roadmap.md#内容状态)。
 
 ## 使用学习教练
 
@@ -44,11 +43,13 @@
 
 ![虚构演示。复习时根据当天的实际得分重新计算下一次到期日。](assets/coach-review.svg)
 
-下载仓库后，用 Python 3.10 或更高版本在根目录运行以下命令。第一条只给题面，第二条展示追问与复习位置。
+下载仓库后，用 Python 3.10 或更高版本在根目录运行以下命令。首次使用可直接做五题诊断或按章节组卷。查阅单题时，先看题面，再加 `--answer` 对照答案与追问。
 
 ```bash
-python3 skills/interview-coach/scripts/coach.py show harness-ctx-004
-python3 skills/interview-coach/scripts/coach.py show harness-ctx-004 --answer
+python3 skills/interview-coach/scripts/coach.py diagnose -n 5
+python3 skills/interview-coach/scripts/coach.py mock --chapters core/04,harness/01 -n 4
+python3 skills/interview-coach/scripts/coach.py show core-agent-002
+python3 skills/interview-coach/scripts/coach.py show core-agent-002 --answer
 ```
 
 [安装与使用](skills/interview-coach/README.md) · [个人记录的位置](skills/interview-coach/README.md#你的数据在哪) · [贡献指南](CONTRIBUTING.md)

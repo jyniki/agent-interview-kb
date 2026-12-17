@@ -14,55 +14,61 @@
 
 ### 可重置的训练与评测环境
 
-假设一间公共工作室提供排练室改签。用户已经订了周五 14 点，希望改到 16 点。若后者没有空位，就保留原订位。只按答复文字评分，助手说「已经为你改好」就可能过关。只看 16 点的名册，又可能放过重复占位。要把两个错误区分开，环境必须能给出操作前后的完整状态。
+可重置环境要让不同策略从同一初始状态出发。以一项文件整理任务为例，Agent 应把 `report.csv` 从工作区移到归档区。若归档区已有同名文件，就应保留两份原件并报告冲突。只检查归档区是否存在这个文件，无法区分成功移动、只复制未删除，以及错误覆盖旧文件这三种结果。
 
-可以把一次试次分成五个独立变化的部分。
-
-| 组成 | 排练室实例 | 复现时要保存的依据 |
+| 组成 | 文件归档任务 | 复现时要保存的依据 |
 |---|---|---|
-| 任务 | 优先 16 点，失败保留 14 点 | 题目版本、允许的终态集合 |
-| 初始状态 | 两个时间段各有一个名额 | 快照标识、其他订位人的记录、模拟时钟 |
-| 动作与转移 | 查空位、原子改签 | 工具契约、库存规则、并发事件次序 |
-| 观察 | 用户答复、工具返回值 | 可见字段、用户模拟器及随机源 |
-| 评分 | 目标时段正确、只占一席、其他人不受影响 | 独立检查器及版本、结束原因 |
+| 任务 | 移动指定文件，禁止覆盖已有内容 | 题目版本、允许的终态集合 |
+| 初始状态 | 两个目录中各文件的内容与名称 | 只读快照、目标路径、文件摘要 |
+| 动作与转移 | 查询路径、尝试不覆盖的移动 | 工具契约、冲突处理规则、并发事件次序 |
+| 观察 | 工具返回值、用户补充说明 | 可见字段、用户模拟器及随机源 |
+| 评分 | 核对目录内容、冲突处理与答复 | 独立检查器及版本、结束原因 |
 
-[τ-bench](https://arxiv.org/abs/2406.12045)（2024-06-17）把模拟用户、领域工具和数据库终态比较结合起来。这里用确定性的两个分支先测试环境。第一次运行后若没有重置，第二个助手即使什么也没做也能拿到分数。浅复制外层字典仍然会共享内部集合。下面用不可变初始值，每次重新创建可变状态，同时检查有空位与无空位两种情况。
+[τ-bench](https://arxiv.org/abs/2406.12045)（2024-06-17）将模拟用户、领域工具和数据库终态比较结合起来。下面先单独测试环境重置和终态评分。第一次运行后若没有重置，第二个策略即使什么也没做也可能得分。浅复制外层字典仍会共享目录内部的可变对象，因此每次试验都从不可变快照重新创建两个目录。
 
 ```python
 from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Fixture:
-    early: tuple = ('visitor',)
-    late: tuple = ()
+    work: tuple = (("report.csv", "new"), ("notes.txt", "keep"))
+    archive: tuple = ()
 
     def reset(self):
-        return {14: set(self.early), 16: set(self.late)}
+        return {"work": dict(self.work), "archive": dict(self.archive)}
 
-def reschedule(state):
-    if 'visitor' not in state[14] or state[16]:
+def move_report(state):
+    src, dst = state["work"], state["archive"]
+    name = "report.csv"
+    if name not in src or name in dst:
         return False
-    state[14].remove('visitor')
-    state[16].add('visitor')
+    dst[name] = src.pop(name)
     return True
 
 def success(initial, final):
-    # 这两种题的合法结果可直接写出，评分不调用被测工具。
-    expected = initial.reset() if initial.late else {14: set(), 16: {'visitor'}}
+    # 判据直接由输入快照和任务约束给出，不调用被测工具。
+    expected = initial.reset()
+    if "report.csv" not in expected["archive"]:
+        expected["work"] = {k: v for k, v in initial.work if k != "report.csv"}
+        expected["archive"]["report.csv"] = dict(initial.work)["report.csv"]
     return final == expected
 
-free, busy = Fixture(), Fixture(late=('other',))
-a, b = free.reset(), free.reset()
-assert reschedule(a) and success(free, a)
-assert not success(free, b) and b == free.reset()
-assert not reschedule(a) and success(free, a)
-c = busy.reset()
-assert not reschedule(c) and success(busy, c)
-assert not success(busy, {14: {'visitor'}, 16: set()})
-assert not success(free, {14: {'visitor'}, 16: {'visitor'}})
+clean = Fixture()
+conflict = Fixture(archive=(("report.csv", "old"),))
+a, b = clean.reset(), clean.reset()
+assert move_report(a) and success(clean, a)
+assert b == clean.reset() and not success(clean, b)
+assert not move_report(a) and success(clean, a)
+c = conflict.reset()
+assert not move_report(c) and success(conflict, c)
+c["archive"]["report.csv"] = "new"
+assert not success(conflict, c)  # 覆盖原内容
+b["archive"]["report.csv"] = "new"
+assert not success(clean, b)  # 只复制，源文件仍在
+assert not success(clean, {"work": {}, "archive": a["archive"]})  # 误删 notes.txt
 ```
 
-最后两个断言分别检查误删别人的预约和重复占位。还有一个刻意留下的局限。没有空位时，完全不查询也能碰巧保持正确终态。若业务还要求说明原因，检查器须核对答复与可观察事实。若要求改签前明确确认，就要在事件流中验证确认发生在写入前。把所有合法操作都限制为唯一一条参考轨迹，会误伤先查规则再查座位的正确做法。
+这段代码只模拟串行状态转移。并发环境若先判断目标不存在，再单独写入，两次操作之间可能出现同名文件，需要由存储系统保证条件写入的原子性。评分器也有边界。遇到冲突时，完全不执行任务的策略同样能保持正确终态。若还要求解释原因，就要核对助手是否观察到了冲突、答复与事实是否一致。可以接受先查目录和直接尝试无覆盖移动这两条路径。
 
 ```mermaid
 flowchart LR
@@ -78,7 +84,7 @@ flowchart LR
 
 **验证重置是否完整。** 分别按甲乙、乙甲两个顺序运行同一对固定动作，比较每个任务的初始快照摘要、最终状态和分数。再并行跑一次，检查共享缓存、虚拟时钟与排队事件是否串入别的试次。外部任务队列尤其容易遗漏。数据库回到了起点，上一轮的异步通知仍可能在下一轮到达。用每次试次独立的队列或隔离的事件命名空间，关闭时等待事件处理结束。不能可靠判断初始状态的运行要单独标为环境失效，并公布比例和重跑规则。
 
-**环境也需要留出集。** 训练与验收可以共用工具协议和重置代码，不同的规则组合、题目来源和模拟用户脚本分开保存。训练时若反复见到固定的 `other`，模型可能学会根据名字推断占位情况。验收时更换用户标识、调换时段、保持库存事实不变，检查策略是否仍然遵循预约规则。在线环境则另测新鲜度与并发行为，把观测到的变化记作独立实验条件。
+**环境也需要留出集。** 训练与验收可以共用工具协议和重置代码，规则组合、题目来源和模拟用户脚本应分开保存。若所有冲突样例都使用 `report.csv`，策略可能只靠文件名就猜中动作。验收时交叉更换目标文件名和目录结构，分别构造有冲突、无冲突的快照，检查策略能否依据实际状态决策。在线环境另测新鲜度与并发行为，把观测到的变化记录为独立实验条件。
 
 ### 记号与单位
 

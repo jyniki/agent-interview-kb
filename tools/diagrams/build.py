@@ -71,17 +71,17 @@ def atlas() -> str:
 @fig("overview", "/")
 def overview() -> str:
     s = SVG(960, 600, "系统组成  /  谁决定、谁执行、谁保存结果",
-            "以图书馆预约为例。箭头表示依赖；右侧的约束同时作用于多个模块。")
-    s.box(36, 105, 658, 70, "应用与交互", "研究助手    ·    个人助理    ·    团队订阅", kind="front", size=20, sub_size=15)
+            "箭头表示模块依赖。权限、监督、可观测性与验收标准约束多个模块。")
+    s.box(36, 105, 658, 70, "应用与交互", "接收目标    ·    展示进度    ·    请求确认", kind="front", size=20, sub_size=15)
     s.box(36, 222, 658, 86, "执行循环与任务编排", "装配输入    ·    选择下一步    ·    检查预算    ·    记录进度", kind="back", size=21, sub_size=16)
     s.arrow([(365, 175), (365, 220)], CY, width=2)
     fan(s, 365, 308, [139, 365, 591], 360, color=G, width=2)
     for x, title, sub, kind in [(36, "上下文与记忆", ["本轮的必要事实", "历史与用户偏好"], "data"),
                                 (262, "模型服务", ["生成候选动作", "批处理与缓存"], "cloud"),
-                                (488, "工具与检索", ["查询馆藏", "提交或核对预约"], "bus")]:
+                                (488, "工具与检索", ["获取证据", "读取或变更外部状态"], "bus")]:
         s.box(x, 360, 206, 112, title, sub, kind=kind, size=18, sub_size=15)
     s.arrow([(591, 472), (591, 505)], O, width=2)
-    s.box(36, 506, 658, 62, "外部业务系统  ·  馆藏与预约记录的权威来源", kind="gen", size=17)
+    s.box(36, 506, 658, 62, "外部系统  ·  知识索引、业务服务与执行环境", kind="gen", size=17)
     s.group(728, 105, 202, 463, "跨模块约束", kind="sec")
     for i, (title, sub) in enumerate([("权限", "谁能替谁操作"), ("人工监督", "何时需要确认"), ("可观测性", "怎样定位失败"), ("验收标准", "怎样判定完成")]):
         s.box(742, 151 + i * 102, 174, 88, title, sub, kind="sec", size=17, sub_size=14)
@@ -90,21 +90,21 @@ def overview() -> str:
 
 @fig("request", ".")
 def request() -> str:
-    s = SVG(960, 603, "在线请求  /  查询与预约的完成条件不同",
-            "实线表示正常执行。虚线表示尚未确认的结果。每列是一类参与者，时间从上向下。")
+    s = SVG(960, 603, "在线请求  /  从模型决策到结果验收",
+            "沿时间向下阅读。图中展示一次工具调用成功且答案通过验收的路径。")
     xs = [112, 356, 600, 844]
-    for x, (label, kind) in zip(xs, [("用户界面", "front"), ("运行时", "back"), ("模型", "cloud"), ("图书馆", "bus")]):
+    for x, (label, kind) in zip(xs, [("用户界面", "front"), ("运行时", "back"), ("模型", "cloud"), ("工具服务", "bus")]):
         s.box(x - 87, 98, 174, 52, label, kind=kind, size=18)
-        s.line(x, 150, x, 560, dashed=True)
+        s.line(x, 150, x, 550, dashed=True)
     for n, (src, dst, label, color) in enumerate([
-        (0, 1, "请求预约一本书", CY), (1, 2, "提供目标与可用工具", G),
-        (2, 1, "建议先查可借副本", Y), (1, 3, "读取可借状态", G),
-        (3, 1, "副本可借", O), (1, 3, "核对授权并记下操作键，提交一次预约", G),
-        (3, 1, "未收到回执，写入结果未知", R), (1, 0, "告知正在核实", CY), (1, 3, "按操作键查单，确认后再更新用户界面", G)]):
-        y = 185 + 45 * n
-        s.arrow([(xs[src], y), (xs[dst], y)], color, dashed=n == 6, width=2)
+        (0, 1, "提交目标与约束", CY), (1, 2, "装配上下文与工具定义", G),
+        (2, 1, "提出工具名与参数", Y), (1, 3, "检查权限、参数和预算后发起调用", G),
+        (3, 1, "返回调用结果与证据", O), (1, 2, "按调用标识写回结果", G),
+        (2, 1, "生成候选答案", Y), (1, 0, "验收通过，交付结果", G)]):
+        y = 189 + 48 * n
+        s.arrow([(xs[src], y), (xs[dst], y)], color, width=2)
         s.tag((xs[src] + xs[dst]) / 2, y - 7, label, size=15, fill=color)
-    s.text(480, 584, "查不到终态时保留待确认记录。对话返回后，核对任务仍可能继续。", size=15, anchor="middle")
+    s.text(480, 579, "验收未通过时，运行时可在预算内补查，也可以停止并说明尚未完成的部分。", size=15, anchor="middle")
     return s.render()
 
 
@@ -121,7 +121,7 @@ def improvement() -> str:
     s.tag(480, 216, "开发与训练样本", size=14, fill=P)
     s.box(32, 240, 571, 60, "重放失败  ·  找出首次偏离预期的位置", kind="data", size=17)
     fan(s, 317, 300, [163, 472], 346, color=P, width=2)
-    s.box(32,346,262,82,"工程修改", "查单、检索、提示或状态机", kind="back", size=18, sub_size=14)
+    s.box(32,346,262,82,"工程修改", "检索、提示、工具或状态机", kind="back", size=18, sub_size=14)
     s.box(341,346,262,82,"可选的模型训练", "构造示范或可验证反馈", kind="cloud", size=18, sub_size=14)
     s.arrow([(163,428), (163,458), (317,458), (317,480)], G, width=2)
     s.arrow([(472,428), (472,458), (317,458), (317,480)], Y, width=2)
@@ -180,7 +180,7 @@ def coach_mock() -> str:
     s.text(923, 65, "4 / 8 分", size=32, weight=700, fill=CY, anchor="end")
     for i, (qid, question, score) in enumerate([
             ("harness-events-001", "重连后按钮重复，后台也执行了两次吗？", 1),
-            ("harness-events-002", "输出已是合法 JSON，能执行工具了吗？", 2),
+            ("harness-jobs-001", "超时重派后，旧进程的文件能直接发布吗？", 2),
             ("core-agent-006", "企业知识库问答，怎样选择架构？", 0),
             ("core-agent-005", "模型决定下一步，有哪些代价？", 1)]):
         y = 100 + 63 * i
@@ -310,6 +310,87 @@ def roadmap() -> str:
 
 
 # ---------------------------------------------------------------- 通用层
+
+@fig("context-budget", "domains/context/prompt-context")
+def context_budget() -> str:
+    s = SVG(960, 407, "上下文预算  /  还能放入哪些证据？",
+            "输入与输出共用 32,000 token。各段宽度按预算比例绘制。")
+    x = 32
+    for title, tokens, kind in [("固定输入 F", 8900, "front"), ("必要历史与证据 M", 9200, "data"),
+                                ("可选材料", 5900, "back"), ("预留输出 O", 8000, "cloud")]:
+        width = tokens * 896 / 32000
+        s.box(x + 1, 110, width - 2, 83, title, f"{tokens:,}", kind=kind, size=17, sub_size=18, rx=4)
+        x += width
+    s.text(480, 236, "可选材料上限 = 32,000 − 8,900 − 9,200 − 8,000 = 5,900 token",
+           size=19, fill=G, anchor="middle", weight=650)
+    s.box(32, 273, 398, 96, "新增必备文档 6,000 token", "移除全部可选材料，仍超出 100 token", kind="sec", size=18, sub_size=15)
+    s.arrow([(430, 321), (516, 321)], R, width=2)
+    s.box(518, 273, 410, 96, "调整输入或拆分请求", "保留目标、有效约束与未完成调用的标识", kind="back", size=18, sub_size=15)
+    return s.render()
+
+
+@fig("collaboration", "domains/orchestration/multi-agent")
+def collaboration() -> str:
+    s = SVG(960, 643, "多 Agent 协作  /  结果交给谁，谁决定下一步？",
+            "从左向右读每一行。双向箭头表示双方交换信息，节点的职责由任务约定。")
+    for i, (title, first, middle, last, note) in enumerate([
+        ("中心调度", "主 Agent 派工", "专家执行", "主 Agent 汇总", "专家返回子任务结果，主 Agent 决定是否补查。"),
+        ("流水线", "提取证据", "撰写草稿", "核验引用", "上一步交付的产物构成下一步的输入。"),
+        ("控制权交接", "分诊 Agent", "专门 Agent", "用户", "接手方处理下一轮用户消息，负责后续答复。"),
+        ("辩论与投票", "分别作答", "交换依据", "裁决", "评审可以修正判断。相同来源可能引入相同偏差。"),
+        ("共享黑板", "执行者 A", "共享状态", "执行者 B", "各方按状态变化读写，另需规定冲突处理与结束条件。")]):
+        y = 100 + i * 106
+        s.text(34, y + 36, title, size=19, weight=700)
+        for j, label in enumerate([first, middle, last]):
+            kind = ("front", "data", "front")[j] if i == 4 else ("gen", "cloud", "back")[j]
+            s.box(208 + 258 * j, y, 200, 56, label, kind=kind, size=17)
+        for x in (408, 666):
+            s.arrow([(x + 3, y + 28), (x + 55, y + 28)], CY, width=2, both=i == 4 or (i == 2 and x == 666))
+        s.text(208, y + 82, note, size=15, fill=MUTED)
+    return s.render()
+
+
+@fig("tool-boundaries", "domains/tools/tool-use-mcp")
+def tool_boundaries() -> str:
+    s = SVG(960, 533, "工具调用  /  模型、宿主与服务如何配合",
+            "宿主可以直接执行本地工具，也可以通过 MCP 客户端访问服务。两条路径共享权限检查。")
+    s.box(32, 108, 246, 85, "Skill", "适用条件与操作步骤", kind="data", size=19, sub_size=15)
+    s.box(364, 108, 232, 85, "宿主应用", "选择指令和可用工具", kind="front", size=19, sub_size=15)
+    s.box(682, 108, 246, 85, "模型", "提出工具名和参数", kind="cloud", size=19, sub_size=15)
+    s.arrow([(278, 150), (362, 150)], P, width=2)
+    s.tag(320, 136, "按需加载", size=14, fill=P)
+    s.arrow([(598, 150), (680, 150)], CY, both=True, width=2)
+    s.tag(639, 136, "模型接口", size=14, fill=CY)
+    s.arrow([(480, 193), (480, 231)], CY, width=2)
+    s.box(214, 233, 532, 62, "宿主检查目标、参数、调用权限与预算", kind="sec", size=18)
+    fan(s, 480, 295, [169, 480], 349, color=CY, width=2)
+    s.box(32, 350, 274, 88, "本地工具", "调用已注册的函数", kind="back", size=18, sub_size=15)
+    s.box(360, 350, 240, 88, "MCP Client", "构造工具调用请求", kind="bus", size=18, sub_size=15)
+    s.arrow([(602, 394), (696, 394)], O, width=2, both=True)
+    s.tag(649, 378, "tools/call", size=14, fill=O)
+    s.box(698, 350, 230, 88, "MCP Server", "核验授权并执行工具", kind="back", size=18, sub_size=15)
+    s.text(480, 488, "两条路径的结果都由宿主按调用标识配对，供模型继续判断。", size=17, fill=MUTED, anchor="middle")
+    return s.render()
+
+
+@fig("run-outcomes", "domains/runtime/loop-and-harness")
+def run_outcomes() -> str:
+    s = SVG(960, 438, "任务验收  /  分开记录结束原因与交付结果",
+            "执行已结束时，交付物仍可能不合格，已发出的操作也可能尚未确认。")
+    for x, label in [(32, "结束原因"), (304, "已知证据"), (662, "交付结果与处理")]:
+        s.text(x, 117, label, size=16, fill=MUTED, weight=650)
+    for i, (reason, evidence, status, action, kind) in enumerate([
+        ("验收通过", "指定版本与测试结果一致", "已完成", "交付报告及对应版本", "back"),
+        ("预算耗尽", "部分测试尚未执行", "未完成", "列出未覆盖的用例", "cloud"),
+        ("用户取消", "写请求已发出，尚无回执", "写入结果待确认", "停止新调用，核对已有操作", "sec")]):
+        y = 134 + 96 * i
+        s.box(32, y, 210, 76, reason, kind="front", size=17)
+        s.arrow([(242, y + 38), (302, y + 38)], CY, width=2)
+        s.box(304, y, 296, 76, evidence, kind="gen", size=17)
+        s.arrow([(600, y + 38), (660, y + 38)], DIM, width=2)
+        s.box(662, y, 266, 76, status, action, kind=kind, size=17, sub_size=14)
+    return s.render()
+
 
 @fig("transformer-layer", "domains/foundations/llm-foundations")
 def transformer_layer() -> str:

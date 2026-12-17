@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="643" viewBox="0 0 960 643" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>多 Agent 协作  /  结果交给谁，谁决定下一步？</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker></defs>
+<rect x="1" y="1" width="958" height="641" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="641" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 411 128 L 463 128" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 669 128 L 721 128" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 411 234 L 463 234" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 669 234 L 721 234" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 411 340 L 463 340" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 669 340 L 721 340" fill="none" stroke="#22d3ee" stroke-width="2" marker-start="url(#ah0s)" marker-end="url(#ah0)"/>
+<path d="M 411 446 L 463 446" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 669 446 L 721 446" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 411 552 L 463 552" fill="none" stroke="#22d3ee" stroke-width="2" marker-start="url(#ah0s)" marker-end="url(#ah0)"/>
+<path d="M 669 552 L 721 552" fill="none" stroke="#22d3ee" stroke-width="2" marker-start="url(#ah0s)" marker-end="url(#ah0)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">多 Agent 协作  /  结果交给谁，谁决定下一步？</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">从左向右读每一行。双向箭头表示双方交换信息，节点的职责由任务约定。</text>
+<text x="34" y="136" fill="white" font-size="19" font-weight="700" text-anchor="start">中心调度</text>
+<rect x="208" y="100" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="208" y="100" width="200" height="56" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="308.0" y="133.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">主 Agent 派工</text>
+<rect x="466" y="100" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="466" y="100" width="200" height="56" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="566.0" y="133.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">专家执行</text>
+<rect x="724" y="100" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="724" y="100" width="200" height="56" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="824.0" y="133.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">主 Agent 汇总</text>
+<text x="208" y="182" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="start">专家返回子任务结果，主 Agent 决定是否补查。</text>
+<text x="34" y="242" fill="white" font-size="19" font-weight="700" text-anchor="start">流水线</text>
+<rect x="208" y="206" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="208" y="206" width="200" height="56" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="308.0" y="239.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">提取证据</text>
+<rect x="466" y="206" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="466" y="206" width="200" height="56" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="566.0" y="239.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">撰写草稿</text>
+<rect x="724" y="206" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="724" y="206" width="200" height="56" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="824.0" y="239.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">核验引用</text>
+<text x="208" y="288" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="start">上一步交付的产物构成下一步的输入。</text>
+<text x="34" y="348" fill="white" font-size="19" font-weight="700" text-anchor="start">控制权交接</text>
+<rect x="208" y="312" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="208" y="312" width="200" height="56" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="308.0" y="345.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">分诊 Agent</text>
+<rect x="466" y="312" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="466" y="312" width="200" height="56" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="566.0" y="345.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">专门 Agent</text>
+<rect x="724" y="312" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="724" y="312" width="200" height="56" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="824.0" y="345.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">用户</text>
+<text x="208" y="394" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="start">接手方处理下一轮用户消息，负责后续答复。</text>
+<text x="34" y="454" fill="white" font-size="19" font-weight="700" text-anchor="start">辩论与投票</text>
+<rect x="208" y="418" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="208" y="418" width="200" height="56" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="308.0" y="451.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">分别作答</text>
+<rect x="466" y="418" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="466" y="418" width="200" height="56" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="566.0" y="451.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">交换依据</text>
+<rect x="724" y="418" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="724" y="418" width="200" height="56" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="824.0" y="451.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">裁决</text>
+<text x="208" y="500" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="start">评审可以修正判断。相同来源可能引入相同偏差。</text>
+<text x="34" y="560" fill="white" font-size="19" font-weight="700" text-anchor="start">共享黑板</text>
+<rect x="208" y="524" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="208" y="524" width="200" height="56" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="308.0" y="557.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">执行者 A</text>
+<rect x="466" y="524" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="466" y="524" width="200" height="56" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="566.0" y="557.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">共享状态</text>
+<rect x="724" y="524" width="200" height="56" rx="8" fill="#0f172a"/>
+<rect x="724" y="524" width="200" height="56" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="824.0" y="557.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">执行者 B</text>
+<text x="208" y="606" fill="#94a3b8" font-size="15" font-weight="400" text-anchor="start">各方按状态变化读写，另需规定冲突处理与结束条件。</text>
+</svg>

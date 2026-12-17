@@ -4,14 +4,14 @@
 
 **前置章节**（来自 [track.json](track.json)）：[core/02 Agent 架构与设计模式](../../domains/runtime/agent-architecture/README.md)、[core/09 评测与 Benchmark](../../domains/evaluation/evaluation/README.md)。
 
-| 顺序 | 章节 | 预计分钟 | 学习优先级 |
-|---|---|---|---|
-| 1 | [评测设计：任务分层、数据集构造与指标](../../domains/evaluation/eval-design/README.md) | 180 | 高 |
-| 2 | [LLM-as-Judge：偏差、校准与一致性](../../domains/evaluation/llm-as-judge/README.md) | 150 | 高 |
-| 3 | [轨迹与长程任务评测](../../domains/evaluation/trajectory-eval/README.md) | 150 | 高 |
-| 4 | [主流 Agent Benchmark 与它们的局限](../../domains/evaluation/benchmarks/README.md) | 150 | 中 |
-| 5 | [线上评测、A/B 与回归门禁](../../domains/evaluation/online-regression/README.md) | 180 | 中 |
-| 6 | [评测与训练闭环：bad case 回流与防过拟合](../../domains/evaluation/eval-training-loop/README.md) | 150 | 中 |
+| 顺序 | 章节 | 预计分钟 | 学习优先级 | 配套题目 |
+|---|---|---|---|---|
+| 1 | [评测设计：任务分层、数据集构造与指标](../../domains/evaluation/eval-design/README.md) | 180 | 高 | [11 题](../../domains/evaluation/eval-design/questions.md) |
+| 2 | [LLM-as-Judge：偏差、校准与一致性](../../domains/evaluation/llm-as-judge/README.md) | 150 | 高 | [11 题](../../domains/evaluation/llm-as-judge/questions.md) |
+| 3 | [轨迹与长程任务评测](../../domains/evaluation/trajectory-eval/README.md) | 150 | 高 | [10 题](../../domains/evaluation/trajectory-eval/questions.md) |
+| 4 | [主流 Agent Benchmark 与它们的局限](../../domains/evaluation/benchmarks/README.md) | 150 | 中 | [11 题](../../domains/evaluation/benchmarks/questions.md) |
+| 5 | [线上评测、A/B 与回归门禁](../../domains/evaluation/online-regression/README.md) | 180 | 中 | [11 题](../../domains/evaluation/online-regression/questions.md) |
+| 6 | [评测与训练闭环：bad case 回流与防过拟合](../../domains/evaluation/eval-training-loop/README.md) | 150 | 中 | [10 题](../../domains/evaluation/eval-training-loop/questions.md) |
 
 优先级用于学习教练安排章节。时间有限时，优先读与当前任务相关的部分。
 
