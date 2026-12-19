@@ -9,9 +9,9 @@
 | 要建设的能力 | 项目解析 | 选型时优先核对 |
 |---|---|---|
 | 构建多步应用 | [LangGraph](frameworks/langgraph.md) · [OpenAI Agents SDK](frameworks/openai-agents-sdk.md) · [Google ADK](frameworks/google-adk.md) | [谁决定下一步，怎样交接、审批和恢复](frameworks/README.md) |
-| 自定义执行循环 | [pi](harness/pi.md) · [DeepSeek Harness](harness/deepseek-harness.md) | [会话、扩展接口和插件装配由谁管理](harness/README.md) |
+| 组织模型与工具调用 | [pi](harness/pi.md) · [DeepSeek Harness](harness/deepseek-harness.md) · [Deep Agents](harness/deep-agents.md) | [会话、扩展接口和插件装配由谁管理](harness/README.md) |
 | 跨渠道个人助手 | [OpenClaw](personal-agents/openclaw.md) · [Hermes Agent](personal-agents/hermes-agent.md) | [会话如何隔离，历史经验如何复用](personal-agents/README.md) |
-| 编程 Agent | [Codex](coding-agents/codex.md) · [Claude Code](coding-agents/claude-code.md) | [如何提交任务、控制工具权限和恢复执行](coding-agents/README.md) |
+| 编程 Agent | [Codex](coding-agents/codex.md) · [Claude Code](coding-agents/claude-code.md) · [OpenCode](coding-agents/opencode.md) | [如何提交任务、控制工具权限和恢复执行](coding-agents/README.md) |
 | 编程工作台 | [Orca](workbenches/orca.md) · [T3 Code](workbenches/t3-code.md) | [工作区、并行任务和审查结果归谁管理](workbenches/README.md) |
 | 长期记忆服务 | [Hindsight](memory/hindsight.md) · [Mem0](memory/mem0.md) | [如何写入、检索和修正跨会话信息](memory/README.md) |
 | 团队协作应用 | [DeepSeek Super Agent 研究原型](team-agents/super-agent.md) | 如何把群聊请求交给独立工单处理，再把结果送回原会话 |
