@@ -37,13 +37,15 @@ flowchart TD
 
 假设项目要求所有接口变更都通过契约测试。`Stop` 检查发现报告早于最后一次修改，可以返回 `decision: "block"` 并说明需要重跑的测试。如果依赖服务持续不可用，反复要求模型重试只会增加耗时。`stop_hook_active` 能识别一次由停止钩子触发的继续执行。可结合它限制重复检查，并向调用方报告未完成的验收；放行响应与批准合并仍是两个决定。
 
+默认情况下，停止钩子连续要求继续八次后，下一次阻止结束的请求会被忽略。调用工具会重置计数，上限也可以配置。API 错误导致轮次终止时，触发的是 [`StopFailure`](https://code.claude.com/docs/en/hooks#stopfailure)，不能靠它拦住结束。需要强制通过的测试应由交付系统独立检查。
+
 ## 嵌入程序时怎样计算轮数
 
 按[安装说明](https://code.claude.com/docs/en/setup)配置本地 CLI 后，在仓库中运行 `claude` 即可开始交互。只需要脚本收取一次答复时，可用 [`claude -p` 和结构化输出](https://code.claude.com/docs/en/cli-reference)。需要在程序中消费工具消息、设置轮数预算并按会话继续时，可使用 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/agent-loop)。
 
 SDK 的一次 turn 指模型的一次输出及其引发的工具执行。假设读实现和读测试在同一轮发出，随后分别用一轮改代码、一轮跑测试，最后再用一轮给出纯文本答复，总计四轮。若得先读完实现才能确定测试文件的位置，就要再多一轮。一次模型输出还可能拆成多条 `AssistantMessage`，因此消息数、工具调用数都不能直接作为 `max_turns` 的取值依据。
 
-宿主应读取 `ResultMessage` 的 `subtype` 和 `is_error`。预算耗尽可能返回 `error_max_turns`，此时修改可能已经写入，但尚无最终答复。收到结果后仍可能有系统事件，不能把流中最后一条消息硬当结果；若流异常中断且没有结果消息，则先核对已经产生的文件或外部操作，再决定如何继续。
+收到 `ResultMessage` 后先查 `subtype`、`is_error` 和 `stop_reason`。例如，`error_max_turns` 表示轮数耗尽，文件可能已经修改；API 请求失败时，子类型也可能是 `success`，但 `is_error` 为真，`result` 里是错误信息。单次 `query()` 还可能在交付错误结果后抛出异常。宿主应消费完整个流，保留已收到的结果，在异常处理里核对产物，避免对同一次失败发起两轮重试。
 
 ## 恢复、分叉和回退分别保留什么
 
@@ -55,8 +57,10 @@ SDK 的一次 turn 指模型的一次输出及其引发的工具执行。假设�
 
 本地 CLI 将对话、工具使用和结果写入会话记录。[文件检查点](https://code.claude.com/docs/en/checkpointing)另有跟踪范围：仅由 Bash 改动的文件不会因此被纳入；若某个文件先由编辑工具跟踪，后续 Bash 对它的改动也可能随恢复一起撤销。数据库写入、已推送的提交等外部操作要按各自系统的状态处理。
 
+前台执行的 `context: fork` 技能所做的编辑随当前轮恢复；其他子 Agent 修改的文件，只有在当前对话中已由 Claude 编辑过的才会随之恢复。恢复前先检查待还原文件有无其他人的新改动。每个会话只保留最近 100 个检查点所需的文件快照，默认在最后一次保存快照约 30 天后清理。长期回退仍需版本控制。
+
 **面试追问：能不能分叉两份会话并行比较补丁？** 可以复用讨论历史，但比较补丁还需给两个方案分配独立工作目录、固定同一基线，并在各自版本上运行同一组检查。分叉对话解决的是信息复用，Git worktree 解决的是文件互相覆盖。
 
-[上下文压缩](../../domains/context/context-compaction/README.md) · [权限与沙箱练习](../../domains/tools/sandbox-permissions/questions.md) · [对比 Codex](README.md)
+[上下文压缩](../../domains/context/context-compaction/README.md) · [对应练习：工具权限的判定顺序](../../domains/tools/sandbox-permissions/questions.md#harness-sandbox-008-权限判定里-denyaskallow-规则和权限模式按什么顺序生效为什么这样排) · [对比 Codex](README.md)
 
 > 资料核对：2026-12-19。本文结论限于官方公开文档描述的行为。

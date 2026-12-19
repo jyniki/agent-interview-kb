@@ -48,7 +48,7 @@
 
 ## 技术领域
 
-想看具体实现，可以从[项目索引](practice/README.md)进入，也可以直接比较 [pi 与 DeepSeek Harness](practice/harness/README.md)、[OpenClaw 与 Hermes Agent](practice/personal-agents/README.md)、[Codex 与 Claude Code](practice/coding-agents/README.md)、[Orca 与 T3 Code](practice/workbenches/README.md)、[Hindsight 与 Mem0](practice/memory/README.md)。
+想看具体实现，可以从[项目索引](practice/README.md)进入，也可以直接比较 [LangGraph、OpenAI Agents SDK 与 Google ADK](practice/frameworks/README.md)、[pi 与 DeepSeek Harness](practice/harness/README.md)、[OpenClaw 与 Hermes Agent](practice/personal-agents/README.md)、[Codex 与 Claude Code](practice/coding-agents/README.md)、[Orca 与 T3 Code](practice/workbenches/README.md)、[Hindsight 与 Mem0](practice/memory/README.md)。
 
 | 领域 | 需要解释的机制 | 从这里继续 | 例题入口 |
 |---|---|---|---|

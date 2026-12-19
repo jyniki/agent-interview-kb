@@ -99,4 +99,6 @@ assert check_update("b", "XLSX", [new], "XLSX") == "本次查询只返回当前�
 
 [记忆系统对比](README.md) · [长期记忆](../../domains/context/memory/README.md) · [向量检索题库](../../domains/data/embedding-retrieval/questions.md)
 
+[对应练习：新旧记忆冲突处理](../../domains/context/memory/questions.md#core-memory-004-新旧记忆冲突怎么处理)
+
 > 资料核对：2026-12-19。源码依据：`01e71093f862`，文中链接指向该提交。

@@ -8,7 +8,8 @@
 
 | 要建设的能力 | 项目解析 | 选型时优先核对 |
 |---|---|---|
-| 自定义执行框架 | [pi](harness/pi.md) · [DeepSeek Harness](harness/deepseek-harness.md) | [会话、扩展接口和插件装配由谁管理](harness/README.md) |
+| 构建多步应用 | [LangGraph](frameworks/langgraph.md) · [OpenAI Agents SDK](frameworks/openai-agents-sdk.md) · [Google ADK](frameworks/google-adk.md) | [谁决定下一步，怎样交接、审批和恢复](frameworks/README.md) |
+| 自定义执行循环 | [pi](harness/pi.md) · [DeepSeek Harness](harness/deepseek-harness.md) | [会话、扩展接口和插件装配由谁管理](harness/README.md) |
 | 跨渠道个人助手 | [OpenClaw](personal-agents/openclaw.md) · [Hermes Agent](personal-agents/hermes-agent.md) | [会话如何隔离，历史经验如何复用](personal-agents/README.md) |
 | 编程 Agent | [Codex](coding-agents/codex.md) · [Claude Code](coding-agents/claude-code.md) | [如何提交任务、控制工具权限和恢复执行](coding-agents/README.md) |
 | 编程工作台 | [Orca](workbenches/orca.md) · [T3 Code](workbenches/t3-code.md) | [工作区、并行任务和审查结果归谁管理](workbenches/README.md) |
@@ -18,6 +19,8 @@
 ## 哪些项目可以替换，哪些需要配合
 
 ![编程工作台委派任务给编程助手，个人助手读写记忆服务，团队应用借助执行框架组织任务。](assets/project-map.svg)
+
+**开发框架与执行循环。** 如果业务要求两条审查分支全部通过才能发布，需要先确定谁记录分支进度、谁判定汇合条件。即便每个节点都使用同一套模型和工具循环，单次循环结束也不代表整个流程完成。选[开发框架](frameworks/README.md)时核对跨节点状态，选[执行框架](harness/README.md)时再看一次任务怎样调用模型、接收工具结果和中断。
 
 **工作台与编程 Agent。** 更换工作台后，即使磁盘上的 Git 分支还在，新界面也未必知道哪个任务正在等待批准。更换编程 Agent 后，即使界面保留了聊天历史，新执行器也未必能从原来的工具调用继续。评估迁移成本时，分别核对工作区、会话和未完成操作的标识。
 

@@ -90,6 +90,6 @@ sequenceDiagram
 
 这个原型的执行会话以操作者的系统身份运行命令，目录和命令包装器只提供工作默认值。接单规则约束谁可以发起任务，工作目录区分文件状态，系统账号和仓库权限限制执行器可以实际修改什么。自动合并条件写在交付提示中，宿主没有专门的合并决策逻辑；若团队要求强制评审，仍应由仓库端执行合并门禁。
 
-**面试追问：同一条评审意见在重启后被再次收到，还可能多开一个 PR 吗？** 先区分事件身份、工单授权和派工实例，再指出外部写入成功而本地尚未记录的时间窗。可结合[多 Agent 运行时题库](../../domains/orchestration/multi-agent-runtime/questions.md)、[持久任务](../../domains/services/durable-jobs/README.md)与[工具权限](../../domains/tools/sandbox-permissions/README.md)继续分析。
+**面试追问：同一条评审意见在重启后被再次收到，还可能多开一个 PR 吗？** 先区分事件身份、工单授权和派工实例，再指出外部写入成功而本地尚未记录的时间窗。可结合[任务中断后如何恢复](../../domains/orchestration/multi-agent-runtime/questions.md#harness-multi-007-多-agent-任务跑到一半进程崩溃怎么只重跑失败的子树)、[持久任务](../../domains/services/durable-jobs/README.md)与[工具权限](../../domains/tools/sandbox-permissions/README.md)继续分析。
 
 > 资料核对：2026-12-19。仓库版本：`8c32a9dc5d72`，文中链接指向该提交。

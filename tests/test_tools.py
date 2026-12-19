@@ -236,6 +236,7 @@ class DocsTest(MiniKB):
         def article(name):
             return write(folder, f'tools/{name}.md',
                          f'![任务流程](assets/{name}.svg) [原理](../../domains/runtime/demo/README.md) '
+                         '[配套题](../../domains/runtime/demo/questions.md#core-demo-001-一道正常的题) '
                          '[文档](https://example.org/docs)')
         article('a')
         self.assertEqual(check_docs.check_projects(folder), [])
@@ -248,6 +249,9 @@ class DocsTest(MiniKB):
         self.assertEqual(check_docs.check_projects(folder), ['项目索引未直接链接 tools/b.md'])
         index.write_text(index.read_text() + ' [B](tools/b.md)')
         self.assertEqual(check_docs.check_projects(folder), [])
+        project.write_text(project.read_text().replace('#core-demo-001-一道正常的题', ''))
+        self.assertIn('缺少直达具体知识题', ' '.join(check_docs.check_projects(folder)))
+        project = article('b')
         project.write_text(project.read_text() + ' [源码](https://github.com/org/repo/blob/main/src.py)')
         self.assertIn('未锁定完整提交', ' '.join(check_docs.check_projects(folder)))
 

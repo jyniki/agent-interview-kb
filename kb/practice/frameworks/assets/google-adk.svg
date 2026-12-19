@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>Google ADK · 一次调用的事件如何进入会话</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb923c"/></marker></defs>
+<rect x="1" y="1" width="958" height="498" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="498" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 270 155 L 358 155" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 602 155 L 690 155" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-start="url(#ah1s)" marker-end="url(#ah1)"/>
+<path d="M 480 202 L 480 282" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 358 334 L 270 334" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 148 282 L 148 202" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 602 334 L 690 334" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 812 282 L 812 202" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah1)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">Google ADK · 一次调用的事件如何进入会话</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">普通异步路径：用户会话可以承载多次调用，事件按调用关联，流式片段不直接写入会话历史。</text>
+<rect x="26" y="108" width="244" height="94" rx="8" fill="#0f172a"/>
+<rect x="26" y="108" width="244" height="94" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="148.0" y="139.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">客户端</text>
+<text x="148.0" y="161.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">用户、会话和新消息</text>
+<text x="148.0" y="182.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">展示执行进度</text>
+<rect x="358" y="108" width="244" height="94" rx="8" fill="#0f172a"/>
+<rect x="358" y="108" width="244" height="94" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="480.0" y="139.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">Runner</text>
+<text x="480.0" y="161.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">定位会话</text>
+<text x="480.0" y="182.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">准备调用上下文</text>
+<rect x="690" y="108" width="244" height="94" rx="8" fill="#0f172a"/>
+<rect x="690" y="108" width="244" height="94" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="812.0" y="139.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">会话服务</text>
+<text x="812.0" y="161.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">事件历史与状态</text>
+<text x="812.0" y="182.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">存储后端可替换</text>
+<rect x="628.0" y="140.0" width="36.0" height="21" rx="4" fill="#020617"/>
+<text x="646" y="155" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">会话</text>
+<rect x="26" y="282" width="244" height="104" rx="8" fill="#0f172a"/>
+<rect x="26" y="282" width="244" height="104" rx="8" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1.5"/>
+<text x="148.0" y="318.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">事件流</text>
+<text x="148.0" y="340.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">增量先展示</text>
+<text x="148.0" y="361.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">按来源和调用标识归类</text>
+<rect x="358" y="282" width="244" height="104" rx="8" fill="#0f172a"/>
+<rect x="358" y="282" width="244" height="104" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="480.0" y="318.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">NodeRunner</text>
+<text x="480.0" y="340.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">执行 LlmAgent 或 Workflow</text>
+<text x="480.0" y="361.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">输出、路由与状态变化</text>
+<rect x="690" y="282" width="244" height="104" rx="8" fill="#0f172a"/>
+<rect x="690" y="282" width="244" height="104" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="812.0" y="318.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">非增量事件</text>
+<text x="812.0" y="340.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">追加记录并合并状态</text>
+<text x="812.0" y="361.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">剔除临时状态字段</text>
+<rect x="449.0" y="227.0" width="62.0" height="21" rx="4" fill="#020617"/>
+<text x="480" y="242" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">启动节点</text>
+<rect x="117.0" y="227.0" width="62.0" height="21" rx="4" fill="#020617"/>
+<text x="148" y="242" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">返回事件</text>
+<rect x="781.0" y="227.0" width="62.0" height="21" rx="4" fill="#020617"/>
+<text x="812" y="242" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">写入历史</text>
+<rect x="26" y="418" width="908" height="58" rx="8" fill="#0f172a"/>
+<rect x="26" y="418" width="908" height="58" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="480.0" y="451.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">应用验收：核对任务输出、错误信息和外部回执。单个 Agent 回复完成，不代表整个任务成功。</text>
+</svg>

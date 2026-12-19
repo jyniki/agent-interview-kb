@@ -59,4 +59,6 @@ sequenceDiagram
 
 [事件协议](../../domains/services/event-protocol/README.md) · [工具编排](../../domains/tools/tool-orchestration/README.md) · [对比 Orca](README.md)
 
+[对应练习：变更审查和回滚](../../domains/applications/coding-agent/questions.md#harness-code-004-ai-生成的代码怎么验证审查和回滚)
+
 > 资料核对：2026-12-19。仓库版本：`16abd4342017`，文中链接指向该提交。

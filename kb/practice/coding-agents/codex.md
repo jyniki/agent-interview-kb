@@ -76,4 +76,6 @@ sequenceDiagram
 
 [编程 Agent 的执行与验证](../../domains/applications/coding-agent/README.md) · [事件协议](../../domains/services/event-protocol/README.md) · [对比 Claude Code](README.md)
 
+[对应练习：重连后的事件去重](../../domains/services/event-protocol/questions.md#harness-events-001-重连后多了一个按钮能断定上游执行了两次吗)
+
 > 资料核对：2026-12-19。源码依据：`8aedba0c4f5e`，文中链接指向该提交。

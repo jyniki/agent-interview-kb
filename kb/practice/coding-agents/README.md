@@ -14,7 +14,7 @@
 | 交互集成 | App Server 暴露线程、轮次、条目和双向请求 | Agent SDK 让宿主消费消息、控制工具和执行预算 |
 | 需要人作决定 | 审批请求关联到具体调用，客户端响应服务端请求 | 权限模式、工具规则与 Hooks 共同决定是否询问、放行或拦截 |
 | 接续工作 | `thread/resume` 继续线程，`thread/fork` 分叉历史 | `--resume` 继续会话，附加 `--fork-session` 创建分支会话 |
-| 确认执行结果 | 检查轮次终态、命令结果和对应文件差异 | 检查结果消息的子类型、错误标记和实际产物 |
+| 确认执行结果 | 检查轮次终态、命令结果和对应文件差异 | 检查 `subtype`、`is_error` 和实际产物；单次查询返回错误结果后还可能抛异常，见[执行与恢复](claude-code.md) |
 
 这些是两条有代表性的集成路径，并非产品能力全集。项目约定参见 [Codex 的 AGENTS.md 指南](https://developers.openai.com/codex/guides/agents-md/)和 [Claude Code 的指令加载规则](https://code.claude.com/docs/en/memory)。
 

@@ -66,6 +66,6 @@ sequenceDiagram
 
 原始资料：[项目入口与安装](https://github.com/NousResearch/hermes-agent/blob/23d6f98abb94896ad5cee7f7ae53881787aed90a/README.md) · [内置记忆文档](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory) · [调度与交付](https://github.com/NousResearch/hermes-agent/blob/23d6f98abb94896ad5cee7f7ae53881787aed90a/cron/scheduler.py#L2873)
 
-[个人助理对比](README.md) · [独立记忆系统](../memory/README.md) · [提示与上下文](../../domains/context/prompt-context/README.md) · [记忆系统题库](../../domains/context/memory/questions.md)
+[个人助理对比](README.md) · [独立记忆系统](../memory/README.md) · [提示与上下文](../../domains/context/prompt-context/README.md) · [对应练习：长期记忆的写入条件](../../domains/context/memory/questions.md#core-memory-002-什么信息值得写进长期记忆什么时候写)
 
 > 资料核对：2026-12-19。源码依据：`23d6f98abb94`，文中链接指向该提交。

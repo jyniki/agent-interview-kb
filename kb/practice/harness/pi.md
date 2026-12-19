@@ -97,6 +97,6 @@ SDK 在空闲会话中发起普通 `prompt()` 可以等待运行结束。RPC 则
 
 [会话格式](https://github.com/earendil-works/pi/blob/b807b284b354aaff3b7a8b618d44007cc74d7a50/packages/coding-agent/docs/session-format.md)还区分原始条目与投影。压缩决定使用哪份摘要和保留哪些后续条目；`buildSessionProjection()` 再按目标应用所选路径上最新的 `context_edit`。替换只改可见内容，保留原角色和元数据；`replacement: null` 让目标不出现在投影中。原条目仍在，因而「下一次模型请求看不到」不能用来证明数据已从存储中清除。
 
-**面试追问：怎样实现一次可中断、可分支的代码修改？** 先说明 RPC 回执和运行结束事件的区别，再分别说明队列怎么处理新指令、分支如何重建模型输入、文件系统如何独立恢复。可对照[运行循环题库](../../domains/runtime/loop-and-harness/questions.md)、[上下文压缩](../../domains/context/context-compaction/README.md)和[编程助手系统设计](../../design/02-coding-agent/questions.md)。
+**面试追问：怎样实现一次可中断、可分支的代码修改？** 先说明 RPC 回执和运行结束事件的区别，再分别说明队列怎么处理新指令、分支如何重建模型输入、文件系统如何独立恢复。可对照[最小执行循环还缺哪些上线条件](../../domains/runtime/loop-and-harness/questions.md#harness-loop-011-最小的-agent-loop-只有调模型执行工具写回结果三步上线前至少要补哪几样)、[上下文压缩](../../domains/context/context-compaction/README.md)和[编程助手系统设计](../../design/02-coding-agent/questions.md)。
 
 > 资料核对：2026-12-19。源码依据：`b807b284b354`，文中链接指向该提交。

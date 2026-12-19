@@ -96,6 +96,6 @@ assert grade_policy([old, new], dict(claims, 变更日="2025-07-01")) == (1, 2 /
 
 文档 ID 只负责去重。实际打分前还要核对每段原文是否支持对应判断，不能把引用过某份文档等同于引用正确。
 
-[记忆系统对比](README.md) · [检索与融合](../../domains/data/rag-search/README.md) · [记忆系统题库](../../domains/context/memory/questions.md)
+[记忆系统对比](README.md) · [检索与融合](../../domains/data/rag-search/README.md) · [对应练习：如何评测记忆系统](../../domains/context/memory/questions.md#core-memory-007-怎么评测一个记忆系统)
 
 > 资料核对：2026-12-19。源码依据：`8fab6bae82c5`，文中链接指向该提交。

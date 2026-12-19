@@ -58,4 +58,6 @@ flowchart TD
 
 [多 Agent 运行时](../../domains/orchestration/multi-agent-runtime/README.md) · [沙箱与权限](../../domains/tools/sandbox-permissions/README.md) · [对比 T3 Code](README.md)
 
+[对应练习：并行编码的隔离方案](../../domains/applications/coding-agent/questions.md#harness-code-005-设计题让多个-coding-agent-并行改同一个仓库)
+
 > 资料核对：2026-12-19。仓库版本：`c4e184040862`，文中链接指向该提交。

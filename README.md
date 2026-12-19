@@ -40,6 +40,7 @@
 | 制定计划 | 每天有一小时，主攻运行时，今天读到哪里？ | [首章怎样分到五天](skills/interview-coach/README.md#安排每天的学习) |
 | 复习错题 | 昨天那道超时题，再考我一次。 | [得分如何改变复习日期](skills/interview-coach/README.md#复习昨天的错题) |
 | 模拟面试 | 组四道工程题，一次一问，最后再评分。 | [查看四题复盘](skills/interview-coach/README.md#完成一场模拟面试) |
+| 技术选型 | 用 Hindsight 和 Mem0 考我，重点问偏好变更后怎样避免召回旧记录。 | [公开项目架构与选型](skills/interview-coach/README.md#公开项目架构与选型) |
 | 项目追问 | 我的检索系统命中了 32 道题，接着追问我。 | [从指标追问到方案取舍](skills/interview-coach/README.md#项目深挖) |
 
 ![虚构演示。复习时根据当天的实际得分重新计算下一次到期日。](assets/coach-review.svg)
@@ -47,6 +48,7 @@
 下载仓库后，用 Python 3.10 或更高版本在根目录运行以下命令。首次使用可直接做五题诊断或按章节组卷。查阅单题时，先看题面，再加 `--answer` 对照答案与追问。
 
 ```bash
+python3 skills/interview-coach/scripts/coach.py practice memory
 python3 skills/interview-coach/scripts/coach.py diagnose -n 5
 python3 skills/interview-coach/scripts/coach.py mock --chapters core/04,harness/01 -n 4
 python3 skills/interview-coach/scripts/coach.py show core-agent-002

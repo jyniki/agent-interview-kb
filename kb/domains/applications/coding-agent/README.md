@@ -533,7 +533,7 @@ print({n: r for n, r in results.items()})
 
 | 层次 | 做法 | 管不到什么 |
 |---|---|---|
-| 会话内检查点 | Claude Code 在每次用户提问前给文件编辑打快照，可用 `/rewind` 恢复 | 文档写明：只经过 Bash 命令改的文件不跟踪；其他会话或手工的改动不跟踪；不能替代版本控制 |
+| 会话内检查点 | Claude Code 可以用 `/rewind` 恢复对话或已跟踪文件 | 只经 Bash 修改的文件不会自动纳入；已被编辑工具跟踪的文件，后续 Bash 改动也可能回退。子 Agent 的范围见[文件检查点](../../../practice/coding-agents/claude-code.md)，跨会话协作仍需版本控制 |
 | git | 小步提交，在独立分支上工作；出错就回退提交 | 仓库外的副作用 |
 | 外部副作用 | 数据库迁移、部署、发消息不在文件系统里 | 只能靠事前审批和补偿动作，见 [03](../../tools/sandbox-permissions/README.md) |
 
@@ -752,7 +752,7 @@ R：S × A → [0, 1]，只在最后一步给出的奖励
 Anthropic 的 `computer_toolset_20260801` 要求应用先按模型上限处理截图。尺寸超限会触发校验错误。模型按收到的全屏截图返回像素坐标，宿主执行点击前必须把坐标换回桌面的坐标系。这里有两种不同的容量约束。
 
 - 较早型号的示例按长边 1,568 像素、总像素约 115 万估算。
-- Claude Opus 4.7 及支持该工具集的高分辨率型号，长边上限为 2,576 像素，视觉 token 上限为 4,784。两个方向都要向上取整，计算 `⌈w/28⌉ × ⌈h/28⌉`。只检查总像素会漏掉跨越分块边界的情况。
+- Claude Opus 4.7 及后续型号采用高分辨率档，包括所有支持 `computer_toolset_20260801` 的型号。长边上限为 2,576 像素，视觉 token 上限为 4,784。按 `⌈w/28⌉ × ⌈h/28⌉` 计算，不能只检查总像素。尺寸分档与工具版本是两个条件：Opus 4.7 本身使用较早的 `computer_20251124`。
 
 **推导**。设屏幕 W × H，长边上限 L，总像素上限 P。缩放后要同时满足 max(sW, sH) ≤ L 和 sW · sH ≤ P，且不放大：
 
@@ -836,7 +836,7 @@ assert 0.6 < s4k < 0.7
 print(f"1512x982 -> {w}x{h}, s={s:.3f}; 4K 在新限制下 s≈{s4k:.3f}")
 ```
 
-最后一项是按文档给的限制推出来的，实际限制以所用模型的文档为准。Anthropic 文档还提醒：每张截图约 1,000 到 1,800 个输入 token；一次请求里超过 20 张图后，每张图的单边限制会变严，所以长循环要么缩小截图，要么删掉旧截图，保持请求里 20 张以内。删旧截图和 2.3 节的折叠旧工具结果是同一个思路。
+同一请求超过 20 张图时，单张图的宽高限制会收紧。应在首次发送前将超限截图缩小，保留对应的坐标变换。历史裁剪还取决于模型是否保留思考块。普通历史可以移除旧图并保留关键读数；保留思考块时，移除一张旧图会使它之后的思考块失效。优先用支持的按需压缩；如必须删图，按[对应协议](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool#pruning-with-preserved-thinking)一并移除失效块，否则下一次请求可能被拒绝。
 
 ### 7.4 实现：从无障碍树里找元素
 
@@ -909,7 +909,7 @@ print(as_text)
 | 执行器检查 | 执行器比对动作前后的状态：页面 URL、焦点元素、目标元素的值、无障碍树的差异 | 填完表单后读该输入框的值 |
 | 终态检查 | 任务结束后用独立的方式查真实结果，不信模型的总结 | OpenAI 文档：保存后检查保存结果再报告成功；OSWorld 用 getter 和 evaluator 检查机器最终状态（7.2 节） |
 
-**批量动作**：一次模型响应可能包含多个动作。Anthropic 文档要求按顺序执行，遇到第一个失败就停，后面的不执行，因为后面的动作通常依赖前面的结果。
+**批量动作**：在 Anthropic Computer Use 中，按响应顺序逐项检查授权并执行，首次失败后跳过剩余动作。停止执行不等于停止回执：每个 `tool_use` 都需要匹配的 `tool_result`。失败项设 `is_error: true` 并说明原因，跳过项也设 `is_error: true`，正文使用[工具集规定的跳过文本](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool#batch-actions)。漏掉任何一项都可能导致下一轮请求被拒绝。
 
 **重试要有界**：同一个动作连续失败，换一种方式（键盘代替鼠标、元素引用代替坐标），再失败就停下报告。元素引用过期时，执行器返回明确的错误（“引用已失效，请重新读取页面”），让模型重新读取页面，而不是悄悄点到别的元素上。终止条件和循环检测见 [01](../../runtime/loop-and-harness/README.md)。
 
@@ -1095,7 +1095,7 @@ print(full, folded, cum_full, cum_fold, keep_all, keep_20, keep_3)
 两件事从数字里能看出来：
 
 - 不折叠时，第 40 步的上下文里约 77% 是旧的工具结果，大部分已经过期（文件改过了，测试重跑过了）。折叠后上下文降到约三分之一，累计输入 token 从 164 万降到约 76 万。实际费用还取决于前缀缓存命中，见 [02 第 5 节](../../context/context-compaction/README.md#5-稳定前缀与-kv-cache-命中)。删旧内容会改变前缀，命中率要一起算。
-- GUI 任务的截图比代码工具结果更重。50 步全留就是 7.5 万 token，还会触发“超过 20 张图”的更严限制。只留最近几张、旧截图换成一行文字，是和折叠工具结果同样的做法。
+- 按每张 1,500 token 估算，50 张截图共 7.5 万 token。这是容量估算，不能据此直接改写历史。先按第 7.3 节检查图像尺寸和思考块约束。
 
 ## 11 工程细节与常见坑
 
@@ -1233,7 +1233,7 @@ print(full, folded, cum_full, cum_fold, keep_all, keep_20, keep_3)
 - Anthropic，[Best practices for Claude Code](https://code.claude.com/docs/en/best-practices)，Claude Code 文档，查阅于 2026-11
 - Anthropic，[Checkpointing](https://code.claude.com/docs/en/checkpointing)，Claude Code 文档，查阅于 2026-11
 - Anthropic，[Run parallel sessions with worktrees](https://code.claude.com/docs/en/worktrees)，Claude Code 文档，查阅于 2026-11
-- Anthropic，[Computer use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)，Claude API 文档，2026-12-17 核对截图尺寸限制和坐标换算，参见[官方文本版](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool.md)
+- Anthropic，[Computer use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)，2026-12-19 核对尺寸、历史裁剪与批量回执，参见[官方文本版](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool.md)
 - Anthropic，[Browser use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/browser-use-tool)，Claude API 文档，查阅于 2026-11
 - OpenAI，[Computer use](https://developers.openai.com/api/docs/guides/tools-computer-use)，API 文档，查阅于 2026-11
 - OpenAI，[Computer use integration：user confirmation and consent](https://developers.openai.com/api/docs/guides/tools-computer-use-integration)，查阅于 2026-11

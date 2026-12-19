@@ -78,4 +78,6 @@ flowchart TD
 
 **面试追问：重试一次后，为什么历史里只有一条答复，账单却可能包含两次用量？** 沿着请求尝试、日志提交、消息投影三步回答，再说明无法从日志推断的外部副作用。延伸阅读：[运行循环题库](../../domains/runtime/loop-and-harness/questions.md) · [工具编排](../../domains/tools/tool-orchestration/README.md) · [持久任务](../../domains/services/durable-jobs/README.md)。
 
+[对应练习：事件日志、检查点与恢复](../../domains/context/context-compaction/questions.md#harness-ctx-003-event-logcheckpointresume-是什么关系)
+
 > 资料核对：2026-12-19。源码依据：`9e7a0955611d`，文中链接指向该提交。

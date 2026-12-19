@@ -158,6 +158,12 @@ def check_projects(folder: Path) -> list[str]:
             continue
         if not any(p.is_relative_to(folder.parent / 'domains') for p in local_links(page)):
             errors.append(f'{rel} 缺少原理或练习入口')
+        if not any(typ == 'link' and (dest := resolve(page, link))
+                   and dest[0].name == 'questions.md'
+                   and dest[0].resolve().is_relative_to(folder.parent / 'domains')
+                   and re.match(r'^[a-z0-9-]+-\d{3}-', dest[1])
+                   for _, link, typ, _ in refs(page)):
+            errors.append(f'{rel} 缺少直达具体知识题的链接')
         if page.parent / 'assets' / f'{page.stem}.svg' not in local_links(page, 'image'):
             errors.append(f'{rel} 未引用同名项目图')
         sources = [url for _, url, typ, _ in refs(page) if typ == 'link' and url.startswith('https://')]

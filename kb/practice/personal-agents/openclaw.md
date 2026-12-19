@@ -71,4 +71,6 @@ sequenceDiagram
 
 [个人助理对比](README.md) · [多智能体运行时](../../domains/orchestration/multi-agent-runtime/README.md) · [服务可靠性题库](../../domains/services/gateway-reliability/questions.md)
 
+[对应练习：共享状态的并发写入与隔离](../../domains/orchestration/multi-agent-runtime/questions.md#harness-multi-005-多个子-agent-把结果写回共享状态怎么保证重复送达乱序和越权写都不出错)
+
 > 资料核对：2026-12-19。源码依据：`4ff6f79f34d7`，文中链接指向该提交。

@@ -1,7 +1,7 @@
 # Prompt 与 Context Engineering
 
 > 预计 150 分钟 · [配套练习](questions.md)
-> 前置：[01 LLM 与 Transformer 基础](../../foundations/llm-foundations/README.md)（token、注意力、KV Cache）、[02 Agent 架构](../../runtime/agent-architecture/README.md)
+> 前置：[LLM 与 Transformer 基础](../../foundations/llm-foundations/README.md)（token、注意力、KV Cache）、[Agent 架构](../../runtime/agent-architecture/README.md)
 
 ## 1 上下文装配如何筛选有效证据
 
@@ -39,7 +39,24 @@ assert valid(staging, 15) == {"仓库地址", "部署版本"}
 assert valid(dict(staging, env="prod"), 14) == {"仓库地址"}
 assert valid({"service": "search"}, 14) == {"仓库地址"}
 assert valid({"service": "ranking"}, 14) == set()
+
+# 摘要引用的是生成时的具体记录。即使查到了同名新值，也要重新判断旧结论。
+versions = {"部署版本": 7, "排队时长": 3}
+summary_sources = versions.copy()
+
+def can_reuse(request, now):
+    usable = valid(request, now)
+    return all(key in usable and versions.get(key) == version
+               for key, version in summary_sources.items())
+
+assert can_reuse(staging, 14)
+assert not can_reuse(staging, 15)  # 一项依据过期
+assert not can_reuse(dict(staging, env="prod"), 14)
+versions["部署版本"] += 1
+assert not can_reuse(staging, 14)  # 未过期，来源已更新
 ```
+
+`can_reuse` 只检查摘要的依据是否仍然适用。即使两条记录都有效，排队时长也不足以证明部署版本是瓶颈的成因；因果判断还需对照相同负载下不同版本的表现。
 
 排查错误回答时，先比较**检索候选、实际输入、生成答案**三份记录。证据在候选中就已缺失，回查[召回与重排](../../data/rag-search/README.md#10-rag-评测)。候选中有、输入中缺失，查[装配与截断](#7-上下文窗口预算与截断)。若证据已经进入输入，固定文档集合后改变[证据位置](#24-位置效应)或[示例顺序](#4-few-shot-的机制)，观察错误是否随之变化。长任务中还要核对[压缩前后的执行状态](../context-compaction/README.md)。
 
@@ -84,11 +101,11 @@ n 较大时，按大数定律 Σ e^{s_j} ≈ (n−1)·E[e^{s_j}]。正态变量�
 a* ≈ e^Δ / ( e^Δ + (n−1)·e^{σ²/2} )
 ```
 
-从这个式子能读出三件事：
+在这个单查询、单注意力头的近似模型中：
 
 1. **Δ 不变时，a* 随 n 单调下降。** 关键信息本身没变，只是旁边多了内容，它分到的权重就变少了。
 2. **要保持 a* = 1/2，Δ 必须随 ln n 增长。** 令 e^Δ = (n−1)·e^{σ²/2}，得 Δ_half = ln(n−1) + σ²/2。上下文每长 10 倍，关键位置的打分优势要多 ln 10 ≈ 2.3 才能保住同样的权重。
-3. **干扰项越像关键信息，稀释越严重。** 关键位置的打分固定，干扰项越像答案，它们的打分均值 μ 越高，相当于 Δ 变小，分母里的那一项按 e^μ 放大。少量“看起来像答案”的内容，伤害可以抵得上大量无关内容。代码里 100 个位置中有 10 个高相似干扰项时，关键位置的权重相当于 590 个左右无关位置时的水平。
+3. **少量高分干扰项就能显著改变权重。** 固定关键位置的绝对分数，将一个干扰项的打分均值提高 4，其对分母的期望贡献会变为原来的 `e⁴ ≈ 54.6` 倍。语义相似的文本是否真的获得更高分，需要测量；这个推导本身不能预测整套模型的答题准确率。
 
 这里把随机分母中的干扰项之和换成了它的期望。有限样本下，分式的期望通常不等于把期望代入分母的结果。下面用模拟检查近似误差。代码将关键位置的绝对分数固定为 `DELTA`，改变 `mu` 时，公式中的相对优势 Δ 等于 `DELTA - mu`。
 
@@ -132,17 +149,17 @@ for n in ns:
 # 上下文每长 10 倍，需要的优势多 ln(10) ≈ 2.3
 assert abs((np.log(9_999) - np.log(999)) - np.log(10)) < 1e-3
 
-# 4) 干扰项和关键信息越像（μ 越高），稀释越严重：同样 1,000 个位置，μ 从 0 升到 2
+# 4) 固定其他参数，同样 1,000 个位置，干扰项打分均值 μ 从 0 升到 2
 w_unrelated, w_similar = weight_mc(1_000, mu=0.0), weight_mc(1_000, mu=2.0)
-print(f"n=1000  干扰项无关 {w_unrelated:.4f}  干扰项相似 {w_similar:.4f}")
+print(f"n=1000  μ=0 {w_unrelated:.4f}  μ=2 {w_similar:.4f}")
 assert w_similar < w_unrelated / 3
 
-# 5) 少量高相似干扰项的伤害很大：100 个位置里有 10 个 μ=4 的“近似答案”，
-#    权重从 0.71 掉到 0.29 左右，相当于把上下文从 100 个无关位置加长到约 590 个
+# 5) 100 个位置里有 10 个干扰项的均值提高到 4，另 89 个干扰项仍取 μ=0。
+#    用模拟得到的平均权重反解：若干扰项均值全为 0，达到相同权重需要多少个位置？
 z_mix = np.concatenate([rng.normal(4.0, SIGMA, (2000, 10)), rng.normal(0.0, SIGMA, (2000, 89))], axis=1)
 w_mix = float(np.mean(np.exp(DELTA) / (np.exp(DELTA) + np.exp(z_mix).sum(axis=1))))
 n_equiv = 1 + np.exp(DELTA) * (1 / w_mix - 1) / np.exp(SIGMA**2 / 2)   # 反解近似式里的 n
-print(f"100 个位置里 10 个高相似干扰项 {w_mix:.4f}，等效无关位置数 {n_equiv:.0f}")
+print(f"混合分布下的关键位置权重 {w_mix:.4f}，等效总位置数 {n_equiv:.0f}")
 assert w_mix < mc[0] / 2 and 500 < n_equiv < 700
 ```
 
@@ -165,7 +182,7 @@ Anthropic 文章里“context rot”一词链接到 Chroma 的技术报告 [Cont
 
 ### 2.4 位置效应
 
-[Liu 等，Lost in the Middle，2307.03172](https://arxiv.org/abs/2307.03172)（2023-07）在多文档问答和键值检索上改变相关信息的位置，发现效果曲线呈 U 形：相关信息在开头或末尾时最好，在中间时明显下降，长上下文版本的模型也是如此。实验设置和更多结论见 [07 第 9.1 节](../../data/rag-search/README.md#91-上下文排布lost-in-the-middle)，这里只用它的定性结论。
+[Liu 等，Lost in the Middle，2307.03172](https://arxiv.org/abs/2307.03172)（2023-07）在多文档问答和键值检索上改变相关信息的位置，发现效果曲线呈 U 形：相关信息在开头或末尾时最好，在中间时明显下降，长上下文版本的模型也是如此。实验设置和更多结论见 [检索材料的位置效应](../../data/rag-search/README.md#91-上下文排布lost-in-the-middle)，这里只用它的定性结论。
 
 位置效应是在材料相同、位置不同时测得的任务表现差异。第 2.2 节的推导计算的是加入新位置后单个注意力头的权重。两者的自变量和观测指标都不同，不能从前一个公式推导出后一条性能曲线。
 
@@ -342,7 +359,7 @@ assert float(np.mean(cal_partial == y_test)) < unbiased - 0.02
 
 ### 4.5 推理提示
 
-思维链（CoT）、Self-Consistency 和推理模型的机制见 [05 规划与推理第 2 节](../../orchestration/planning-reasoning/README.md#2-cot-与推理模型)。和 prompt 写法直接相关的一点：推理模型自己会做长推理，OpenAI 的 [推理模型最佳实践](https://developers.openai.com/api/docs/guides/reasoning-best-practices) 建议避免“一步步想”这类指令，说它可能没有帮助，有时还会降低表现；更有用的是讲清目标、约束和验收标准。OpenAI 的 [Function calling 指南](https://developers.openai.com/api/docs/guides/function-calling) 也提醒，在描述里堆示例可能会降低推理模型的表现。
+思维链（CoT）、Self-Consistency 和推理模型的机制见 [思维链与推理模型](../../orchestration/planning-reasoning/README.md#2-cot-与推理模型)。和 prompt 写法直接相关的一点：推理模型自己会做长推理，OpenAI 的 [推理模型最佳实践](https://developers.openai.com/api/docs/guides/reasoning-best-practices) 建议避免“一步步想”这类指令，说它可能没有帮助，有时还会降低表现；更有用的是讲清目标、约束和验收标准。OpenAI 的 [Function calling 指南](https://developers.openai.com/api/docs/guides/function-calling) 也提醒，在描述里堆示例可能会降低推理模型的表现。
 
 ## 5 结构化输出
 
@@ -361,7 +378,7 @@ JSON 模式和约束解码的差别在“约束对象”。JSON 模式只约束�
 - 必须在对话里明确要求模型输出 JSON。上下文里没有出现 “JSON” 这个字符串时，API 会报错；文档说不这样做时，模型可能一直输出空白，直到 token 上限。
 - 约束解码也有输出不符合 schema 的情况：模型因为安全原因拒答（响应里有单独的 `refusal` 字段），或者达到 max tokens 被截断。应用仍要处理拒答、不完整输出和 API 错误。
 
-`strict: true` 对 schema 的要求（`additionalProperties: false`、字段全部列进 `required`、可选字段用加 `null` 的类型）和两家实现的差异见 [04 第 3.7 节](../../tools/tool-use-mcp/README.md#37-strict-模式与约束解码)。约束解码怎么算每一步的 token 掩码、为什么 JSON 需要下推自动机、截断为什么不归文法管，见 [inference/05 第 7 节](../../inference/agent-serving/README.md#7-结构化输出与约束解码)。
+`strict: true` 对 schema 的要求（`additionalProperties: false`、字段全部列进 `required`、可选字段用加 `null` 的类型）和两家实现的差异见 [Strict 模式与约束解码](../../tools/tool-use-mcp/README.md#37-strict-模式与约束解码)。约束解码怎么算每一步的 token 掩码、为什么 JSON 需要下推自动机、截断为什么不归文法管，见 [结构化输出与约束解码](../../inference/agent-serving/README.md#7-结构化输出与约束解码)。
 
 格式合法不等于内容正确。字段取值是否合理、引用的 ID 是否存在、用户有没有权限，仍要靠程序校验。
 
@@ -546,12 +563,12 @@ assert 0 <= hit_tok - hit_blk <= 15 * (TURNS - 1)
 | 区块 | 预算思路 | 超出时的处理 |
 |---|---|---|
 | 输出预留 | 按任务最长输出留足 | 不能挤占，否则回答被截断；即使片段可解析，也要确认输出是否正常结束 |
-| 工具定义与 system | 固定开销，上线前测好 | 精简描述，按需加载工具（见 [04 章](../../tools/tool-use-mcp/README.md)） |
+| 工具定义与 system | 固定开销，上线前测好 | 精简描述，按需加载工具（见 [工具调用与 MCP](../../tools/tool-use-mcp/README.md)） |
 | 当前请求 | 必须完整保留 | 超长输入先分块处理 |
 | 必要历史与证据 | 固定目标、尚未解决的约束和决策所需记录 | 可以改用已验证的精简表示，保留原始材料的版本与引用 |
 | 可选历史与检索结果 | 按任务划分余量，选择有增量的片段 | 清理已完成的旧调用，或摘要较早的对话 |
 
-固定开销放不下时要报错，而不是悄悄截断 system 或请求。悄悄截断的现象是“模型突然不遵守某条规则”，很难查。
+固定输入超限时，返回各区块的长度和缺口，便于调用方决定精简工具定义还是拆分请求。即使规则完整进入输入，关键权限仍要在工具执行前独立检查。例如 [Claude Code](../../../practice/coding-agents/claude-code.md) 可以从 `CLAUDE.md` 读取项目约定，工具权限另有执行规则。
 
 ### 7.2 截断按什么优先级
 
@@ -731,9 +748,17 @@ except ValueError as e:
     assert "受保护" in str(e)
 else:
     raise AssertionError("不能静默删掉受保护的旧回执")
+
+# 10) 预算足够也不能忽略缺失的证据。
+try:
+    allocate(500, 0, 0, 0, 0, parallel, [], required={8})
+except ValueError as e:
+    assert "必要记录缺失" in str(e)
+else:
+    raise AssertionError("必须先补取缺失记录或中止依赖这条记录的决策")
 ```
 
-示例按唯一消息 ID 选择必须保留的轮次。`required` 由运行时根据当前决策的依赖关系提供。待处理调用的标识、参数与状态由运行时持久化，等待配对时不向模型伪造结果。检索参数 `retr_share` 只约束第一轮分配，历史未用完的预算还可以给检索。检索按分数顺序尝试装入，长文档可能被跳过。这里仅比较 token 数量。若改写了已缓存的历史，还要核对重写费用，见 [Harness 02](../context-compaction/README.md#54-压缩什么时候回本)。
+示例按唯一消息 ID 选择必须保留的轮次。`required` 由运行时根据当前决策的依赖关系提供。待处理调用的标识、参数与状态由运行时持久化，等待配对时不向模型伪造结果。检索参数 `retr_share` 只约束第一轮分配，历史未用完的预算还可以给检索。检索按分数顺序尝试装入，长文档可能被跳过。这里仅比较 token 数量。若改写了已缓存的历史，还要核对重写费用，见 [压缩成本的盈亏平衡点](../context-compaction/README.md#54-压缩什么时候回本)。
 
 ## 8 Prompt 注入的基本防御
 
@@ -745,7 +770,7 @@ Prompt 一侧能做的基础动作：
 - **配合指令层级**：规则放 system，外部数据放 tool 结果（第 3.3 节）。
 - **减少暴露面**：用完的外部内容从上下文里清掉，第 7 节的截断同时也减少了注入能影响的范围。
 
-这些只能降低概率，不能保证。高风险动作要靠权限、确认和架构隔离兜底，见 [10 安全与可靠性第 3 节](../../governance/safety-reliability/README.md#3-prompt-注入与间接注入)和 [harness/03 沙箱与权限](../../tools/sandbox-permissions/README.md)。
+这些只能降低概率，不能保证。高风险动作要靠权限、确认和架构隔离兜底，见 [直接与间接提示注入](../../governance/safety-reliability/README.md#3-prompt-注入与间接注入)和 [沙箱与权限](../../tools/sandbox-permissions/README.md)。
 
 ## 9 Prompt 的版本管理与回归
 
@@ -754,10 +779,10 @@ Prompt 是代码的一部分，改动要能回滚、能评测：
 - **版本化**：prompt 放进版本库，每次上线带版本号，日志和 Trace 里记录每次调用用了哪个版本。没有这一条，线上出问题时无法确定是哪次改动引起的。
 - **按块管理**：第 3.2 节的分块同时是版本管理的单位。改的是稳定前缀里的块，要预期上线后有一段缓存命中率下降、成本上升；改的是可变尾部时，修改点之前仍可复用的前缀要以实际命中记录为准。
 - **固定回归集**：包括历史上出过错的样例。改一句话也要跑回归，按任务成功率、格式错误率、成本对比新旧版本。
-- **多次试次**：few-shot 顺序、采样温度都会让同一个版本的结果波动（第 4.2 节），只跑一次的对比不可信。单次分数有多大波动、要跑几次，见 [09 评测第 6 节](../../evaluation/evaluation/README.md#6-离线评测单次分数有多可靠)。
+- **多次试次**：few-shot 顺序、采样温度都会让同一个版本的结果波动（第 4.2 节），只跑一次的对比不可信。单次分数有多大波动、要跑几次，见 [离线评测的可靠性](../../evaluation/evaluation/README.md#6-离线评测单次分数有多可靠)。
 - **换模型重跑**：Lu 等发现好的示例顺序不能跨模型迁移；同一个 prompt 在不同模型上表现可能差很多。
 
-回归门禁、灰度和线上对比的做法见 [evaluation/05 第 4 节](../../evaluation/online-regression/README.md#4-回归评测与发布门禁)。
+回归门禁、灰度和线上对比的做法见 [回归评测与发布门禁](../../evaluation/online-regression/README.md#4-回归评测与发布门禁)。
 
 ## 10 数值例子
 

@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import coach  # noqa: E402
 import validate  # noqa: E402
-from kb import KB, parse_questions  # noqa: E402
+from kb import KB, anchor_lines, parse_questions  # noqa: E402
 
 D = dt.date(2026, 12, 1)  # 周二
 TODAY = "2026-12-31"      # 测试里的“今天”：晚于用到的记录日期，早于面试前回顾窗口
@@ -143,6 +143,55 @@ class RepoTest(unittest.TestCase):
                 self.assertEqual(Path(row['readme']).parent.parent.name, 'services')
                 self.assertTrue(Path(row['readme']).is_file())
                 self.assertTrue(row['questions'])
+
+    def test_public_practice_is_read_only_and_uses_existing_exercises(self):
+        kb = KB(ROOT)
+        with patch.object(coach, 'home', side_effect=AssertionError('不应访问个人资料')):
+            groups = run_json('practice')
+            self.assertIn('pi', groups['harness'])
+            first = run_json('practice', 'pi')
+            self.assertEqual(first['mode'], 'architecture')
+            self.assertNotIn('followup', first)
+            self.assertNotIn('exercise', first)
+            self.assertNotIn('review', first)
+            singleton = {'team-agents': {'super-agent': kb.practice_groups()['team-agents']['super-agent']}}
+            with patch.object(KB, 'practice_groups', return_value=singleton):
+                single = run_json('practice', 'team-agents', '--score', '1')
+            self.assertEqual(single['mode'], 'architecture')
+            self.assertEqual(single['projects'], ['super-agent'])
+            frameworks = run_json('practice', 'frameworks')
+            self.assertNotIn('.md)', frameworks['prompt'])
+            self.assertIn('等待确认时进程重启', frameworks['prompt'])
+            pair = run_json('practice', 'hindsight', '--compare', 'mem0', '--score', '2')
+            self.assertEqual(pair['mode'], 'compare')
+            self.assertEqual(pair['projects'], ['hindsight', 'mem0'])
+            self.assertEqual(pair['readme'], run_json('practice', 'memory')['readme'])
+            for item in [pair, single]:
+                q = kb.questions[item['exercise']['id']]
+                self.assertEqual(item['exercise']['title'], q.title)
+                self.assertEqual(item['review'], q.review())
+            prompts = {run_json('practice', 'pi', '--score', str(n))['followup'] for n in range(3)}
+            self.assertEqual(len(prompts), 3)
+            self.assertIn('配套练习', run('practice', 'pi', '--score', '0'))
+
+    def test_practice_rejects_unrelated_or_unknown_projects(self):
+        for args in [('pi', '--compare', 'codex'), ('pi', '--compare', 'pi'),
+                     ('memory', '--compare', 'mem0'), ('../README.md',), ('--score', '1')]:
+            with self.subTest(args=args), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                run('practice', *args)
+
+    def test_practice_link_targets_the_selected_question(self):
+        kb = KB(ROOT)
+        q = kb.questions['harness-loop-010']
+        anchor = next(a for a, line in anchor_lines(q.file).items() if line == q.line)
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / 'demo.md'
+            page.write_text(f'[正文]({q.file.parent}/README.md) [练习]({q.file}#{anchor})')
+            self.assertEqual(kb.practice_question([page]), q)
+            page.write_text(f'[正文]({q.file.parent}/README.md)')
+            self.assertEqual(kb.practice_question([page]).chapter, q.chapter)
+            page.write_text('[外部](https://example.org/questions.md)')
+            self.assertIsNone(kb.practice_question([page]))
 
     def test_repo_validates(self):
         kb = KB(ROOT)

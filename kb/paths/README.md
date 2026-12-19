@@ -43,6 +43,7 @@
 
 从[项目索引](../practice/README.md)选一个熟悉的项目，画出任务从入口到交付的路径。再选一个同类方案，说明更换实现时哪些状态可以保留，哪些接口需要重做。
 
+- **应用开发**：对照[三种开发框架](../practice/frameworks/README.md)说明流程由谁调度、审批时保存哪些状态，再做[执行循环与恢复练习](../domains/runtime/loop-and-harness/questions.md)。
 - **编程助手**：从[工作台](../practice/workbenches/README.md)追到[执行端](../practice/coding-agents/README.md)，再做[仓库级编程助手设计题](../design/02-coding-agent/questions.md)。
 - **个人助手**：用[会话与身份](../practice/personal-agents/README.md)界定检索范围，对照[记忆服务](../practice/memory/README.md)判断旧信息如何更新，再做[长期记忆练习](../domains/context/memory/questions.md)。
 - **团队协作**：从[Super Agent](../practice/team-agents/super-agent.md)的工单追到[执行框架](../practice/harness/README.md)，再做[多 Agent 调度与恢复练习](../domains/orchestration/multi-agent-runtime/questions.md)。
