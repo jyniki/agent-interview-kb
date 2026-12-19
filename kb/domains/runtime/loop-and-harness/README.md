@@ -649,6 +649,47 @@ assert round(4 * C / B, 2) == 0.48                  # 代价：4 路并发时要
 
 不管哪种，都要保持第 3.3 节的不变量：每个调用都有一条结果。
 
+### 6.5 超时后还剩多少可用额度
+
+假设一次调用只按输出词元收费，服务端严格限制最大输出。总额 100，A、B 各预留 50。A 的连接断了，客户端只收到了 20 个词元。服务端可能还在生成，因而这 20 个词元只能作为用量下界。若此时释放 30，C 用掉这 30，A 和 B 各用满 50，总用量就达到 130。
+
+设已结算用量为 S，所有未结算调用的预留上限之和为 R。可用余额为 `B − S − R`，未知用量仍包含在 R 中。收到 A 的最终账单 20 时，在同一次事务里把 S 加 20、R 减 50。下例串行重放账本事件，生产环境需要按预算账户原子执行，并持久化每次尝试的唯一编号。
+
+```python
+pending, paid = {}, {}
+
+
+def available():
+    return 100 - sum(pending.values()) - sum(paid.values())
+
+
+def reserve(attempt, cap):
+    if attempt in pending or attempt in paid or not 0 < cap <= available():
+        return False
+    pending[attempt] = cap
+    return True
+
+
+def settle(attempt, used):
+    if attempt in paid:
+        return "重复" if paid[attempt] == used else "账单冲突"
+    if attempt not in pending or not 0 <= used <= pending[attempt]:
+        return "待核对"
+    paid[attempt] = used
+    del pending[attempt]
+    return "已结算"
+
+
+assert reserve("A", 50) and reserve("B", 50)
+assert not reserve("C", 30)  # A 超时，仍未结算
+assert settle("A", 20) == "已结算" and available() == 30
+assert reserve("C", 30) and not reserve("D", 1)
+assert settle("A", 20) == "重复" and settle("A", 25) == "账单冲突"
+assert available() == 0 and sum(pending.values()) == 80
+```
+
+若迟迟拿不到最终账单，可以按上限占用该笔预算，另行对账。衡量代价时，在相同调用序列上分别重放即时结算和延迟结算，比较被延迟挡住的请求数、等待时长和任务完成率。用历史 P95 估计上限可以做容量规划，但除非服务端真能在该值截停调用，否则仍有超支风险。
+
 ## 7 三种失败模式与检测
 
 重复调用是否有用，取决于它是否带来新的任务信息。查询状态从排队变为运行中，说明等待仍有意义。若连续查询只改变了响应时间戳，系统还要检查进度字段、轮询间隔和截止时间。下表列出三类可从事件记录中发现的异常。

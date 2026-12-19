@@ -1162,6 +1162,38 @@ print("ok")
 
 接入多个同名工具时，宿主要保存可见名称与服务端、原始工具名之间的映射。[Claude 的技能编写指南](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)建议使用 `ServerName:tool_name`。具体写法取决于宿主提供的命名规则。服务端仍按本次身份和资源校验权限，加载 Skill 或在说明里提到某项操作都不构成授权。
 
+### 8.6 工具目录更新后，Skill 还能按原计划执行吗
+
+`compare-benchmarks` 需要从两套环境分别读取测试记录。两边都提供 `list_tests`，其中一边改用秒返回耗时，另一边仍用毫秒。若两边都返回数值型的 `duration`，仅校验字段类型会把相同耗时误判为相差一千倍。
+
+宿主可以为 Skill 附一份依赖表，记录每个角色应连接的服务、工具原名及业务约定。下例用版本号代表包含计量单位的约定，服务标识来自宿主配置。这些是应用自己的数据，不是 [Agent Skills 规范](https://agentskills.io/specification)要求的字段，也不要求 MCP 返回统一版本号。
+
+```python
+required = {"base": ("ci_a", "list_tests", "ms-v1"),
+            "candidate": ("ci_b", "list_tests", "ms-v1")}
+
+
+def check(catalog, allowed):
+    for role, binding in required.items():
+        if role not in catalog:
+            return "工具缺失"
+        if catalog[role] != binding:
+            return "重新核对来源和单位"
+        if binding[:2] not in allowed:
+            return "无权调用"
+    return "可派发"
+
+
+access = {spec[:2] for spec in required.values()}
+assert check(dict(required, other=("ci_c", "ping", "v2")), access) == "可派发"
+assert check({"base": required["base"]}, access) == "工具缺失"
+assert check(dict(required, candidate=required["base"]), access) == "重新核对来源和单位"
+assert check(dict(required, candidate=("ci_b", "list_tests", "s-v2")), access) == "重新核对来源和单位"
+assert check(required, {("ci_a", "list_tests")}) == "无权调用"
+```
+
+加载时检查依赖，派发时按最新权限和实际目标复核。若只是新增无关工具，原计划仍可用。若服务方未声明单位，也没有相应的接口约定，宿主无法从数字本身推断单位，应该暂停比较。已发出的请求保留原绑定和调用标识，回执按原请求核对，避免目录刷新改变了历史记录的解释。服务端仍需执行本次请求的权限检查。
+
 ## 9 工具选择错误的排查
 
 按从便宜到贵的顺序查：
