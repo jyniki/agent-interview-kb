@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="496" viewBox="0 0 960 496" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>Deep Agents · 子任务的对话与文件</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb923c"/></marker></defs>
+<rect x="1" y="1" width="958" height="494" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="494" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 262 153 L 362 153" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 598 153 L 698 153" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 480 200 L 480 278" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 362 337 L 262 337" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 598 337 L 698 337" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah2)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">Deep Agents · 子任务的对话与文件</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">默认的同步委派以任务描述开始新对话。主、子 Agent 能否访问同一份文件，取决于后端与权限。</text>
+<rect x="26" y="106" width="236" height="94" rx="8" fill="#0f172a"/>
+<rect x="26" y="106" width="236" height="94" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="144.0" y="137.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">主 Agent</text>
+<text x="144.0" y="159.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">选择子任务类型</text>
+<text x="144.0" y="180.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">说明目标和输入路径</text>
+<rect x="362" y="106" width="236" height="94" rx="8" fill="#0f172a"/>
+<rect x="362" y="106" width="236" height="94" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="480.0" y="137.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">子 Agent</text>
+<text x="480.0" y="159.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">接收任务描述</text>
+<text x="480.0" y="180.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">可继承部分图状态</text>
+<rect x="698" y="106" width="236" height="94" rx="8" fill="#0f172a"/>
+<rect x="698" y="106" width="236" height="94" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="816.0" y="137.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">主 Agent 收到结果</text>
+<text x="816.0" y="159.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">一条工具消息</text>
+<text x="816.0" y="180.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">符合条件的状态更新</text>
+<rect x="291.4" y="138.0" width="41.2" height="21" rx="4" fill="#020617"/>
+<text x="312" y="153" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">task</text>
+<rect x="630.0" y="138.0" width="36.0" height="21" rx="4" fill="#020617"/>
+<text x="648" y="153" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">返回</text>
+<rect x="26" y="278" width="236" height="118" rx="8" fill="#0f172a"/>
+<rect x="26" y="278" width="236" height="118" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="144.0" y="310.6" fill="white" font-size="16" font-weight="600" text-anchor="middle">StateBackend</text>
+<text x="144.0" y="332.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">默认路径 /input/v1.json</text>
+<text x="144.0" y="353.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">文件保存在图状态中</text>
+<text x="144.0" y="374.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">随线程检查点恢复</text>
+<rect x="362" y="278" width="236" height="118" rx="8" fill="#0f172a"/>
+<rect x="362" y="278" width="236" height="118" rx="8" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1.5"/>
+<text x="480.0" y="310.6" fill="white" font-size="16" font-weight="600" text-anchor="middle">CompositeBackend</text>
+<text x="480.0" y="332.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">按目录前缀选择后端</text>
+<text x="480.0" y="353.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">最长匹配优先</text>
+<text x="480.0" y="374.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">未命中时使用默认后端</text>
+<rect x="698" y="278" width="236" height="118" rx="8" fill="#0f172a"/>
+<rect x="698" y="278" width="236" height="118" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="816.0" y="310.6" fill="white" font-size="16" font-weight="600" text-anchor="middle">StoreBackend</text>
+<text x="816.0" y="332.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">挂载路径 /specs/api.json</text>
+<text x="816.0" y="353.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">后端收到 /api.json</text>
+<text x="816.0" y="374.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">同一命名空间可跨线程</text>
+<rect x="449.0" y="224.0" width="62.0" height="21" rx="4" fill="#020617"/>
+<text x="480" y="239" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">文件工具</text>
+<rect x="294.0" y="322.0" width="36.0" height="21" rx="4" fill="#020617"/>
+<text x="312" y="337" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">默认</text>
+<rect x="615.7" y="322.0" width="64.6" height="21" rx="4" fill="#020617"/>
+<text x="648" y="337" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">/specs/</text>
+<rect x="26" y="425" width="908" height="48" rx="8" fill="#0f172a"/>
+<rect x="26" y="425" width="908" height="48" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="480.0" y="453.5" fill="white" font-size="14" font-weight="600" text-anchor="middle">恢复旧检查点时，共享存储里的文件可能已经更新。复现审查还要记录输入版本。</text>
+</svg>

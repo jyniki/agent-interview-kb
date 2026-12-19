@@ -17,7 +17,7 @@
 <rect x="578" y="98" width="358" height="102" rx="8" fill="#0f172a"/>
 <rect x="578" y="98" width="358" height="102" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
 <text x="757.0" y="133.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">编程 Agent</text>
-<text x="757.0" y="155.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">Codex  ·  Claude Code</text>
+<text x="757.0" y="155.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">Codex  ·  Claude Code  ·  OpenCode</text>
 <text x="757.0" y="176.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">读写文件、调用工具与执行命令</text>
 <rect x="24" y="218" width="358" height="102" rx="8" fill="#0f172a"/>
 <rect x="24" y="218" width="358" height="102" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
@@ -39,6 +39,6 @@
 <rect x="578" y="338" width="358" height="102" rx="8" fill="#0f172a"/>
 <rect x="578" y="338" width="358" height="102" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
 <text x="757.0" y="373.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">Agent Harness</text>
-<text x="757.0" y="395.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">pi  ·  DeepSeek Harness</text>
+<text x="757.0" y="395.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">pi  ·  DeepSeek Harness  ·  Deep Agents</text>
 <text x="757.0" y="416.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">管理模型调用、工具执行与会话事件</text>
 </svg>

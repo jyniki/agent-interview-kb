@@ -2233,9 +2233,9 @@ def answer_framework() -> str:
 def project_map():
     s = SVG(960, 464, "Agent 项目里的三种分工", "左栏提出任务或组织交付，右栏提供相应能力。每行是独立的设计关系，不表示所列产品都能直接互接。")
     rows = [
-        ("编程工作台", "Orca  ·  T3 Code", "工作区、任务与代码审查", "委派编程任务", "编程 Agent", "Codex  ·  Claude Code", "读写文件、调用工具与执行命令", "back"),
+        ("编程工作台", "Orca  ·  T3 Code", "工作区、任务与代码审查", "委派编程任务", "编程 Agent", "Codex  ·  Claude Code  ·  OpenCode", "读写文件、调用工具与执行命令", "back"),
         ("个人助手", "OpenClaw  ·  Hermes Agent", "消息路由、会话与上下文选择", "读写长期记忆", "记忆服务", "Hindsight  ·  Mem0", "组织、检索与更新跨会话信息", "data"),
-        ("团队应用", "DeepSeek Super Agent 原型", "受理请求、分派工单与交付结果", "组织执行过程", "Agent Harness", "pi  ·  DeepSeek Harness", "管理模型调用、工具执行与会话事件", "cloud"),
+        ("团队应用", "DeepSeek Super Agent 原型", "受理请求、分派工单与交付结果", "组织执行过程", "Agent Harness", "pi  ·  DeepSeek Harness  ·  Deep Agents", "管理模型调用、工具执行与会话事件", "cloud"),
     ]
     for i, (left, a, intent, label, right, b, impl, kind) in enumerate(rows):
         y = 98 + 120 * i
