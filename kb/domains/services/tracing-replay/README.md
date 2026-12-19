@@ -1,7 +1,7 @@
 # Trace、回放与成本统计
 
 > 预计 150 分钟 · [配套练习](questions.md)
-> 前置：[harness/01 Agent Loop 与 Harness 的边界](../../runtime/loop-and-harness/README.md)（Task、Turn、Step 三个粒度）、[harness/02 上下文装配、压缩与断点续跑](../../context/context-compaction/README.md)（Event Log 与 Checkpoint）、[harness/05 模型网关、流式、缓存与熔断降级](../gateway-reliability/README.md)（四项计量）
+> 前置：[Agent Loop 与 Harness 的边界](../../runtime/loop-and-harness/README.md)（Task、Turn、Step 三个粒度）、[上下文装配、压缩与断点续跑](../../context/context-compaction/README.md)（Event Log 与 Checkpoint）、[模型网关、流式、缓存与熔断降级](../gateway-reliability/README.md)（四项计量）
 
 ## 1 从一条失败请求还原执行过程
 
@@ -9,7 +9,7 @@
 
 Trace 用来还原执行关系。回放还需要相应版本的模型输入输出、工具结果和外部状态。费用统计则要覆盖全部计费调用，不能把采样留下的少数 Trace 直接相加。
 
-相关章节　[01](../../runtime/loop-and-harness/README.md)、[02](../../context/context-compaction/README.md)、[evaluation/03 轨迹与长程任务评测](../../evaluation/trajectory-eval/README.md)、[evaluation/05 线上评测、A/B 与回归门禁](../../evaluation/online-regression/README.md)。
+相关章节　[执行循环与 Harness](../../runtime/loop-and-harness/README.md)、[上下文压缩与恢复](../../context/context-compaction/README.md)、[轨迹与长程任务评测](../../evaluation/trajectory-eval/README.md)、[线上评测、A/B 与回归门禁](../../evaluation/online-regression/README.md)。
 
 | 符号 | 含义 |
 |---|---|
@@ -288,7 +288,7 @@ print("ok", by_kind)
 | 三级编号 + `parent_step_id` | 这一步属于哪个任务、哪一轮，由哪一步引出 | 并行的子 Agent 和重试混在一起，排不出顺序 |
 | 时间戳 | 慢在哪一段 | 只能看到总耗时，不知道是模型慢还是工具慢 |
 | 版本指纹 | 这次运行用的是哪版 prompt、模型、工具集、Harness | 分不清“新版本引入的问题”和“这类问题一直存在” |
-| 上下文引用 | 模型当时看到了什么 | 无法判断错因是模型、上下文还是工具，归因方法见 [evaluation/03](../../evaluation/trajectory-eval/README.md) |
+| 上下文引用 | 模型当时看到了什么 | 无法判断错因是模型、上下文还是工具，归因方法见 [轨迹与长程任务评测](../../evaluation/trajectory-eval/README.md) |
 | 工具调用 | 参数、结果、错误类型、重试次数、幂等键、有无副作用 | 恢复和回放时不知道哪些动作已经生效 |
 | 预算快照 | 到这一步累计花了多少 | 超预算时说不清是哪一步吃掉的 |
 
@@ -366,7 +366,7 @@ OTel 的 Sampling 概念文档把采样分成两类：
 | `block_on_overflow` | false | 缓存满了时，false 表示驱逐最老的 Trace |
 | `decision_cache` 的 `sampled_cache_size` | 0 | 记住多少个“已决定保留”的 trace ID，用来处理决定之后才到的 Span |
 
-### 5.2 数值例子
+### 5.2 每日百万条轨迹的采样与存储量
 
 假设：每天 N = 100 万条 Trace，每条平均 50 KB（只含结构化属性，不含正文）；错误率 p_e = 0.5%；慢请求（超过 30 秒）比例 p_s = 1%，两者不重叠。
 
@@ -390,7 +390,7 @@ r = 10%：k = 1 → 0.90；k = 5 → 0.59；k = 20 → 0.12；k = 50 → 0.005
 
 批量故障（k 大）头部采样基本能抓到样本。用户投诉的单条 bad case（k = 1）有 90% 的概率查不到。在这个模拟中，尾部采样器看到了所有 Trace 的终态，按 `status_code` 可以保留全部错误，存储约为头部采样的四分之一。如果上游已经独立丢掉 90% 的 Trace，尾部采样即使留下全部可见错误，期望也只覆盖原始错误的 10%。
 
-**尾部采样器的内存**：缓存里同时有约“到达率 × `decision_wait`”条 Trace（Little 定律，见 [05 第 8 节](../gateway-reliability/README.md)）。100 万条/天约 11.6 条/秒，乘 30 秒约 350 条，远低于默认 `num_traces`。到达率升到 2000 条/秒，就是 60,000 条，超过默认的 50,000，最老的 Trace 会被驱逐。
+**尾部采样器的内存**：缓存里同时有约“到达率 × `decision_wait`”条 Trace（Little 定律，见 [模型网关](../gateway-reliability/README.md)）。100 万条/天约 11.6 条/秒，乘 30 秒约 350 条，远低于默认 `num_traces`。到达率升到 2000 条/秒，就是 60,000 条，超过默认的 50,000，最老的 Trace 会被驱逐。
 
 假设某个任务运行 5 分钟，采样器在收到第一个 Span 后 30 秒就做了决定。晚到的错误记录无法改变这个决定。若原决定仍在环形缓冲区中，晚到的 Span 会沿用它。若决定已被移出且未配置额外的 `decision_cache`，处理器会将晚到的部分当成新 Trace 再次判定。同一个任务的前后两段因此可能只保留一段。
 
@@ -471,7 +471,7 @@ print(len(head), len(tail), n_err, round(biased, 3))
 | 时间与随机数 | Harness 读了当前时间、生成了随机 ID、随机选了重试间隔 | 时钟和随机数都经过可替换接口 |
 | 上下文装配 | 检索结果、记忆、压缩摘要不同 | 记下实际发给模型的上下文，不只记用户输入 |
 
-数值不确定的机制见 [core/01 第 6.5 节](../../foundations/llm-foundations/README.md#65-温度设为-0-为什么结果还会变)，这里只说结论：模型端的不确定性在 Harness 这一侧消除不了，只能把模型输出当作“外部输入”记下来。
+数值不确定的机制见 [温度设为 0 为什么结果还会变](../../foundations/llm-foundations/README.md#65-温度设为-0-为什么结果还会变)，这里只说结论：模型端的不确定性在 Harness 这一侧消除不了，只能把模型输出当作“外部输入”记下来。
 
 ### 6.2 三种回放
 
@@ -601,14 +601,14 @@ print("online", online["trace"], "events", len(rec.events))
 
 ### 6.5 回放的工程要点
 
-- **有副作用的工具绝不能在重放里真执行**。重放发了一封邮件、退了一笔款，就是一次线上事故。工具注册时要声明有无副作用，重放模式下有副作用的工具一律走桩。上面的代码里，重放根本不调 `live_fn`，这是最安全的默认。幂等键的设计见 [04 工具编排](../../tools/tool-orchestration/README.md)。
+- **有副作用的工具绝不能在重放里真执行**。重放发了一封邮件、退了一笔款，就是一次线上事故。工具注册时要声明有无副作用，重放模式下有副作用的工具一律走桩。上面的代码里，重放根本不调 `live_fn`，这是最安全的默认。幂等键的设计见 [工具编排](../../tools/tool-orchestration/README.md)。
 - **从第 k 步重新执行**：前 k 个事件走回放，第 k 步起模型改为调真实服务，工具仍然走桩或沙箱。实现上只要让 `Tape` 在第 k 个模型事件后切换模式。因为第 k 步起结果有随机性，要跑多次看错误率，不能看一次。
 - **指纹的范围要选对**。指纹包含整段上下文时，任何改动都会分叉，适合验证“没改代码就应当完全一致”。想验证“改了 prompt 后工具调用是否还一样”，指纹可以只取工具名和参数。
 - **录制格式要带版本**。Harness 升级后改了事件结构，旧录制就读不了。事件里写 `schema_version`，回放层负责迁移。
 
 所以复现线上问题的第一步不是“重跑一次”，而是用记录做确定性重放，把问题定位到某一步的上下文；再从这一步起重新执行多次，看错误率。
 
-**从 bad case 到回归用例**：复盘完的 case 要进评测集，否则下次改 prompt 还会再错。常见做法：把第 k 步的上下文快照和工具桩一起存成一条回归用例，期望行为写成可检查的断言（调对工具、参数满足条件、不越权）。回归集怎么接进发布流程，见 [evaluation/05 线上评测、A/B 与回归门禁](../../evaluation/online-regression/README.md)。
+**从 bad case 到回归用例**：复盘完的 case 要进评测集，否则下次改 prompt 还会再错。常见做法：把第 k 步的上下文快照和工具桩一起存成一条回归用例，期望行为写成可检查的断言（调对工具、参数满足条件、不越权）。回归集怎么接进发布流程，见 [线上评测、A/B 与回归门禁](../../evaluation/online-regression/README.md)。
 
 ## 7 Token 与成本统计
 
@@ -624,7 +624,7 @@ print("online", online["trace"], "events", len(rec.events))
 | OpenAI Responses API | `usage.input_tokens_details.cached_tokens` | 含 |
 | OTel GenAI 约定 | `gen_ai.usage.cache_read.input_tokens`、`gen_ai.usage.cache_write.input_tokens` | 应当含；服务商同时报计费数和实际消耗数时，报计费数 |
 
-全库统一用四项口径，和 [05 第 8 节](../gateway-reliability/README.md) 一致：
+全库统一用四项口径，和 [模型网关](../gateway-reliability/README.md) 一致：
 
 ```text
 U   未缓存输入（uncached input）
@@ -737,7 +737,7 @@ assert no_cache < cost(u1, "model-x", day)
 print(f"task ${expected:.4f}, naive ${naive:.4f}")
 ```
 
-一个任务两次调用共 $0.1038。不过滤直接加得到 $0.3114，是 3 倍：Agent Span 一份、Harness 推理 Span 一份、网关推理 Span 一份。按 `service.name` 分组后，Harness 和网关各自给出 $0.1038，两者能互相对账。最后一个断言说明缓存写只用一次时比不缓存更贵，这和 [05](../gateway-reliability/README.md) 里“只在会复用的地方打缓存断点”是同一件事。
+一个任务两次调用共 $0.1038。不过滤直接加得到 $0.3114，是 3 倍：Agent Span 一份、Harness 推理 Span 一份、网关推理 Span 一份。按 `service.name` 分组后，Harness 和网关各自给出 $0.1038，两者能互相对账。最后一个断言说明缓存写只用一次时比不缓存更贵，这和 [模型网关](../gateway-reliability/README.md) 里“只在会复用的地方打缓存断点”是同一件事。
 
 ### 7.5 归因到谁
 
@@ -752,7 +752,7 @@ print(f"task ${expected:.4f}, naive ${naive:.4f}")
 
 “每个成功任务的成本”= 总成本 / 成功任务数。功能 A 每任务 $0.10、成功率 90%，功能 B 每任务 $0.08、成功率 60%：A 是 0.10 / 0.9 ≈ $0.111，B 是 0.08 / 0.6 ≈ $0.133。只看每任务成本会选 B，按成功任务算 A 更便宜。
 
-缓存命中率要单独看：C_r / I。它突然下降，多半是有人改了 system prompt 或工具定义的顺序，破坏了稳定前缀，见 [02](../../context/context-compaction/README.md)。
+缓存命中率要单独看：C_r / I。它突然下降，多半是有人改了 system prompt 或工具定义的顺序，破坏了稳定前缀，见 [上下文压缩与恢复](../../context/context-compaction/README.md)。
 
 指标标签适合取值有限、长期稳定的维度，例如功能类别和模型版本。租户很多时，逐租户创建时序会显著增加存储开销，可在明细表里按租户汇总。Task ID 和 Step ID 用来关联轨迹，放在明细记录中。
 
@@ -847,9 +847,9 @@ print(ok["body"])
 - **租户隔离**：多租户平台里，Trace 查询要按租户过滤，一个租户的工程师不能看到另一个租户的正文。
 - 接入第三方 Trace 后端时，先核对实际传出的字段、存储区域和访问范围。若只需要统计用量，可仅发送计数、时长和状态。
 
-## 9 数值例子：一个月的 Trace 和账单
+## 9 从任务量估算月度追踪和推理费用
 
-把前面几节的数字串起来，算一个虚构的客服 Agent 一个月的量。所有数字都是假设，只用来练手算。
+按 30 天估算客服助手的追踪开销。存储量取决于保留下来的轨迹，推理费用取决于实际发出的调用。即使一条轨迹没有被采样，对应的模型调用也已发生。
 
 | 量 | 假设 | 计算 |
 |---|---|---|
@@ -921,57 +921,57 @@ assert round(kept_tail) == 14_910
 print(round(call, 4), round(month), round(miss / call, 2))
 ```
 
-## 10 工程细节与常见坑
+## 10 定位链路断点、回放偏差与费用差异
 
-**坑 1：Trace 树断成几截。**
+**1. 同一任务的 Span 分散到不同 Trace**
 - 现象：Trace 后端里一个任务显示成好几个 Trace，或者工具 Span 成了没有父亲的孤儿。
 - 原因：跨进程时没传 `traceparent`；异步任务、线程池里没带上当前 context（`contextvars` 在新线程里默认是空的）；父 Span 因为进程崩溃没上报。
 - 排查：看孤儿 Span 的 parent span ID 在后端里能不能查到；在工具服务入口打印收到的 `traceparent`。
 - 处理：HTTP 客户端和消息队列都接上 propagator；提交到线程池时显式复制 context；长任务按第 4.3 节拆成多个 Trace，用 Span Link 连起来。
 
-**坑 2：token 总数对不上账单。**
+**2. 轨迹中的词元数与账单不符**
 - 现象：Trace 里加出来的 token 是账单的 2 到 3 倍，或者只有一小部分。
 - 原因：多了是重复计数（Agent Span、多层推理 Span 都报了 usage）；少了是 Trace 被采样，或者把 Anthropic 的 `input_tokens` 当成了总输入。
 - 排查：同一个 trace ID 下按 `gen_ai.operation.name` 和 `service.name` 分组看 token；对一次调用，把原始响应的 usage 和 Span 属性逐项比对。
 - 处理：总量和成本只从计数器指标出；Trace 加总只取推理类 Span、按服务分组；归一在一处完成（第 7.1 节）。
 
-**坑 3：缓存命中率突然下降，成本上涨。**
+**3. 缓存命中率突然下降，成本上涨**
 - 现象：输入 token 总数没变，C_r 下降、C_w 和 U 上升，每任务成本涨了几倍（第 9 节的例子是 3.9 倍）。
 - 原因：system prompt 开头加了时间戳或请求 ID；工具定义的顺序变了；换了模型（缓存不跨模型）。
 - 排查：按版本指纹分组画命中率曲线，下降点对应哪次发布；比对两个版本发给模型的上下文前缀。
 - 处理：可变内容放到稳定前缀之后；工具定义排序固定；命中率作为发布门禁的一项指标。
 
-**坑 4：尾部采样丢了长任务的后半段。**
+**4. 尾部采样丢了长任务的后半段**
 - 现象：一个 5 分钟的任务，Trace 里只有前 30 秒的 Span。
 - 原因可能是错误 Span 在初次判定后才到达。初次决定还在缓冲区或决策缓存中时，晚到的记录只能沿用原判断。决定已被移除时，处理器可能重新判断。
 - 排查：看 Collector 的指标里有没有晚到 Span 被丢弃；对比 SDK 侧导出的 Span 数和后端收到的 Span 数。
 - 处理：长任务拆成多个 Trace；按需调大 `decision_wait` 和 `decision_cache`，同时按“到达率 × `decision_wait`”核算内存。
 
-**坑 5：回放没改代码也分叉。**
+**5. 回放没改代码也分叉**
 - 现象：同一份录制，同一版代码，回放在某一步报分叉。
 - 原因：有未录制的外部输入：直接调了 `time.time()`、`uuid4()`、读了环境变量；遍历了顺序不稳定的集合；请求指纹里包含了每次都变的字段（时间戳、随机 ID）。
 - 排查：打印分叉那一步录制的请求和回放的请求，做文本 diff，看是哪个字段不同。
 - 处理：所有时间、随机数、环境读取都走可替换接口；指纹计算前去掉易变字段，JSON 用 `sort_keys`。
 
-**坑 6：重放触发了真实副作用。**
+**6. 重放触发了真实副作用**
 - 现象：复盘一次 bad case 后，用户又收到一封邮件，或者订单被二次退款。
 - 原因：回放层只拦截了模型调用，工具调用仍然走真实实现；或者“从第 k 步重新执行”时，工具没有切到桩。
 - 排查：在回放模式下给所有有副作用的工具加告警，统计回放期间的真实调用次数。
 - 处理：回放模式下默认不调任何真实工具（第 6.4 节的 `Tape` 就是这样）；工具注册时声明 `side_effect`，有副作用的工具在非线上模式下直接拒绝执行。
 
-**坑 7：正文泄露到 Trace 后端。**
+**7. 正文泄露到 Trace 后端**
 - 现象：在 Trace 后端搜到用户手机号、API Key。
 - 原因：框架默认采集正文（如 OpenAI Agents SDK 的 `trace_include_sensitive_data` 默认 `True`）；脱敏 processor 抛异常后，导出器照样收到原文；把用户 ID、Key 放进了 Baggage。
 - 排查：定期用敏感数据规则扫描 Trace 后端；检查脱敏 processor 的异常日志。
 - 处理：显式关闭正文采集，需要时用 `*_ref` 指向受控存储；脱敏和导出放在同一个导出器里，失败就丢正文（第 8.4 节）。
 
-**坑 8：用采样后的 Trace 算比例。**
+**8. 用采样后的 Trace 算比例**
 - 现象：仪表盘上的错误率是 20%，实际只有 0.5%。
 - 原因：尾部采样对错误全留、对正常请求只留 1%，留下的样本里错误被放大了（第 5.2 节）。
 - 排查：对比指标算出的错误率和 Trace 算出的错误率。
 - 处理：比例和总量从指标算；必须用 Trace 估时，按每类的保留率加权（每条 Trace 乘 1 / 保留率）。
 
-## 11 对比与取舍
+## 11 采样、回放与成本计量方案
 
 ### 11.1 采样方式
 

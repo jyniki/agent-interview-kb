@@ -1,7 +1,7 @@
 # 多 Agent 系统
 
 > 预计 150 分钟 · [配套练习](questions.md)
-> 前置：[02 Agent 架构与设计模式](../../runtime/agent-architecture/README.md)、[03 Prompt 与 Context Engineering](../../context/prompt-context/README.md)
+> 前置：[Agent 架构与设计模式](../../runtime/agent-architecture/README.md)、[Prompt 与 Context Engineering](../../context/prompt-context/README.md)
 
 ## 1 哪些任务值得拆成多个 Agent
 
@@ -111,7 +111,7 @@
 
 几个代表性的做法：
 
-- **中心调度**：Anthropic 研究系统由主 Agent 规划并启动并行的子 Agent，子 Agent 多轮检索后返回结论，主 Agent 汇总，最后由单独的引用 Agent 给论断配出处（Deep Research 的停止条件见 [07 RAG 的 Deep Research 一节](../../data/rag-search/README.md#8-deep-research)）。文章还写了一个瓶颈：主 Agent 同步等待一批子 Agent 全部完成，一个慢的子 Agent 会卡住整个系统。
+- **中心调度**：Anthropic 研究系统由主 Agent 规划并启动并行的子 Agent，子 Agent 多轮检索后返回结论，主 Agent 汇总，最后由单独的引用 Agent 给论断配出处（Deep Research 的停止条件见 [RAG 的 Deep Research 一节](../../data/rag-search/README.md#8-deep-research)）。文章还写了一个瓶颈：主 Agent 同步等待一批子 Agent 全部完成，一个慢的子 Agent 会卡住整个系统。
 - **流水线**：MetaGPT（[Hong 等，arXiv 2308.00352](https://arxiv.org/abs/2308.00352)，2023-08）把人类的标准作业流程（SOP）写进 prompt，按角色分工，让有专长的角色检查中间产物，减少错误级联。
 - **对话编程**：AutoGen（[Wu 等，arXiv 2308.08155](https://arxiv.org/abs/2308.08155)，2023-08）把应用写成多个可对话 Agent 之间的会话模式，Agent 可以由模型、人或工具驱动。
 - **交接**：OpenAI Agents SDK 的 [Handoffs](https://openai.github.io/openai-agents-python/handoffs/) 把“交给某个 Agent”暴露成一个工具，例如 `transfer_to_refund_agent`。默认接手方能看到完整的历史对话，可以用输入过滤器裁剪。如果只想调用专家而不交出控制权，文档建议把 Agent 当工具调用。
@@ -240,7 +240,7 @@ assert blackboard(20, 1000, 500)["tin"] == 20 * 1000 + 500 * 190
 
 这个结果和 Anthropic 报告的“多 Agent 比聊天多用约 15 倍 token”并不矛盾。上面的模型假设两种结构做的是**同样多的工具调用**。实际系统里，子 Agent 并行时每个方向都会搜得更多，还会重复搜索（Anthropic 文中提到早期系统给简单问题派 50 个子 Agent、几个子 Agent 查同一件事）。第 3.3 节会算到：子 Agent 的步数一多，主从的总输入就会超过单 Agent。另外，单 Agent 那个二次项的大部分会命中前缀缓存，计费时差距会大幅缩小。
 
-### 3.3 数值例子：一个四方向调研任务的账
+### 3.3 四路并行调研的时间和词元开销
 
 假设一个“比较四个开源向量库”的任务（参数都是假设值）：4 个方向，每个方向 8 步工具调用，每个工具结果 2500 token；主 Agent 初始上下文 4000，任务描述 1200，子 Agent 结论 1500。前缀缓存命中的输入按 0.1 倍计费。每步耗时服从对数正态，中位数 6 秒；规划和汇总各 15 秒。
 
@@ -520,11 +520,11 @@ Anthropic 那篇给了两个量级：Agent 通常比聊天多用约 4 倍 token�
 
 论文里关于验证的观察值得记住：很多系统的验证者只做表面检查，例如代码能不能编译、有没有遗留的 TODO。论文举的例子是 ChatDev 生成的国际象棋程序通过了编译检查，但没有按真实规则验证，运行时有 bug。论文报告，给 ChatDev 加一个检查高层任务目标的验证步骤，在它的 ProgramDev 数据集上任务成功率提高 15.6%。论文的另一个观点是：很多失败来自组织设计和协调，而不是单个 Agent 的能力不足，换更强的模型不足以解决全部问题。
 
-MAST 用作评测时的失败归因表见 [evaluation/03 第 7 节](../../evaluation/trajectory-eval/README.md#7-多-agent-系统的评测)。
+MAST 用作评测时的失败归因表见 [多 Agent 系统的评测](../../evaluation/trajectory-eval/README.md#7-多-agent-系统的评测)。
 
 ### 5.3 并行的延迟：最慢者决定关键路径
 
-主从结构里，主 Agent 同步等待一批子 Agent 全部完成。这一批的耗时是 max(T₁, …, T_N)，不是平均值。[02 第 4.4 节](../../runtime/agent-architecture/README.md#44-并行化分段与投票) 用同一个结论算过 Workflow 并行化的延迟。
+主从结构里，主 Agent 同步等待一批子 Agent 全部完成。这一批的耗时是 max(T₁, …, T_N)，不是平均值。[并行化：分段与投票](../../runtime/agent-architecture/README.md#44-并行化分段与投票) 用同一个结论算过 Workflow 并行化的延迟。
 
 若每个 T_i 独立服从均值为 μ 的指数分布，最大值的期望有解析式。N 个指数变量的最小值服从速率为 N/μ 的指数分布，期望 μ/N；去掉最快的那个后，剩下 N-1 个仍是指数分布（无记忆性），下一个完成的再等 μ/(N-1)；依此类推：
 
@@ -582,7 +582,7 @@ assert (done == N).mean() < 0.35                # 坚持等全部完成，约七
 P(多数正确) = Σ_{k > N/2} C(N, k) · pᵏ · (1-p)^{N-k}
 ```
 
-p = 0.8、N = 5 时为 0.942。同一个二项式在 [02 第 4.4 节](../../runtime/agent-architecture/README.md#44-并行化分段与投票) 用于并行投票，[05 第 2.2 节](../planning-reasoning/README.md#22-self-consistency投票能把正确率推到多高) 接着推了 k 变大和题目难度不同时的上限。
+p = 0.8、N = 5 时为 0.942。同一个二项式在 [并行化：分段与投票](../../runtime/agent-architecture/README.md#44-并行化分段与投票) 用于并行投票，[Self-Consistency：投票能把正确率推到多高](../planning-reasoning/README.md#22-self-consistency投票能把正确率推到多高) 接着推了 k 变大和题目难度不同时的上限。
 
 **相关性**。同一个模型的多个实例往往有同样的盲点：它不知道的事实，换几个实例照样不知道。用一个简单模型描述（推导用）：以概率 ρ，所有 Agent 共用同一次抽样（一起对或一起错）；以概率 1-ρ，各自独立。每个 Agent 的单独正确率仍是 p，变的只是“一起错”的程度。于是
 
@@ -737,7 +737,7 @@ assert (~fin[wrong_first]).all(1).mean() > 0.95                 # 初始多数�
 
 ## 7 怎么评测多 Agent 系统
 
-单 Agent 的评测方法全部适用，见 [09 评测与 Benchmark](../../evaluation/evaluation/README.md)；多 Agent 的轨迹归因和协作评测见 [evaluation/03 第 7 节](../../evaluation/trajectory-eval/README.md#7-多-agent-系统的评测)。多 Agent 额外要回答一个问题：收益来自结构，还是来自多花的 token。
+单 Agent 的评测方法全部适用，见 [评测与 Benchmark](../../evaluation/evaluation/README.md)；多 Agent 的轨迹归因和协作评测见 [多 Agent 系统的评测](../../evaluation/trajectory-eval/README.md#7-多-agent-系统的评测)。多 Agent 额外要回答一个问题：收益来自结构，还是来自多花的 token。
 
 | 做法 | 目的 |
 |---|---|
@@ -764,9 +764,9 @@ assert (~fin[wrong_first]).all(1).mean() > 0.95                 # 初始多数�
 
 Anthropic 的研究系统用少量真实查询检查早期改动，再由模型评委按事实准确、引用、覆盖范围和来源质量打分。人工抽查发现了一类评委漏掉的错误，部分回答偏好搜索排名靠前的内容农场，忽视了靠后的权威资料。上线前还要用独立样本估计[逐题差异及其置信区间](../../evaluation/evaluation/README.md#6-离线评测单次分数有多可靠)。
 
-## 8 工程细节与常见坑
+## 8 过度拆分、信息丢失与协作失效
 
-**1. 简单问题也派一堆子 Agent**
+**1. 单次查询被拆成多个子任务**
 
 - 现象：一个查单个事实的问题，主 Agent 启动了十几个子 Agent，耗时和 token 都比单 Agent 高一个量级，答案没有更好。
 - 原因：主 Agent 不会自己判断该投入多少。Anthropic 早期版本出现过给简单查询派 50 个子 Agent 的情况。
@@ -836,7 +836,7 @@ Anthropic 的研究系统用少量真实查询检查早期改动，再由模型�
 - 排查：对比改动前后同一批问题的任务描述和子 Agent 轨迹，不只看最终分数。
 - 处理：把任务描述的格式写成模板；主 Agent 的改动也跑完整的端到端回归。
 
-## 9 对比与取舍
+## 9 协作拓扑与通信方式
 
 ### 9.1 拓扑
 

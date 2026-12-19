@@ -1,6 +1,6 @@
 # 题目：MoE 训练
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。GSPO 为什么把比率放到序列级见 [03 章 train-grpo-004](../grpo-family/questions.md#train-grpo-004-gspo-为什么把重要性比率放到序列级)，这里从 MoE 路由的角度往下问。
+> 对应知识章：[MoE 训练](README.md)。先闭卷作答，再看答案。GSPO 为什么把比率放到序列级见 [train-grpo-004](../grpo-family/questions.md#train-grpo-004-gspo-为什么把重要性比率放到序列级)，这里从 MoE 路由的角度往下问。
 
 ## train-moe-001 MoE 层的专家容量和 capacity factor 怎么定义，超出容量的 token 会怎样
 - level: 1
@@ -236,7 +236,7 @@
 - [正文 · Routing Replay 和 R3](README.md#72-routing-replay-和-r3)
 
 **追问链**：
-1. 为什么 GSPO 不需要 Routing Replay？→ 序列比率是 token log 比率的平均，单个 token 的跳变被 1/|y| 摊薄；推导见 03 章 5.5 节。
+1. 为什么 GSPO 不需要 Routing Replay？→ 序列比率是 token log 比率的平均，单个 token 的跳变被 1/|y| 摊薄；推导见《GRPO 及其变体》第 5.5 节。
 2. 换专家集中在哪些 token？→ 第 k 名和第 k+1 名分数差距小的 token；模拟中差距最小的 20% 换专家率 42%，其余约 6%。
 3. 重放有什么副作用？→ 比率的分子分母用同一个网络，但新策略本该换专家的变化被掩盖；R3 还要求推理端能导出路由。
 

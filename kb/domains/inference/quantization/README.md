@@ -1,7 +1,7 @@
 # 量化：权重、激活与 KV 量化
 
 > 预计 220 分钟 · [配套练习](questions.md)
-> 前置：[01 KV Cache 与显存估算](../kv-cache-memory/README.md)（显存构成、算术强度、Decode 的带宽瓶颈）
+> 前置：[KV Cache 与显存估算](../kv-cache-memory/README.md)（显存构成、算术强度、Decode 的带宽瓶颈）
 
 ## 1 同样的权重误差为何有不同的输出代价
 
@@ -353,7 +353,7 @@ FP8 是格式不是算法。FP8 Formats 论文定义了两种编码：E4M3（4 �
 
 ### 4.2 用算术强度推一遍
 
-算术强度 I 的定义和 H100 的“算力 / 带宽”比值（约 295 FLOP/B）见 [inference/01 第 2.3 节](../kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)。这里只看线性层：一步同时处理 b 个 token（Decode 时是 batch 里的序列数，Prefill 时是 prompt 长度），权重每个元素占 w 位。
+算术强度 I 的定义和 H100 的“算力 / 带宽”比值（约 295 FLOP/B）见 [每步读写多少字节：为什么 Decode 受带宽限制](../kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)。这里只看线性层：一步同时处理 b 个 token（Decode 时是 batch 里的序列数，Prefill 时是 prompt 长度），权重每个元素占 w 位。
 
 ```text
 计算     F = 2 · b · N
@@ -419,7 +419,7 @@ print(f"BF16 {bf16/1e9:.1f} GB  INT4 g128 {w4/1e9:.1f} GB（其中 16 位嵌入 
 
 # 3) 什么时候能加速：把一层线性层看成 (b × d_in) @ (d_in × d_out)，b 是一步同时处理的 token 数
 #    FLOPs = 2·b·N_linear；读权重 = N_linear·bits/8（激活字节相对很小，忽略）
-#    算术强度 I = 2b / (bits/8)。H100 SXM：BF16 稠密 ≈ 990 TFLOPS，带宽 3.35 TB/s，比值 ≈ 295（inference/02 第 4 节）
+#    算术强度 I = 2b / (bits/8)。H100 SXM：BF16 稠密 ≈ 990 TFLOPS，带宽 3.35 TB/s，比值 ≈ 295（《连续批处理与 Prefill / Decode 分离》第 4 节）
 peak, bw = 990e12, 3.35e12
 ridge = peak / bw
 def step_time(b, bits):
@@ -463,7 +463,7 @@ print("W4A16 后可放的 KV token：", kv_tokens, " 32K 会话数：", sessions
 
 ### 4.4 FP4：NVFP4 与 MXFP4
 
-Blackwell 的 Tensor Core 原生支持 4 位浮点矩阵乘（NVIDIA Blackwell 架构页和 2024-03-18 的发布新闻稿，2026-12 查阅）；H100 产品页列出的最低精度是 FP8 和 INT8，没有 FP4。所以 FP4 和 W4A16 不是一回事：W4A16 只省读权重的字节，矩阵乘仍按 BF16 算；FP4 权重配 FP4 激活时，矩阵乘本身也按 FP4 算力执行，Prefill 这类算力受限的阶段也能加速。Blackwell 的各精度算力见 [core/15 第 2.8 节](../../foundations/gpu-performance/README.md#28-blackwellb200-与-gb200-的数字)。
+Blackwell 的 Tensor Core 原生支持 4 位浮点矩阵乘（NVIDIA Blackwell 架构页和 2024-03-18 的发布新闻稿，2026-12 查阅）；H100 产品页列出的最低精度是 FP8 和 INT8，没有 FP4。所以 FP4 和 W4A16 不是一回事：W4A16 只省读权重的字节，矩阵乘仍按 BF16 算；FP4 权重配 FP4 激活时，矩阵乘本身也按 FP4 算力执行，Prefill 这类算力受限的阶段也能加速。Blackwell 的各精度算力见 [Blackwell：B200 与 GB200 的数字](../../foundations/gpu-performance/README.md#28-blackwellb200-与-gb200-的数字)。
 
 **元素格式 E2M1。** 两种 FP4 的元素都是 E2M1：1 位符号、2 位指数、1 位尾数，偏置 1。OCP MX 规范 v1.0（2023-09）第 5.3.3 节 Table 5：最大正规数 1.5 × 2² = 6，最小正规数 1，次正规数 0.5；没有 inf，也没有 NaN；舍入必须支持就近偶数，上溢必须支持饱和到 ±6。全部非负取值只有 8 个：
 
@@ -780,7 +780,7 @@ y = Q(w · s) · (x / s)
 
 其中 Δ 是组的步长，由组内最大值决定。论文给出三个经验事实：RoundErr 近似均匀分布在 [0, 0.5]，期望约 0.25，和 s 无关；只放大组里一个元素通常不改变组的最大值，所以 Δ' ≈ Δ；Δ 和 x 用 FP16 表示，本身没有量化误差。于是新旧误差之比约为 (Δ'/Δ) · (1/s)，显著权重的误差降到约 1/s。
 
-**s 不能无限大。** s 变大后，越来越多组的最大值变成了被放大的显著权重，Δ' > Δ，同组的普通权重误差跟着变大。论文 Table 2：s = 2 时只有 8.2% 的组 Δ 变了，困惑度最好（23.54 降到 11.92）；s = 4 时 21.2% 的组 Δ 变了，困惑度反而回升到 12.36。这里的 RTN 基线是 23.54，和上面图 2 的 43.2 是同一个设置（OPT-6.7B INT3-g128），原文没解释两者的差别（见 [papers/13](../../../papers/13-awq.md) 第 6 节），比较时只在同一张图或表内比。
+**s 不能无限大。** s 变大后，越来越多组的最大值变成了被放大的显著权重，Δ' > Δ，同组的普通权重误差跟着变大。论文 Table 2：s = 2 时只有 8.2% 的组 Δ 变了，困惑度最好（23.54 降到 11.92）；s = 4 时 21.2% 的组 Δ 变了，困惑度反而回升到 12.36。这里的 RTN 基线是 23.54，和上面图 2 的 43.2 是同一个设置（OPT-6.7B INT3-g128），原文没解释两者的差别（见 [AWQ](../../../papers/13-awq.md) 第 6 节），比较时只在同一张图或表内比。
 
 **搜索缩放因子。** 显著和非显著通道要一起考虑。AWQ 的目标是缩放后的层输出误差最小：
 
@@ -1163,7 +1163,7 @@ print(f"Value 重建误差 per-token {eV_tok:.3f}  per-channel {eV_ch:.3f}  等�
 
 - 现象：单请求 Decode 延迟明显下降，但压测的总吞吐和 TTFT 没改善，长 prompt 时 TTFT 反而变差。
 - 原因：第 4.2 节，W4A16 在 batch 约 78 以上就受算力限制，长 prompt 的 Prefill 通常也受算力限制。反量化在主循环里做，是额外计算。
-- 排查：按 prompt 长度和并发分档压测，分别看 TTFT 和每 token 延迟。高并发或长 prompt 为主的负载考虑 W8A8（FP8 或 INT8），或者至少把 Prefill 节点和 Decode 节点的量化方案分开（PD 分离见 [inference/02](../batching-pd/README.md)）。
+- 排查：按 prompt 长度和并发分档压测，分别看 TTFT 和每 token 延迟。高并发或长 prompt 为主的负载考虑 W8A8（FP8 或 INT8），或者至少把 Prefill 节点和 Decode 节点的量化方案分开（PD 分离见 [连续批处理与 Prefill / Decode 分离](../batching-pd/README.md)）。
 
 **3. 激活 per-tensor 静态量化，某些输入上输出突然变差**
 

@@ -1,8 +1,8 @@
 # 长上下文训练
 
 > 预计 180 分钟 · [配套练习](questions.md)
-> 前置：[core/01 LLM 与 Transformer 基础](../../foundations/llm-foundations/README.md)（RoPE 推导、PI/NTK/YaRN 的基本形式）、[07 RL 训练框架、并行与显存估算](../training-systems/README.md)（激活公式 `sbh(34 + 5as/h)`、TP/SP、ZeRO）、[core/15 GPU 与性能基础](../../foundations/gpu-performance/README.md)（FlashAttention、通信原语、α-β 模型）
-> 相关：packing 的交叉污染和平均方式见 [core/11 第 3.4 节](../post-training-basics/README.md#34-packing吞吐交叉污染和平均方式)；多轮轨迹的 mask 见 [04 Agentic RL](../agentic-rl/README.md)；长上下文推理（稀疏和滑窗注意力、长 Prefill、TTFT、KV 压缩）见 [inference/08 长上下文推理](../../inference/long-context-serving/README.md)
+> 前置：[LLM 与 Transformer 基础](../../foundations/llm-foundations/README.md)（RoPE 推导、PI/NTK/YaRN 的基本形式）、[RL 训练框架、并行与显存估算](../training-systems/README.md)（激活公式 `sbh(34 + 5as/h)`、TP/SP、ZeRO）、[GPU 与性能基础](../../foundations/gpu-performance/README.md)（FlashAttention、通信原语、α-β 模型）
+> 相关：packing 的交叉污染和平均方式见 [packing：吞吐、交叉污染和平均方式](../post-training-basics/README.md#34-packing吞吐交叉污染和平均方式)；多轮轨迹的 mask 见 [Agentic RL](../agentic-rl/README.md)；长上下文推理（稀疏和滑窗注意力、长 Prefill、TTFT、KV 压缩）见 [长上下文推理](../../inference/long-context-serving/README.md)
 
 ## 1 训练了长序列，模型是否见过长距离依赖
 
@@ -15,7 +15,7 @@
 | 符号 | 含义 |
 |---|---|
 | L, L' | 原训练长度、目标长度 |
-| s | 扩展倍数 L'/L（和 07 章激活公式里的序列长度 s 同字母；那里的 s 在本章写作“序列长度 s”） |
+| s | 扩展倍数 L'/L（和《训练框架与资源估算》激活公式里的序列长度 s 同字母；那里的 s 在本章写作“序列长度 s”） |
 | d_h | 每个头的维度；RoPE 把它分成 d_h/2 对 |
 | θ_i, λ_i | 第 i 对的频率 base^(−2i/d_h)（弧度/位置）和波长 2π/θ_i |
 | r_i | L/λ_i，第 i 对在训练长度内转了几圈 |
@@ -29,7 +29,7 @@
 
 ### 2.1 RoPE 在训练长度内覆盖了哪些相位
 
-[core/01 第 4.3 节](../../foundations/llm-foundations/README.md#43-rope-为什么不能直接外推)给出了波长 λ_i 与训练长度 L 的关系。位置从 0 到 L−1 时，第 i 对维度依次旋转到 0、θ_i、…、(L−1)θ_i。只有这些离散角度出现在训练位置上。若 λ_i > L，旋转范围还不足一圈，延长窗口会引入未覆盖的相位。
+[RoPE 为什么不能直接外推](../../foundations/llm-foundations/README.md#43-rope-为什么不能直接外推)给出了波长 λ_i 与训练长度 L 的关系。位置从 0 到 L−1 时，第 i 对维度依次旋转到 0、θ_i、…、(L−1)θ_i。只有这些离散角度出现在训练位置上。若 λ_i > L，旋转范围还不足一圈，延长窗口会引入未覆盖的相位。
 
 以 Llama 2 的配置为例（d_h = 128、base = 10000、L = 4096），64 对里有 18 对 λ > L（第 2.3 节代码）。这 18 对在训练长度内没有转满一圈，扩展窗口会遇到新的角度区间。其余 46 对各自转满过一圈，也无法保证多对频率的联合相位组合在训练中出现过。YaRN 论文由此推断：这些转不满一圈的维度，实际上在编码绝对位置。
 
@@ -78,7 +78,7 @@ YaRN 在 NTK-by-parts 上再加注意力温度（式 14–15）：softmax 前打
 
 实现时把 cos、sin 表都乘 √(1/t)。q 和 k 各乘一次，打分整体乘 1/t = 1.208² ≈ 1.459，不改注意力代码、零开销。这个式子是论文在 LLaMA 上对不微调的 NTK-by-parts 拟合出来的经验式，换模型族时要重新验证。
 
-**Dynamic NTK**（YaRN 第 3.4 节，最早见于社区帖子）是推理时的变体：每次前向按当前长度 l' 取 s = max(1, l'/L)。它和 KV Cache 一起用时要缓存 RoPE 之前的 K，属于推理侧的问题，见 [inference/08 长上下文推理](../../inference/long-context-serving/README.md)。训练时一般固定 s。
+**Dynamic NTK**（YaRN 第 3.4 节，最早见于社区帖子）是推理时的变体：每次前向按当前长度 l' 取 s = max(1, l'/L)。它和 KV Cache 一起用时要缓存 RoPE 之前的 K，属于推理侧的问题，见 [长上下文推理](../../inference/long-context-serving/README.md)。训练时一般固定 s。
 
 ### 2.3 实现：逐频率验证三种缩放
 
@@ -281,17 +281,17 @@ assert round(yarn_tokens / 1e9, 2) == 1.68 and round(pi_tokens / 1e9, 2) == 4.19
 
 ### 4.1 激活随序列长度怎么涨
 
-07 章的每层激活是 `sbh(34 + 5as/h)` 字节，FlashAttention 去掉 5as/h 那一项后是 34·sbh，和序列长度成正比（[07 章第 2.3 节](../training-systems/README.md#23-并行和重计算怎么改变激活)）。下面直接代入长序列，配置和 07 章第 2.5 节的 7B 相同。
+《训练框架与资源估算》的每层激活是 `sbh(34 + 5as/h)` 字节，FlashAttention 去掉 5as/h 那一项后是 34·sbh，和序列长度成正比（[并行和重计算怎么改变激活](../training-systems/README.md#23-并行和重计算怎么改变激活)）。下面直接代入长序列，配置和《训练框架与资源估算》第 2.5 节的 7B 相同。
 
 ```python
 import math
 
 GB = 1e9
-# 7B 配置，和 training/07 第 2.5 节相同：L = 32、h = 4096、a = 32、b = 1，BF16
+# 7B 配置，和《训练框架与资源估算》第 2.5 节相同：L = 32、h = 4096、a = 32、b = 1，BF16
 L, h, a, b, V = 32, 4096, 32, 1, 32000
 
 def act_layer(s, flash=True):
-    """training/07 式：每层 sbh(34 + 5as/h) 字节；FlashAttention 去掉 5as/h 那一项"""
+    """《训练框架与资源估算》式：每层 sbh(34 + 5as/h) 字节；FlashAttention 去掉 5as/h 那一项"""
     return s * b * h * (34 + (0 if flash else 5 * a * s / h))
 
 rows = {}
@@ -299,7 +299,7 @@ for s in (4096, 32768, 131072):
     rows[s] = (act_layer(s, False) * L / GB, act_layer(s) * L / GB, 2 * s * b * h * L / GB + act_layer(s) / GB)
     print(f"s={s:>6}: 不开 FA {rows[s][0]:9.1f} GB | FA {rows[s][1]:6.1f} GB | 全量重计算(含一层峰值) {rows[s][2]:5.1f} GB")
 
-# 1) 4K 的数字和 training/07 对上：不开 FA 104 GB，FA 18.3 GB
+# 1) 4K 的数字和《训练框架与资源估算》对上：不开 FA 104 GB，FA 18.3 GB
 assert round(rows[4096][0]) == 104 and round(rows[4096][1], 1) == 18.3
 # 2) 128K：FA 口径 584 GB，是 4K 的 32 倍（线性）；不开 FA 的注意力矩阵项按 s² 涨，到了 TB 级
 assert round(rows[131072][1]) == 584 and math.isclose(rows[131072][1] / rows[4096][1], 32)
@@ -354,7 +354,7 @@ H100 最小块：NVLink 2200，IB 19800 token
 
 ![Ring Attention 的 KV 环形传递和 Ulysses 的两次 all-to-all](assets/context-parallel.svg)
 
-**切分**。Liu 等（2310.01889）把序列切成 P 块，第 r 张卡持有第 r 块的 Q、K、V。注意力的外层循环是 query 块，内层循环是 KV 块。内层循环可以按任意顺序算，只要按在线 softmax 的方式合并统计量（[core/15 第 5.2 节](../../foundations/gpu-performance/README.md#52-分块与在线-softmax)）。于是每张卡留着自己的 Q，KV 块沿环传：第 t 步，卡 r 用手里的 KV 块（来自卡 r − t）算注意力，同时把它发给卡 r + 1、从卡 r − 1 收下一块。P − 1 步后，每个 Q 块都见过了所有 KV 块。
+**切分**。Liu 等（2310.01889）把序列切成 P 块，第 r 张卡持有第 r 块的 Q、K、V。注意力的外层循环是 query 块，内层循环是 KV 块。内层循环可以按任意顺序算，只要按在线 softmax 的方式合并统计量（[分块与在线 softmax](../../foundations/gpu-performance/README.md#52-分块与在线-softmax)）。于是每张卡留着自己的 Q，KV 块沿环传：第 t 步，卡 r 用手里的 KV 块（来自卡 r − t）算注意力，同时把它发给卡 r + 1、从卡 r − 1 收下一块。P − 1 步后，每个 Q 块都见过了所有 KV 块。
 
 **重叠条件**（论文第 3 节）。一块 c 个 token、隐藏维 d：
 
@@ -365,7 +365,7 @@ H100 最小块：NVLink 2200，IB 19800 token
 能被计算完全盖住：4dc²/F ≥ 4cd/B   ⇒   c ≥ F/B
 ```
 
-以上近似假设一个完整的非因果注意力块，且 Q 与 KV 的总头宽相同。论文表 2 的 A100 NVLink 一行（312 TFLOPS、300 GB/s）给出最小块约 1.0K token；每卡存 6 块（Q、当前 K/V、正在收的 K/V、输出），最短序列 s = 6c ≈ 6.2K。代入 H100（稠密 BF16 990 TFLOPS，NVLink 单方向 450 GB/s，IB 每端口 50 GB/s，见 [core/15 第 4.3 节](../../foundations/gpu-performance/README.md#43-链路带宽的量级)），机内最小块约 2200 token，跨机约 19800 token（推导）。若 KV 总宽度是 Q 的四分之一，通信量就降为四分之一。若因果掩码使平均计算量减半而通信量不变，两个因素合在一起得到 `c ≥ F/(2B)`。两种带宽对应 1,100 和 9,900 个位置。切到 8 卡时，128K 每卡 16,384 个位置，两者都满足。8K 每卡 1,024 个位置，两者都不满足。实际重叠还受通信启动延迟、块间负载和有效吞吐影响。
+以上近似假设一个完整的非因果注意力块，且 Q 与 KV 的总头宽相同。论文表 2 的 A100 NVLink 一行（312 TFLOPS、300 GB/s）给出最小块约 1.0K token；每卡存 6 块（Q、当前 K/V、正在收的 K/V、输出），最短序列 s = 6c ≈ 6.2K。代入 H100（稠密 BF16 990 TFLOPS，NVLink 单方向 450 GB/s，IB 每端口 50 GB/s，见 [链路带宽的量级](../../foundations/gpu-performance/README.md#43-链路带宽的量级)），机内最小块约 2200 token，跨机约 19800 token（推导）。若 KV 总宽度是 Q 的四分之一，通信量就降为四分之一。若因果掩码使平均计算量减半而通信量不变，两个因素合在一起得到 `c ≥ F/(2B)`。两种带宽对应 1,100 和 9,900 个位置。切到 8 卡时，128K 每卡 16,384 个位置，两者都满足。8K 每卡 1,024 个位置，两者都不满足。实际重叠还受通信启动延迟、块间负载和有效吞吐影响。
 
 **通信量**。每张卡每层前向收 P − 1 块 KV，共 2·(P−1)/P·N·h_kv 个元素（h_kv 是 KV 的总宽度）。它随序列长度线性增长，**不随 P 下降**：卡越多，每张卡的计算越少，通信量却几乎不变，所以 P 有上限。GQA 让 h_kv 变小，KV 通信成比例减少。
 
@@ -495,13 +495,13 @@ P=32: MHA ring 1.938 ulysses 0.121 | GQA 1/4 ring 0.484 ulysses 0.076
 
 ### 5.1 文档内因果掩码与 cu_seqlens
 
-为什么要把多篇文档拼进一条序列、交叉污染是什么、loss 平均方式怎么变，[core/11 第 3.4 节](../post-training-basics/README.md#34-packing吞吐交叉污染和平均方式)已经推导过。长序列下有三点不同：
+为什么要把多篇文档拼进一条序列、交叉污染是什么、loss 平均方式怎么变，[packing：吞吐、交叉污染和平均方式](../post-training-basics/README.md#34-packing吞吐交叉污染和平均方式)已经推导过。长序列下有三点不同：
 
 **掩码的代价**。稠密地生成一个 T×T 的布尔掩码，128K 时是 131072² ≈ 172 亿个元素，按 1 字节存约 17 GB，每个注意力调用都要读一遍，代价太高；而且 FlashAttention 不读任意掩码。变长（varlen）接口不传掩码，传每篇文档的累计边界 `cu_seqlens`（形状 [文档数 + 1]，第一个是 0，最后一个是总长度），内核在每篇文档内部做因果注意力。FlashAttention 的 `flash_attn_varlen_func` 接受 `cu_seqlens_q`、`cu_seqlens_k` 和对应的 `max_seqlen`。
 
 **省下的计算**。块对角掩码下，跨文档的打分本来就不需要算。varlen 只算 Σ nᵢ(nᵢ+1)/2，稠密因果是 T(T+1)/2。128K 的序列装 32 篇 4K 文档时，varlen 的打分数约为稠密的 1/32。这也意味着按 6N 估 FLOPs 时，packed 长序列的注意力部分要按真实文档长度算。
 
-**RoPE 要不要重置位置**。core/11 的例子用的是绝对位置嵌入，位置必须在每篇文档开头重置。固定频率的 RoPE 下，有了文档掩码后，打分只依赖同一文档内的位置差。整体平移位置在数学上等价，代码第 2b 步用数值容差核对。若按当前序列长度重新计算频率，打包前后还要核对频率是否相同。重置 `position_ids` 在 RoPE 下的实际作用是：Hugging Face 的 `DataCollatorWithFlattening` 这类实现靠它推出 `cu_seqlens`。反过来，Fu 等的做法是“不管文档边界、直接切成 80K 块”，没有文档掩码（论文第 4 节）；Llama 3 则加了文档掩码。两种都有人用，后者在长序列续训中更稳妥（第 3.3 节）。
+**RoPE 要不要重置位置**。《后训练基础》的例子用的是绝对位置嵌入，位置必须在每篇文档开头重置。固定频率的 RoPE 下，有了文档掩码后，打分只依赖同一文档内的位置差。整体平移位置在数学上等价，代码第 2b 步用数值容差核对。若按当前序列长度重新计算频率，打包前后还要核对频率是否相同。重置 `position_ids` 在 RoPE 下的实际作用是：Hugging Face 的 `DataCollatorWithFlattening` 这类实现靠它推出 `cu_seqlens`。反过来，Fu 等的做法是“不管文档边界、直接切成 80K 块”，没有文档掩码（论文第 4 节）；Llama 3 则加了文档掩码。两种都有人用，后者在长序列续训中更稳妥（第 3.3 节）。
 
 **和上下文并行的交互**。文档掩码让 Ring 的每个块对不再是“全算、算一半、不算”三种情况，负载均衡更难。Llama 3 选 all-gather 式 CP 的理由之一就是更容易支持文档掩码（第 4.2 节）。
 
@@ -542,7 +542,7 @@ starts = np.flatnonzero(pos == 0)
 assert np.concatenate([starts, [T]]).tolist() == cu_seqlens.tolist()
 
 # 2b) RoPE 的打分只依赖位置差：有了文档掩码，位置接着数还是每篇从 0 数，输出精确相等
-#     （绝对位置嵌入必须重置，见 core/11 第 3.4 节）。RoPE 下重置 position_ids 的作用是让 varlen 能推出边界
+#     （绝对位置嵌入必须重置，见《后训练基础》第 3.4 节）。RoPE 下重置 position_ids 的作用是让 varlen 能推出边界
 theta = 10000.0 ** (-np.arange(0, d, 2) / d)
 def rope(x, p):
     c, sn = np.cos(p[:, None] * theta), np.sin(p[:, None] * theta)
@@ -626,9 +626,9 @@ RULER（Hsieh 等，2404.06654）是合成任务，长度和难度都可以配�
 
 ## 7 Agent 场景：长轨迹训练
 
-多轮 Agent 的轨迹天然很长，长度主要来自工具结果：编译错误、测试日志、网页正文。工具位置的 loss mask 为 0，屏蔽的是对返回内容的直接预测损失。后续动作仍会通过注意力用到这些位置，反向传播也可能经过它们的表示（[04 章第 2.5 节](../agentic-rl/README.md#25-和单轮比多出的问题)）。超过训练长度时有三类处理：
+多轮 Agent 的轨迹天然很长，长度主要来自工具结果：编译错误、测试日志、网页正文。工具位置的 loss mask 为 0，屏蔽的是对返回内容的直接预测损失。后续动作仍会通过注意力用到这些位置，反向传播也可能经过它们的表示（[和单轮比多出的问题](../agentic-rl/README.md#25-和单轮比多出的问题)）。超过训练长度时有三类处理：
 
-1. **训练时直接截尾**。用完整轨迹的回报监督较早的动作有其依据，但截掉后续动作也删掉了对应的梯度项。若长轨迹系统性地被截，训练会偏向保留下来的前缀。截断如果发生在 rollout 阶段（达到长度上限），按截断样本处理，参考 [03 章 DAPO 的超长处理](../grpo-family/README.md#44-overlong-reward-shaping截断样本怎么处理)。
+1. **训练时直接截尾**。用完整轨迹的回报监督较早的动作有其依据，但截掉后续动作也删掉了对应的梯度项。若长轨迹系统性地被截，训练会偏向保留下来的前缀。截断如果发生在 rollout 阶段（达到长度上限），按截断样本处理，参考 [DAPO 的超长处理](../grpo-family/README.md#44-overlong-reward-shaping截断样本怎么处理)。
 2. **rollout 时截断工具结果**。生成下一轮前只保留日志头尾，记录实际进入模型的 token ID，训练时复用这段输入。被省略的信息可能包含关键错误，可提供分页或按需查询。限制单次返回长度后，仍需控制总轮数。
 3. **rollout 时做上下文管理**（滑动窗口、摘要、丢弃旧工具结果）。每一轮模型看到的上下文不同，不能再把整条轨迹当成一条序列训练：第 t 轮的策略 token 要在“第 t 轮实际看到的上下文”上算概率。做法是按轮拆成多条样本，每条只在本轮策略 token 上算 loss。逐条处理时，最长样本通常决定激活峰值，代价是共享前缀被重复计算。
 
@@ -667,7 +667,7 @@ assert round(sum(samples) / full_len, 2) == 2.75       # 代价：共享前缀�
 # 每条样本算 loss 的 token 合计仍是 12 × 300，和整条训练时一样
 assert sum(policy) == 3600
 
-# 显存：7B（L = 32、h = 4096），FlashAttention 口径每层 34·sbh 字节（training/07 第 2.3 节）
+# 显存：7B（L = 32、h = 4096），FlashAttention 口径每层 34·sbh 字节（《训练框架与资源估算》第 2.3 节）
 act = lambda s: 34 * s * 4096 * 32 / 1e9
 print(f"激活：整条 {act(full_len):.1f} GB，按轮拆后最长一条 {act(max(samples)):.1f} GB")
 assert round(act(full_len), 1) == 149.7 and round(act(max(samples)), 1) == 46.8
@@ -686,7 +686,7 @@ assert round(act(full_len), 1) == 149.7 and round(act(max(samples)), 1) == 46.8
 
 还有两点要注意：拆样本时每条的 loss 归一化要统一（按策略 token 总数，而不是每条样本各自平均），否则轮数多的轨迹权重被放大；重要性比率和 KL 要在“同一个上下文”上算，旧策略的 logp 必须在 rollout 时就按这条样本的上下文记录下来。整条放得进训练长度时，长轨迹也可以直接用第 4 节的上下文并行，不需要拆。
 
-## 8 数值例子：7B 从 4K 续训到 32K
+## 8 从 4K 扩展至 32K 的训练资源估算
 
 条件：7B 稠密模型（L = 32、h = 4096、d_h = 128、base = 10000），原训练长度 4096，目标 32768；单机 8 张 H100 80 GB；每步 4M token。
 

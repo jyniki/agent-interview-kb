@@ -1,7 +1,7 @@
 # 投机解码
 
 > 预计 150 分钟 · [配套练习](questions.md)
-> 前置：[01 KV Cache 与显存估算](../kv-cache-memory/README.md)（Decode 受带宽限制）、[连续批处理与 Prefill / Decode 分离](../batching-pd/README.md)（算术强度、batch 与算力）
+> 前置：[KV Cache 与显存估算](../kv-cache-memory/README.md)（Decode 受带宽限制）、[连续批处理与 Prefill / Decode 分离](../batching-pd/README.md)（算术强度、batch 与算力）
 > 论文精读：[投机解码](../../../papers/12-speculative-decoding.md)（Leviathan 等，逐节核对过）
 
 ## 1 同一个平均接受率能对应两种速度
@@ -491,7 +491,7 @@ c = 0.05 时最优 γ 的网格（代码算出）：
 
 论文图 3 画的就是这张表的曲线，纵轴到 24。
 
-### 4.5 数值例子
+### 4.5 接受概率和草稿长度对加速比的影响
 
 c = 0.05 除注明外：
 
@@ -665,7 +665,7 @@ assert np.allclose(lenient_out(p, q, 0.5)[1], q)
 
 ### 6.1 验证的额外计算从哪来
 
-投机解码借的是 Decode 闲置的算力。用[第 02 章第 4.1 节](../batching-pd/README.md#41-算术强度从一步的账推出瓶颈)的 roofline 近似，一步的时间是算力下界和带宽下界取大。设 F_tok(T) = 2N + 4·L·n_h·d_h·T 是一个 token 的 FLOPs（线性层加注意力），W 是权重字节，E_kv 是每 token 的 KV 字节：
+投机解码借的是 Decode 闲置的算力。用[算术强度：从一步的账推出瓶颈](../batching-pd/README.md#41-算术强度从一步的账推出瓶颈)的 roofline 近似，一步的时间是算力下界和带宽下界取大。设 F_tok(T) = 2N + 4·L·n_h·d_h·T 是一个 token 的 FLOPs（线性层加注意力），W 是权重字节，E_kv 是每 token 的 KV 字节：
 
 ```text
 普通 Decode：B 条序列各 1 个 token
@@ -698,10 +698,10 @@ B* = (W / BW) / ( (γ+1)·F_tok / PEAK − T·E_kv / BW )
 
 ```text
 (γ+1) · I_max(T) < PEAK / BW ≈ 295
-I_max(T) = F_tok(T) / (T · E_kv)    （b → ∞ 时 Decode 强度的上限，第 02 章第 4.1 节）
+I_max(T) = F_tok(T) / (T · E_kv)    （b → ∞ 时 Decode 强度的上限，《连续批处理与 Prefill / Decode 分离》第 4.1 节）
 ```
 
-长上下文时每条序列都要读自己的 KV，KV 读取随 B 一起涨，强度趋近于 I_max(T)。Qwen3-8B 上 I_max(4096) ≈ 29、I_max(32K) ≈ 7。这里的 N 只算每步做矩阵乘的约 75.7 亿参数（第 6.5 节代码，不含嵌入查表）；第 02 章第 4.1 节用模型卡的 8.2B，得到 31 和 7.4，结论相同。γ = 4 时，上下文超过约 1,860 个 token，这个模型对所有 batch 都预测验证阶段受带宽限制。这和 MagicDec（Sadhukhan 等 2024）的结论方向一致：它指出存在一个临界序列长度，超过之后投机解码在大 batch 下也能提高吞吐；论文报告 Llama3.1-8B 在 batch 32 到 256、中长序列上最高 2.51 倍。
+长上下文时每条序列都要读自己的 KV，KV 读取随 B 一起涨，强度趋近于 I_max(T)。Qwen3-8B 上 I_max(4096) ≈ 29、I_max(32K) ≈ 7。这里的 N 只算每步做矩阵乘的约 75.7 亿参数（第 6.5 节代码，不含嵌入查表）；《连续批处理与 Prefill / Decode 分离》第 4.1 节用模型卡的 8.2B，得到 31 和 7.4，结论相同。γ = 4 时，上下文超过约 1,860 个 token，这个模型对所有 batch 都预测验证阶段受带宽限制。这和 MagicDec（Sadhukhan 等 2024）的结论方向一致：它指出存在一个临界序列长度，超过之后投机解码在大 batch 下也能提高吞吐；论文报告 Llama3.1-8B 在 batch 32 到 256、中长序列上最高 2.51 倍。
 
 ### 6.3 长上下文时，瓶颈转到草稿
 
@@ -723,7 +723,7 @@ I_max(T) = F_tok(T) / (T · E_kv)    （b → ∞ 时 Decode 强度的上限，�
 下面的代码从 Qwen3-8B 和 Qwen3-0.6B 的 config 数出参数，用 H100 SXM 的标称值做 roofline 估算。所有序列同步前进，一轮 = γ 次草稿 + 1 次验证。这是上界估算，不含 kernel 效率、调度、采样开销，α 固定为 0.8。
 
 ```python
-PEAK, BW = 990e12, 3.35e12                 # H100 SXM：稠密 BF16 FLOP/s，显存带宽 B/s（inference/02 第 4 节）
+PEAK, BW = 990e12, 3.35e12                 # H100 SXM：稠密 BF16 FLOP/s，显存带宽 B/s（《连续批处理与 Prefill / Decode 分离》第 4 节）
 RIDGE = PEAK / BW                          # 硬件比值 ≈ 295 FLOP/B
 
 
@@ -874,7 +874,7 @@ assert 180 < B_neg < 190 and 380 < B_neg_ngram < 390
 | 低并发交互式 Agent | 最适合，用户直接感受到 TPOT 下降 |
 | 长上下文 Agent（几万 token 的历史） | 第 6.3 节：验证在大 batch 下也免费，但完整 KV 的草稿模型很贵，优先 n-gram、MTP 或稀疏 KV 草稿 |
 
-上线前要按真实流量压测：同时看接受长度、TPOT、吞吐三个数。只看单请求延迟会高估收益。Agent 的上下文前缀长、复用多，前缀缓存的内容见 [05 章](../agent-serving/README.md)。
+上线前要按真实流量压测：同时看接受长度、TPOT、吞吐三个数。只看单请求延迟会高估收益。Agent 的上下文前缀长、复用多，前缀缓存的内容见 [Agent 推理服务](../agent-serving/README.md)。
 
 ## 8 验证、回退与缓存维护
 
@@ -902,7 +902,7 @@ assert 180 < B_neg < 190 and 380 < B_neg_ngram < 390
 **4. 拒绝后 KV 没有回退**
 
 - 现象：自己实现时，前几轮正常，之后输出越来越乱；或者接受率逐轮下降。
-- 原因：验证时目标模型为 γ+1 个位置都写了 KV，第 i 个被拒后，缓存长度要截断到实际接受的位置。草稿模型的 KV 也要同样回退。全部接受时，草稿还没处理过 x_γ 和 bonus token，下一轮要先补上这两个。位置编码用的位置要等于截断后的缓存长度（见 [01 章第 6 节](../kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)第 10 条）。
+- 原因：验证时目标模型为 γ+1 个位置都写了 KV，第 i 个被拒后，缓存长度要截断到实际接受的位置。草稿模型的 KV 也要同样回退。全部接受时，草稿还没处理过 x_γ 和 bonus token，下一轮要先补上这两个。位置编码用的位置要等于截断后的缓存长度（见 [缓存分配与并行切分的误差来源](../kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)第 10 条）。
 - 排查：拿不开投机的解码做对照，贪心模式下逐步比较 logits。
 - 处理：每轮结束时断言“目标缓存长度 = 草稿缓存长度 = 已输出长度”（草稿可以少最后一两个，需显式补齐）。
 
@@ -960,10 +960,10 @@ assert 180 < B_neg < 190 and 380 < B_neg_ngram < 390
 | 手段 | 改变输出吗 | 省的是什么 | 和投机解码的关系 |
 |---|---|---|---|
 | 投机解码（标准规则） | 不改分布 | 目标模型的串行前向次数 | 本章 |
-| 量化 | 改（有精度损失） | 每步读的字节数 | 可以叠加；量化后 Decode 更快，c 和拐点都会变，见 [04 量化](../quantization/README.md) |
+| 量化 | 改（有精度损失） | 每步读的字节数 | 可以叠加；量化后 Decode 更快，c 和拐点都会变，见 [量化](../quantization/README.md) |
 | 换小模型 / 蒸馏 | 改 | 每步的读和算 | 小模型可以当草稿，用标准规则就不改输出 |
-| 连续批处理 | 不改 | 提高吞吐，不直接降 TPOT | 冲突，见第 6 节和 [02 章](../batching-pd/README.md) |
-| 前缀缓存 | 不改 | Prefill 的重复计算 | 互补，见 [05 章](../agent-serving/README.md) |
+| 连续批处理 | 不改 | 提高吞吐，不直接降 TPOT | 冲突，见第 6 节和 [连续批处理与 Prefill / Decode 分离](../batching-pd/README.md) |
+| 前缀缓存 | 不改 | Prefill 的重复计算 | 互补，见 [Agent 推理服务](../agent-serving/README.md) |
 
 ## 资料
 

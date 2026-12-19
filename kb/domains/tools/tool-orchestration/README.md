@@ -1,7 +1,7 @@
 # 工具注册、路由、并发与错误恢复
 
 > 预计 150 分钟 · [配套练习](questions.md)
-> 前置：[core/04 工具调用、MCP 与 Skills](../tool-use-mcp/README.md)（Function Calling 协议、strict、MCP 原语、工具描述写法）、[01 Agent Loop 与 Harness 的边界](../../runtime/loop-and-harness/README.md)（预算与终止）
+> 前置：[工具调用、MCP 与 Skills](../tool-use-mcp/README.md)（Function Calling 协议、strict、MCP 原语、工具描述写法）、[Agent Loop 与 Harness 的边界](../../runtime/loop-and-harness/README.md)（预算与终止）
 
 ## 1 同一轮工具调用如何安排执行
 
@@ -39,7 +39,7 @@ flowchart LR
 flowchart LR
     A["模型发出调用"] --> P["解析<br/>JSON、工具名"]
     P --> C["校验<br/>schema、业务规则、来源"]
-    C --> D["权限<br/>见 03 章"]
+    C --> D["权限与沙箱检查"]
     D --> E["并发闸门<br/>依赖、读写、限流"]
     E --> F["执行<br/>超时、重试、幂等键"]
     F --> G["归一化<br/>分类、截断、校验"]
@@ -51,7 +51,7 @@ flowchart LR
     F -- "失败" --> G
 ```
 
-所有失败路径都汇到归一化，因为每个调用都必须有一个结果写回。少回一个，Anthropic API 的下一次请求会直接报 400，规则见 [core/04 第 3.4 节](../tool-use-mcp/README.md#34-tool_result-的回传规则)。
+所有失败路径都汇到归一化，因为每个调用都必须有一个结果写回。少回一个，Anthropic API 的下一次请求会直接报 400，规则见 [tool_result 的回传规则](../tool-use-mcp/README.md#34-tool_result-的回传规则)。
 
 ### 2.1 每一关失败怎么处理
 
@@ -59,14 +59,14 @@ flowchart LR
 |---|---|---|---|---|
 | 解析 | 参数能否解析成 JSON；工具名是否在本 Task 的快照里 | 流式拼接出半截 JSON；模型拼错工具名 | `malformed_arguments`、`unknown_tool` | 模型重发；`unknown_tool` 频繁出现说明快照和描述不一致，要进告警 |
 | 校验 | 类型、必填、多余字段；业务规则（日期先后、范围）；ID 的来源 | 字符串冒充整数；编造的订单号 | `invalid_argument` | 模型改参数；信息写清合法取值 |
-| 权限 | 工具加参数在当前模式下是否允许 | 越过白名单；审批被拒 | `permission_denied` | 模型换路；连续被拒计入终止条件，见 [03 第 4.2 节](../sandbox-permissions/README.md#42-六步判定顺序) |
+| 权限 | 工具加参数在当前模式下是否允许 | 越过白名单；审批被拒 | `permission_denied` | 模型换路；连续被拒计入终止条件，见 [六步判定顺序](../sandbox-permissions/README.md#42-六步判定顺序) |
 | 并发闸门 | 依赖是否完成；同资源写是否互斥；工具和租户的并发额度 | 上游调用失败；排队超过 deadline | `dependency_failed`、`deadline_exceeded` | Harness 跳过并写回原因 |
 | 执行 | 超时、下游错误、熔断 | 超时；限流；凭据失效 | `timeout`、`rate_limited`、`unavailable` | 临时错误执行器重试；致命错误降级 |
 | 归一化 | 输出 schema；长度；空结果 | 下游改了格式；结果 5 MB | `bad_output`，或正常结果加 `truncated` | Harness 截断并给提示；格式错按错误处理 |
 
 两点说明。
 
-**解析这一关的工作量取决于接口形态**。OpenAI 的 `arguments` 是 JSON 字符串，流式输出时更要自己拼；Anthropic 非流式返回的 `input` 已经是对象，但流式输出时参数以 `input_json_delta` 的片段到达，同样要自己拼接、解析。工具名是否在本 Task 的快照里，不管哪种形态都要检查。开源引擎在 `auto` 模式下参数可能不合法，见 [inference/05](../../inference/agent-serving/README.md)。不管哪种，都在 Harness 里统一成“解析失败也是一个结果”。
+**解析这一关的工作量取决于接口形态**。OpenAI 的 `arguments` 是 JSON 字符串，流式输出时更要自己拼；Anthropic 非流式返回的 `input` 已经是对象，但流式输出时参数以 `input_json_delta` 的片段到达，同样要自己拼接、解析。工具名是否在本 Task 的快照里，不管哪种形态都要检查。开源引擎在 `auto` 模式下参数可能不合法，见 [Agent 推理服务](../../inference/agent-serving/README.md)。不管哪种，都在 Harness 里统一成“解析失败也是一个结果”。
 
 执行器先检查参数，再向用户申请审批，避免用户批准一项格式无效的操作。拒绝的调用不占并发额度。若排队期间权限或目标版本可能改变，执行前还要重新确认。
 
@@ -94,7 +94,7 @@ REGISTRY = {
     "flaky": {"schema": {}, "required": set(), "side_effect": "read",
               "fn": lambda a: (_ for _ in ()).throw(TimeoutError("upstream 30s"))},
 }
-DENY = {"close_ticket"}            # 权限层的决定，细节见 harness/03
+DENY = {"close_ticket"}            # 权限层的决定，细节见《权限、审批与沙箱隔离》
 
 
 def parse(raw):                    # 关 1：解析。流式拼出来的参数可能是坏 JSON
@@ -206,7 +206,7 @@ assert run_turn([]) == ([], [])
 
 | 字段 | 给谁用 | 作用 |
 |---|---|---|
-| 名称、描述、输入 schema | 模型 | 选工具、填参数。写法见 [core/04 第 5 节](../tool-use-mcp/README.md#5-工具描述和返回值怎么写) |
+| 名称、描述、输入 schema | 模型 | 选工具、填参数。写法见 [工具描述和返回值怎么写](../tool-use-mcp/README.md#5-工具描述和返回值怎么写) |
 | 输出 schema | 执行器 | 校验返回值。MCP 规范要求声明了 `outputSchema` 的服务端返回符合它的 `structuredContent`，客户端应当（SHOULD）校验 |
 | 副作用类别：只读 / 可逆写 / 不可逆写 | 执行器、权限层 | 决定能否并行、能否自动重试、要不要审批 |
 | 是否幂等、幂等键怎么生成 | 执行器 | 决定超时后能否重试 |
@@ -223,17 +223,17 @@ MCP 规范说工具名只在单个服务端内唯一。聚合多个服务端时�
 
 MCP 建议的工具名允许点号，Claude API 中的自定义工具名不允许。若把点号换成下划线，`admin.tools.list` 和 `admin_tools_list` 会得到相同的名字。超长名称截断后也可能冲突。注册表需要保存暴露名到原始服务和工具名的映射，遇到重名时拒绝覆盖或要求重新配置别名。
 
-前缀还是后缀、用不用资源名分组，对选择准确率有影响，而且因模型而异，见 [core/04 第 5.2 节](../tool-use-mcp/README.md#52-定义的写法)。
+前缀还是后缀、用不用资源名分组，对选择准确率有影响，而且因模型而异，见 [定义的写法](../tool-use-mcp/README.md#52-定义的写法)。
 
 ### 3.3 版本与快照
 
 按 MCP 2026-07-28 版，客户端通过 `tools/list` 分页读取工具，结果中的 `ttlMs` 指示新鲜度，`cacheScope` 限制缓存的共享范围。若服务端声明 `listChanged` 能力，应向已通过 `subscriptions/listen` 订阅工具变化的客户端发送 `notifications/tools/list_changed`。客户端可据此刷新清单。稳定的工具顺序有助于复用未变的提示前缀。
 
-**热更新和缓存冲突**：Anthropic 的 prompt 缓存按 `tools → system → messages` 的顺序建前缀，工具定义一旦变化，后续内容可能无法继续命中旧前缀。块哈希怎么失效见 [inference/05 第 3 节](../../inference/agent-serving/README.md#3-前缀缓存按块哈希)。所以常见做法是：
+**热更新和缓存冲突**：Anthropic 的 prompt 缓存按 `tools → system → messages` 的顺序建前缀，工具定义一旦变化，后续内容可能无法继续命中旧前缀。块哈希怎么失效见 [前缀缓存：按块哈希](../../inference/agent-serving/README.md#3-前缀缓存按块哈希)。所以常见做法是：
 
 1. Task 开始时冻结一份快照：按暴露名排序，序列化后取哈希，作为本 Task 的“工具版本”写进 Trace。
 2. 执行中途收到 `list_changed`，只更新注册表，不动当前 Task 的快照；下一个 Task 生效。
-3. 必须中途生效时只追加、不改已有定义。中途加一次工具，代价是那一次请求只命中旧工具那一段，见 [02 第 5 节](../../context/context-compaction/README.md#5-稳定前缀与-kv-cache-命中)。
+3. 必须中途生效时只追加、不改已有定义。中途加一次工具，代价是那一次请求只命中旧工具那一段，见 [稳定前缀与 KV Cache 命中](../../context/context-compaction/README.md#5-稳定前缀与-kv-cache-命中)。
 
 工具定义的指纹只描述模型看见的字段。两个部署即使有相同的说明和参数结构，也可能执行不同的代码。复现时需要另记服务、原名和实现版本。在当前任务里冻结模型可见的清单，仍须按最新权限决定是否放行。
 
@@ -472,7 +472,7 @@ def select_tools(request, registry, k=8):
 
 模型同时发出两次查询，若查询互不依赖且下游允许并发，就可以重叠等待时间。若两次调用都更新同一份文件，应先确定目标版本和顺序。即使按顺序执行，基于旧内容生成的第二次写入也可能覆盖第一次修改。
 
-模型决定一轮发几个调用，执行器决定怎么跑。Anthropic 文档写明，API 不规定执行顺序；独立的只读操作通常可以并行，有副作用、共享状态或顺序要求的工具更适合串行，协议细节见 [core/04 第 3.5 节](../tool-use-mcp/README.md#35-多工具并行)。Claude Agent SDK 的做法是：只读工具（如 `Read`、`Glob`、`Grep` 和标了只读的 MCP 工具）并发执行，修改状态的工具（如 `Edit`、`Write`、`Bash`）串行；自定义工具默认串行，设了 `readOnlyHint` 才并行。
+模型决定一轮发几个调用，执行器决定怎么跑。Anthropic 文档写明，API 不规定执行顺序；独立的只读操作通常可以并行，有副作用、共享状态或顺序要求的工具更适合串行，协议细节见 [多工具并行](../tool-use-mcp/README.md#35-多工具并行)。Claude Agent SDK 的做法是：只读工具（如 `Read`、`Glob`、`Grep` 和标了只读的 MCP 工具）并发执行，修改状态的工具（如 `Edit`、`Write`、`Bash`）串行；自定义工具默认串行，设了 `readOnlyHint` 才并行。
 
 ### 5.2 依赖从哪来
 
@@ -688,11 +688,11 @@ r · r · … · r = r^n
 
 Brooker 的例子是五层各尝试三次，3^5 = 243 倍。Agent 里的层次通常是：模型重新发调用、执行器重试、工具客户端 SDK 重试、下游服务自己重试。四层各三次就是 81 倍。只在一层重试，放大倍数就是那一层的 r。
 
-所以常见做法是：执行器负责临时错误重试；关掉工具 SDK 的自动重试；模型只处理语义错误（参数错、权限拒绝），不处理超时。模型调用本身的重试放在模型网关，见 [05 第 5 节](../../services/gateway-reliability/README.md#5-熔断降级与故障恢复)。
+所以常见做法是：执行器负责临时错误重试；关掉工具 SDK 的自动重试；模型只处理语义错误（参数错、权限拒绝），不处理超时。模型调用本身的重试放在模型网关，见 [熔断、降级与故障恢复](../../services/gateway-reliability/README.md#5-熔断降级与故障恢复)。
 
 ### 6.4 退避、抖动与重试预算
 
-抖动为什么能打散同时发起的重试，[core/10 第 7.2 节](../../governance/safety-reliability/README.md#72-指数退避为什么要加抖动) 有惊群模拟；本节讲 Harness 里的取值和重试预算。
+抖动为什么能打散同时发起的重试，[指数退避为什么要加抖动](../../governance/safety-reliability/README.md#72-指数退避为什么要加抖动) 有惊群模拟；本节讲 Harness 里的取值和重试预算。
 
 **退避**：Brooker 2015 年的文章（AWS Architecture Blog，[Exponential Backoff and Jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)）配套的模拟器代码里，重试前的等待如下（本章 n 从 0 起算，第 1 次重试 n = 0）：
 
@@ -721,11 +721,11 @@ Google SRE 的 [Handling Overload](https://sre.google/sre-book/handling-overload
 
 **Agent 里键怎么生成**。以创建工单为例。第一次发出前生成 UUID，连同作用域、操作类型和参数摘要写入持久化意图。响应丢失或进程重启后，从意图取回原键。固定计划也可以用任务 ID、步骤号和本步调用序号组合，前提是这些编号在重规划后仍能唯一标识原操作。重排步骤时重新编号，可能让同一次写入拿到新键，或使两个不同操作共用一个键。
 
-**下游不支持幂等怎么办**。先查询执行状态。如果读副本还没有同步，或者原请求还在排队，查不到工单也可能稍后创建成功。只有原请求已确定不会生效时，才可以重新核对授权和参数后重发。超过下游去重保留期时同样处理。恢复流程见 [02 第 4.4 节](../../context/context-compaction/README.md#44-恢复流程)。
+**下游不支持幂等怎么办**。先查询执行状态。如果读副本还没有同步，或者原请求还在排队，查不到工单也可能稍后创建成功。只有原请求已确定不会生效时，才可以重新核对授权和参数后重发。超过下游去重保留期时同样处理。恢复流程见 [恢复流程](../../context/context-compaction/README.md#44-恢复流程)。
 
 ### 6.6 实现：退避、预算和幂等去重
 
-下面用假时钟和固定随机种子，结果可复现。验证的结论：前两次超时、第三次成功，共 3 次尝试；一直失败最多 3 次；剩余时间不够等就不重试；没有幂等的写操作超时后不重试；1,000 个请求在下游全挂时，按下文的令牌预算，总流量恰好为 1.11 倍；响应丢失后带同一个键重试，下游只执行一次；同键换参数报错；每次重试换新键会重复扣款。
+下面用假时钟和固定随机种子，结果可复现。验证的结论：前两次超时、第三次成功，共 3 次尝试；一直失败最多 3 次；剩余时间不够等就不重试；没有幂等的写操作超时后不重试；1,000 个请求在下游持续失败时，按下文的令牌预算，总流量恰好为 1.11 倍；响应丢失后带同一个键重试，下游只执行一次；同键换参数报错；每次重试换新键会重复扣款。
 
 ```python
 # 超时、重试与幂等：Full Jitter 退避 + 重试预算 + deadline + 服务端幂等键（按 Stripe v1 的语义）。
@@ -913,8 +913,8 @@ assert server2.executions == 2
 | 截断 | 超长结果截断并给出提示 | 控制上下文；提示让模型知道怎么缩小范围 |
 | 分页 | 大列表返回一页加游标 | 模型按需翻页，不一次拿全 |
 | 结构校验 | 按输出 schema 校验，不符合按错误处理 | 防止下游改了格式、模型照单全收 |
-| 内容标记 | 外部来源的内容放在工具结果里，不拼进 system 或用户消息 | Anthropic 文档建议把不可信内容留在 `tool_result` 块里，降低间接注入风险；完整设计见 [03 第 7 节](../sandbox-permissions/README.md#7-prompt-注入与高危操作识别) |
-| 元数据 | 记下工具版本、耗时、是否截断 | 进日志，供 [06 Trace、回放与成本统计](../../services/tracing-replay/README.md) 使用；不一定给模型看 |
+| 内容标记 | 外部来源的内容放在工具结果里，不拼进 system 或用户消息 | Anthropic 文档建议把不可信内容留在 `tool_result` 块里，降低间接注入风险；完整设计见 [Prompt 注入与高危操作识别](../sandbox-permissions/README.md#7-prompt-注入与高危操作识别) |
+| 元数据 | 记下工具版本、耗时、是否截断 | 进日志，供 [Trace、回放与成本统计](../../services/tracing-replay/README.md) 使用；不一定给模型看 |
 
 ### 7.2 截断、分页与空结果
 
@@ -1020,7 +1020,7 @@ empty = search_page(rows, "usr_unknown")
 assert empty["items"] == [] and "确认关键词" in empty["hint"]
 ```
 
-截断的上限按字符还是 token 算：执行器里通常按字符或字节先粗截（便宜），写回前再按 token 精确核一遍。token 粗估和计数见 [01 第 6 节](../../runtime/loop-and-harness/README.md#6-预算怎么计什么时候查会超多少)。
+截断的上限按字符还是 token 算：执行器里通常按字符或字节先粗截（便宜），写回前再按 token 精确核一遍。token 粗估和计数见 [预算：怎么计、什么时候查、会超多少](../../runtime/loop-and-harness/README.md#6-预算怎么计什么时候查会超多少)。
 
 ## 8 工具死循环与参数幻觉
 
@@ -1049,7 +1049,7 @@ LLMCompiler 论文的附录 A 给了一个具体现象：在 HotpotQA 上，ReAc
 
 | 手段 | 能防什么 | 不能防什么 |
 |---|---|---|
-| 严格模式 `strict: true` | Anthropic 用语法约束采样，保证输入符合 schema、工具名有效。细节见 [core/04 第 3.7 节](../tool-use-mcp/README.md#37-strict-模式与约束解码) | 值合法但编造的 ID |
+| 严格模式 `strict: true` | Anthropic 用语法约束采样，保证输入符合 schema、工具名有效。细节见 [strict 模式与约束解码](../tool-use-mcp/README.md#37-strict-模式与约束解码) | 值合法但编造的 ID |
 | 枚举和格式约束 | 取值范围有限的参数 | 自由文本 |
 | 输入示例 `input_examples` | 格式约定、可选参数何时填。Anthropic 报告它提高了复杂参数的处理准确率，建议每个工具 1 到 5 个示例 | 每个示例都占输入 token |
 | 程序注入已知值 | 当前用户 ID、租户、工作目录由代码填，不让模型填 | 只适用于程序已知的值 |
@@ -1064,7 +1064,7 @@ LLMCompiler 论文的附录 A 给了一个具体现象：在 HotpotQA 上，ReAc
 
 ```python
 # 工具层的重复调用检测（滑动窗口 + 参数哈希）和参数来源检查。
-# harness/01 第 7.2 节的 Monitor 管 Task 级的三种失败模式；这里管单个工具调用在执行前怎么拦。
+# 《执行循环与 Harness》第 7.2 节的 Monitor 管 Task 级的三种失败模式；这里管单个工具调用在执行前怎么拦。
 import hashlib
 import json
 import re
@@ -1168,17 +1168,17 @@ schema_ok = bool(re.fullmatch(r"ord_[A-Za-z0-9]{8}", "ord_00000000"))
 assert schema_ok and p.check("refund", {"order_id": "ord_00000000"})[0] is False
 ```
 
-触发后的处理顺序（提示 → 限制工具 → 终止）和阈值怎么校准，见 [01 第 7.3 节](../../runtime/loop-and-harness/README.md#73-触发之后怎么办)。
+触发后的处理顺序（提示 → 限制工具 → 终止）和阈值怎么校准，见 [触发之后怎么办](../../runtime/loop-and-harness/README.md#73-触发之后怎么办)。
 
-## 9 数值例子
+## 9 工具重试、并行调度与预算估算
 
-把本章的几笔账放在一起算一遍。
+重试上限约束单个请求的最坏调用次数，重试预算限制整个服务在统计窗口内允许的额外流量。五层各尝试三次，单个原始请求最多触发 243 次底层调用。这个上界与长期平均放大率相差很大，容量评审时应分别列出。
 
 | 问题 | 条件 | 结果 | 出处 |
 |---|---|---|---|
 | 重试放大 | 五层各尝试 3 次 | 最底层 3^5 = 243 倍 | Brooker，Builders' Library |
 | 重试放大 | 只在执行器一层尝试 3 次 | 3 倍 | 推导，第 6.3 节 |
-| 重试预算 | 重试占比 < 10%，下游全挂 | 总流量 < 1 + 1/9 ≈ 1.11 倍 | Google SRE 书，推导见第 6.4 节 |
+| 重试预算 | 重试占比 < 10%，下游持续失败 | 总流量 < 1 + 1/9 ≈ 1.11 倍 | Google SRE 书，推导见第 6.4 节 |
 | deadline 传递 | A 定 30 秒，自己用了 7 秒 | B 的剩余时间预算为 23 秒 | Google SRE 书 |
 | 退避等待 | b = 0.1 s，c = 5 s，Full Jitter | 前 3 次重试（n = 0、1、2）期望等待 0.05 + 0.1 + 0.2 = 0.35 s；n = 6，即第 7 次重试起碰到上限 | 推导 |
 | DAG 耗时 | W = 7，C = 4，P = 3 | 下界 max(4, 7/3) = 4，加速比上限 7/4 = 1.75 | 推导，第 5.3 节 |

@@ -1,6 +1,6 @@
 # 题目：量化：权重、激活与 KV 量化
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。
+> 对应知识章：[量化](README.md)。先闭卷作答，再看答案。
 
 ## infer-quant-001 对称量化和非对称量化有什么区别
 - level: 1
@@ -48,7 +48,7 @@
 
 **追问链**：
 1. 组从 128 改成 32 呢？→ 额外开销变成 1 bit，等效约 5 bit，约 44 GB；精度更好，代价是体积和读缩放的开销。
-2. 那 KV 能放多少？→ 回到[第 01 章](../kv-cache-memory/README.md)的公式，用 KV 头数、层数、head_dim 算每 token 字节，剩余显存除以它。
+2. 那 KV 能放多少？→ 回到[KV Cache 与显存估算](../kv-cache-memory/README.md)的公式，用 KV 头数、层数、head_dim 算每 token 字节，剩余显存除以它。
 
 **易错点**：
 - 只算 4 bit，忘了分组缩放和零点的开销。

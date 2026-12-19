@@ -18,7 +18,7 @@
 | 反馈时机 | 每题答完立刻打分 | 全部问完统一复盘 | 讲完后按评分要点打分 |
 | 中途提示 | 答不上时指出缺的点 | 不提示，追问后继续 | 澄清阶段按题目假设回答，其余不提示 |
 | 记分方式 | `record <题号> <得分>` | `record <题号> <得分> --mock <场次>` | 设计题本身不单独记分 |
-| 适合阶段 | 学完一章后 | 需要检验连续作答时 | 学完 [core/13](../domains/applications/system-design/README.md) 后 |
+| 适合阶段 | 学完一章后 | 需要检验连续作答时 | 学完 [系统设计](../domains/applications/system-design/README.md) 后 |
 
 ## 3 怎样组织一次模拟面试
 
@@ -46,7 +46,7 @@ python3 skills/interview-coach/scripts/coach.py mock --track harness -n 6 --json
 | 答得好的一点 | 第一句就说“不一定，超时不等于没执行”，并分开讲了只读和写操作 |
 | 最该改的一点 | 首次发起写入前把操作意图、参数和幂等键一起持久化。重规划可能改变步骤号，不能只凭步骤号认定是同一次业务操作。 |
 | 卡住的追问 | 无；追问“重试放在哪一层”接住了 |
-| 原文位置 | [harness/04 第 6 节](../domains/tools/tool-orchestration/README.md#6-超时重试与幂等) |
+| 原文位置 | [超时、重试与幂等](../domains/tools/tool-orchestration/README.md#6-超时重试与幂等) |
 
 **第 2 题** [harness-loop-003](../domains/runtime/loop-and-harness/questions.md#harness-loop-003-agent-什么时候该停为什么不能只靠模型说完成) Agent 什么时候该停，为什么不能只靠模型说“完成”
 
@@ -56,7 +56,7 @@ python3 skills/interview-coach/scripts/coach.py mock --track harness -n 6 --json
 | 答得好的一点 | 列出了步数、token、墙钟时间、用户取消四个条件 |
 | 最该改的一点 | 没讲“彼此独立”：计数和计时要在服务端，不能让模型自己报告用了几步 |
 | 卡住的追问 | “循环检测怎么做？”只说了“看是不是重复”，没说同一工具加规范化参数的哈希 |
-| 原文位置 | [harness/01 第 5 节](../domains/runtime/loop-and-harness/README.md#5-终止条件)、[第 7.1 节](../domains/runtime/loop-and-harness/README.md#71-检测规则怎么写) |
+| 原文位置 | [终止条件](../domains/runtime/loop-and-harness/README.md#5-终止条件)、[检测规则怎么写](../domains/runtime/loop-and-harness/README.md#71-检测规则怎么写) |
 
 **第 3 题** [harness-trace-003](../domains/services/tracing-replay/questions.md#harness-trace-003-线上-bad-case-重跑复现不了怎么办) 线上 bad case 重跑复现不了，怎么办
 
@@ -66,7 +66,7 @@ python3 skills/interview-coach/scripts/coach.py mock --track harness -n 6 --json
 | 答得好的一点 | 说出了“temperature 为 0 也不完全确定” |
 | 最该改的一点 | 主答案是“多跑几次看看”，方向错。应该先用记录做确定性重放：模型输出和工具结果都从日志注入，只重跑 Harness 代码 |
 | 卡住的追问 | “重放时工具调用怎么处理？”没答上；要点是全部走桩，有副作用的工具绝不能真执行 |
-| 原文位置 | [harness/06 第 6 节](../domains/services/tracing-replay/README.md#6-回放与复现线上问题) |
+| 原文位置 | [回放与复现线上问题](../domains/services/tracing-replay/README.md#6-回放与复现线上问题) |
 
 **第 4 题** [core-safety-003](../domains/governance/safety-reliability/questions.md#core-safety-003-怎么为-agent-设计工具权限) 怎么为 Agent 设计工具权限
 
@@ -76,7 +76,7 @@ python3 skills/interview-coach/scripts/coach.py mock --track harness -n 6 --json
 | 答得好的一点 | 讲了“授权由下游执行，不由模型判断”，并给出原因：模型可能被注入 |
 | 最该改的一点 | 功能、权限、自主三个方面讲得有点散，可以用这三个词开头，结构更清楚 |
 | 卡住的追问 | 无 |
-| 原文位置 | [core/10 第 4 节](../domains/governance/safety-reliability/README.md#4-工具权限与最小授权) |
+| 原文位置 | [工具权限与最小授权](../domains/governance/safety-reliability/README.md#4-工具权限与最小授权) |
 
 **第 5 题** [core-eval-004](../domains/evaluation/evaluation/questions.md#core-eval-004-passk-和-passk-有什么区别各自什么时候用) pass@k 和 pass^k 有什么区别，各自什么时候用
 
@@ -86,7 +86,7 @@ python3 skills/interview-coach/scripts/coach.py mock --track harness -n 6 --json
 | 答得好的一点 | 定义和单调性说对了，主动提到 k 等于 1 时两者相同 |
 | 最该改的一点 | 追问估计方法时，说“用平均成功率求 k 次方”，这是易错点 |
 | 卡住的追问 | “为什么不直接用 c/n 的 k 次方？”单题 n=5、c=3、k=3 时，直接立方得 0.216，不放回抽取的组合估计为 0.1。跨题时还要逐题估计再平均。 |
-| 原文位置 | [core/09 第 5.2 节](../domains/evaluation/evaluation/README.md#52-无偏估计为什么是组合数) |
+| 原文位置 | [无偏估计：为什么是组合数](../domains/evaluation/evaluation/README.md#52-无偏估计为什么是组合数) |
 
 **第 6 题** [core-agent-002](../domains/runtime/agent-architecture/questions.md#core-agent-002-agent-和-workflow-怎么选) Agent 和 Workflow 怎么选
 
@@ -96,7 +96,7 @@ python3 skills/interview-coach/scripts/coach.py mock --track harness -n 6 --json
 | 答得好的一点 | 区分了可以提前确定步骤的任务和依赖中间证据的任务，并举出项目里的路由实例 |
 | 最该改的一点 | 讲了 40 秒背景才到结论，第一句可以直接说标准 |
 | 卡住的追问 | 无 |
-| 原文位置 | [core/02 第 2.3 节](../domains/runtime/agent-architecture/README.md#23-workflow-与-agent-的边界) |
+| 原文位置 | [Workflow 与 Agent 的边界](../domains/runtime/agent-architecture/README.md#23-workflow-与-agent-的边界) |
 
 ### 4.2 记录命令
 
@@ -120,7 +120,7 @@ python3 <skill目录>/scripts/coach.py record core-agent-002 2 --mock 2026-12-06
 | 稳的 | 工具权限和重试这类“规则清楚”的题，能结论先行、接住一层追问 |
 | 弱的 | 可观测和复现（第 3 题），以及评测里的统计估计（第 5 题） |
 | 共同问题 | 追问到“具体怎么做”时容易停在原则，说不出规则或公式 |
-| 下一周重点 | 读 harness/06 第 6 节后重答第 3 题；把 core/09 第 5 节的估计式子自己推一遍 |
+| 下一周重点 | 读《Trace 与回放》第 6 节后重答第 3 题；把《评测与 Benchmark》第 5 节的估计式子自己推一遍 |
 
 整体评价不给“通过概率”，只说哪类稳、哪类弱和下周的复习重点。
 
@@ -140,7 +140,7 @@ python3 <skill目录>/scripts/coach.py record core-agent-002 2 --mock 2026-12-06
 | 1 | 按顺序写下被问到的每道题和追问，先不管自己答得怎样 | 10 分钟 |
 | 2 | 每道题后面补一句“我当时怎么答的”，标出卡住的位置 | 10 分钟 |
 | 3 | 给每道题自评 0/1/2，标准同 [scoring.md](../../skills/interview-coach/references/scoring.md) | 3 分钟 |
-| 4 | 记下项目和行为题环节被追问的点，更新 [02](02-project-pitch.md) 的追问答案和 [03](03-behavioral.md) 的故事库 | 5 分钟 |
+| 4 | 记下项目和行为题环节被追问的点，更新 [怎么讲自己的 Agent 项目](02-project-pitch.md) 的追问答案和 [行为题](03-behavioral.md) 的故事库 | 5 分钟 |
 | 5 | 记下面试官对哪部分特别感兴趣，下一轮可能继续问 | 2 分钟 |
 
 这一步不查资料、不纠结答对没有，只记录。查资料和练习放到当天晚些时候，用 skill 的复盘流程做。

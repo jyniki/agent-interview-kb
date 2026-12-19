@@ -1,6 +1,6 @@
 # 题目：Prompt 与 Context Engineering
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。
+> 对应知识章：[提示与上下文](README.md)。先闭卷作答，再看答案。
 
 ## core-prompt-001 Prompt Engineering 和 Context Engineering 有什么区别
 - level: 1

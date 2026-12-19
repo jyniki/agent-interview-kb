@@ -1,7 +1,7 @@
 # 端侧部署：模型选型、运行时与端云协同
 
 > 预计 150 分钟 · [配套练习](questions.md)
-> 前置：[01 KV Cache 与显存估算](../kv-cache-memory/README.md)（权重和 KV 公式、Decode 的带宽账）、[04 量化](../quantization/README.md)（INT4、分组量化、QAT、KV 量化）
+> 前置：[KV Cache 与显存估算](../kv-cache-memory/README.md)（权重和 KV 公式、Decode 的带宽账）、[量化](../quantization/README.md)（INT4、分组量化、QAT、KV 量化）
 
 ## 1 一次本地推理的峰值与持续开销
 
@@ -41,7 +41,7 @@ MobileLLM 论文（Meta，2024）给了一组常被引用的数：iPhone 15 的 
 
 ### 2.2 延迟：Decode 在端侧是带宽瓶颈
 
-[01 章第 2.3 节](../kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)推过算术强度。这里换成端侧最关心的形式：每秒能出几个 token。
+[每步读写多少字节：为什么 Decode 受带宽限制](../kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)推过算术强度。这里换成端侧最关心的形式：每秒能出几个 token。
 
 batch = 1 时，Decode 一步生成 1 个 token，要做两件事：
 
@@ -216,7 +216,7 @@ KV        M_kv = T · 2 · L · n_kv · d_h · s_kv          K 和 V，每层各
 合计      M    = M_w + M_kv + M_rt
 ```
 
-**等效位宽 w 从哪来**：GGUF 的 Q4_K 把 256 个权重组成一个超块（super-block），里面分 8 个块，每块 32 个权重。每个权重存 4 bit；每块有一个 6 bit 的 scale 和一个 6 bit 的 min；每个超块再存两个 FP16 的超块 scale。ggml 源码里 `block_q4_K` 的定义正是这样：2 个 `ggml_half`、12 字节 `scales`、128 字节 `qs`。合起来 144 字节存 256 个权重，即 4.5 bit/权重。量化原理和分组开销见 [04 章第 2.3 节](../quantization/README.md#23-量化粒度)。
+**等效位宽 w 从哪来**：GGUF 的 Q4_K 把 256 个权重组成一个超块（super-block），里面分 8 个块，每块 32 个权重。每个权重存 4 bit；每块有一个 6 bit 的 scale 和一个 6 bit 的 min；每个超块再存两个 FP16 的超块 scale。ggml 源码里 `block_q4_K` 的定义正是这样：2 个 `ggml_half`、12 字节 `scales`、128 字节 `qs`。合起来 144 字节存 256 个权重，即 4.5 bit/权重。量化原理和分组开销见 [量化粒度](../quantization/README.md#23-量化粒度)。
 
 **运行时开销**：llama.cpp 这类运行时要为中间激活和输出 logits 分配计算缓冲，大小和上下文长度、batch 大小、词表大小有关，因实现而异。本章用 0.15 GB 作为假设值，实际以运行时日志为准。
 
@@ -296,7 +296,7 @@ print(f"1.7B：参数 {n17/1e9:.2f}B，Q4 权重 {w/GB:.2f} GB，4K KV {kv_4k/GB
       f"10% 预算下最长 {ctx_fit} token；KV 在 {cross:.0f} token 时等于权重")
 ```
 
-### 3.3 数值例子：读一遍结果
+### 3.3 从模型配置估算端侧内存开销
 
 - 参数：从 config 数出 1.72B，非嵌入 1.41B，和模型卡的“1.7B，非嵌入 1.4B”一致。嵌入矩阵 151,936 × 2048 ≈ 0.31B，约占 18%。`tie_word_embeddings: true` 让输入嵌入和输出层共用一份，省掉同样大的一块。MobileLLM 论文报告，嵌入共享在它的 125M/350M 模型上减少约 10% 参数，精度只掉一点。
 - 权重：1.7e9 × 4.5 / 8 ≈ 0.96 GB。实际文件里嵌入层、输出层常用更高精度，会略大。
@@ -334,7 +334,7 @@ Decode 速度账见第 2.2 节代码：有效带宽 50 GB/s（假设值）时，
 
 `mmap` 对端侧有实际意义：模型文件映射进地址空间后，操作系统按页加载、在内存紧张时可以丢弃干净页，之后再从文件读回。代价是首次访问某些页时要从存储读，冷启动后的前几个 token 可能慢。
 
-**量化格式各管各的**。GGUF 有自己的量化类型（Hugging Face GGUF 文档列出）：Q4_K 为 4.5 bit/权重，Q5_K 为 5.5，Q6_K 为 6.5625，Q3_K 为 3.4375，Q2_K 为 2.625，IQ4_XS 为 4.25；Q4_0、Q8_0 等被标为旧格式。MLC LLM 的量化模式写成 `q4f16_1` 这样的名字，文档列出的选项有 `q0f16`、`q0f32`、`q3f16_1`、`q4f16_1`、`q4f32_1`，默认算法是分组量化。ExecuTorch 的量化在导出阶段按后端配置。三家格式互不通用，换运行时意味着重新转换和重新评测。量化原理见 [04 量化](../quantization/README.md)。
+**量化格式各管各的**。GGUF 有自己的量化类型（Hugging Face GGUF 文档列出）：Q4_K 为 4.5 bit/权重，Q5_K 为 5.5，Q6_K 为 6.5625，Q3_K 为 3.4375，Q2_K 为 2.625，IQ4_XS 为 4.25；Q4_0、Q8_0 等被标为旧格式。MLC LLM 的量化模式写成 `q4f16_1` 这样的名字，文档列出的选项有 `q0f16`、`q0f32`、`q3f16_1`、`q4f16_1`、`q4f32_1`，默认算法是分组量化。ExecuTorch 的量化在导出阶段按后端配置。三家格式互不通用，换运行时意味着重新转换和重新评测。量化原理见 [量化](../quantization/README.md)。
 
 **取舍**：
 
@@ -548,7 +548,7 @@ MobileLLM 论文认为在 1B 以下，结构比通常认为的更重要。它的
 
 ### 5.4 对 Agent 的提醒
 
-小模型最先掉的往往是指令遵循、工具调用格式和多步规划，而不是知识问答。蒸馏数据要覆盖 Agent 真实用到的工具调用轨迹；评测要测工具调用的格式正确率和参数正确率（评测方法见[第 04 章第 8 节](../quantization/README.md#8-量化对-agent-能力的影响)）。端侧模型还常配合约束解码保证输出格式合法，见 [05 章第 7 节](../agent-serving/README.md#7-结构化输出与约束解码)。
+小模型最先掉的往往是指令遵循、工具调用格式和多步规划，而不是知识问答。蒸馏数据要覆盖 Agent 真实用到的工具调用轨迹；评测要测工具调用的格式正确率和参数正确率（评测方法见[量化对 Agent 能力的影响](../quantization/README.md#8-量化对-agent-能力的影响)）。端侧模型还常配合约束解码保证输出格式合法，见 [结构化输出与约束解码](../agent-serving/README.md#7-结构化输出与约束解码)。
 
 ## 6 端云分工与路由
 
@@ -810,10 +810,10 @@ print(f"延迟盈亏点 p*={p_star}；p=0.7 时级联成本降到全云端的 {c
 
 | 问题 | 去哪看 |
 |---|---|
-| KV 公式、Decode 的算术强度 | [01 KV Cache 与显存估算](../kv-cache-memory/README.md) |
-| 量化原理、GPTQ/AWQ、KV 量化 | [04 量化](../quantization/README.md) |
-| 结构化输出、约束解码 | [05 Agent 服务](../agent-serving/README.md#7-结构化输出与约束解码) |
-| 端侧助手的系统设计 | [design/06 端侧助手](../../../design/06-on-device-assistant/README.md) |
+| KV 公式、Decode 的算术强度 | [KV Cache 与显存估算](../kv-cache-memory/README.md) |
+| 量化原理、GPTQ/AWQ、KV 量化 | [量化](../quantization/README.md) |
+| 结构化输出、约束解码 | [Agent 服务](../agent-serving/README.md#7-结构化输出与约束解码) |
+| 端侧助手的系统设计 | [端云协同的手机个人助理](../../../design/06-on-device-assistant/README.md) |
 
 ## 资料
 

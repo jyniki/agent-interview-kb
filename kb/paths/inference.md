@@ -2,7 +2,7 @@
 
 模型公司的 Agent 岗、端侧 Agent 岗会加考这部分，也适用于 Agent 推理服务优化。它通常作为配套方向，和 training 或 harness 一起选。专职推理引擎岗（CUDA kernel、引擎开发）不在本库范围。
 
-**前置章节**（来自 [inference.json](inference.json)）：[core/01 LLM 与 Transformer 基础](../domains/foundations/llm-foundations/README.md)。[core/15 GPU 与性能基础](../domains/foundations/gpu-performance/README.md)不是硬性前置，但第 7、8 章直接引用它，其他章的带宽和算力估算也用得上，建议先读。
+**前置章节**（来自 [inference.json](inference.json)）：[LLM 与 Transformer 基础](../domains/foundations/llm-foundations/README.md)。[GPU 与性能基础](../domains/foundations/gpu-performance/README.md)不是硬性前置，但第 7、8 章直接引用它，其他章的带宽和算力估算也用得上，建议先读。
 
 | 顺序 | 章节 | 预计分钟 | 学习优先级 | 配套题目 |
 |---|---|---|---|---|
@@ -17,7 +17,7 @@
 
 优先级用于学习教练安排章节。时间有限时，优先读与当前任务相关的部分。
 
-**相关设计题**：[05 多租户 Agent 推理服务](../design/05-agent-serving/README.md)、[06 端云协同的手机个人助理](../design/06-on-device-assistant/README.md)、[07 Agentic RL 训练平台](../design/07-agentic-rl-platform/README.md)。
+**相关设计题**：[多租户 Agent 推理服务](../design/05-agent-serving/README.md)、[端云协同的手机个人助理](../design/06-on-device-assistant/README.md)、[Agentic RL 训练平台](../design/07-agentic-rl-platform/README.md)。
 
 **相关论文精读**：[PagedAttention / vLLM](../papers/11-pagedattention-vllm.md)、[Speculative Decoding](../papers/12-speculative-decoding.md)、[AWQ](../papers/13-awq.md)。
 

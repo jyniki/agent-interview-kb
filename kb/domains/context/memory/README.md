@@ -656,7 +656,7 @@ assert all(k[0] != "alice" or v == [] for k, v in s.cache.items())
 print("ok")
 ```
 
-## 4 数值例子
+## 4 记忆检索评分与时间衰减
 
 ### 4.1 检索打分手算
 

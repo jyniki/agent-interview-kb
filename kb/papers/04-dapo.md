@@ -3,7 +3,7 @@
 > 论文：DAPO: An Open-Source LLM Reinforcement Learning System at Scale
 > 作者：Qiying Yu（第一作者、项目负责人）、Zheng Zhang、Ruofei Zhu 等（ByteDance Seed、清华 AIR、香港大学）
 > arXiv：[2503.14476](https://arxiv.org/abs/2503.14476)，v1 2025-03-18，v2 2025-05-20（采用 v2）
-> 相关章节：[training/03 GRPO 及其变体](../domains/training/grpo-family/README.md#4-dapo四个工程改进)、[training/04 Agentic RL](../domains/training/agentic-rl/README.md#5-异步-rollout-与长尾)
+> 相关章节：[GRPO 及其变体](../domains/training/grpo-family/README.md#4-dapo四个工程改进)、[Agentic RL](../domains/training/agentic-rl/README.md#5-异步-rollout-与长尾)
 
 ## 1 长推理训练中的四类失效
 
@@ -43,7 +43,7 @@ J_GRPO(θ) = E[(q,a)~D, {o_i}~π_θold(·|q)]
     (1/G) Σ_{i=1..G} (1/|o_i|) Σ_{t=1..|o_i|} ( min( r_{i,t}(θ) Â_{i,t}, clip(r_{i,t}(θ), 1−ε, 1+ε) Â_{i,t} ) − β D_KL(π_θ‖π_ref) )   （式 5）
 ```
 
-原文细节：式 4 的分子写成小写 r_i − mean({R_i})，和分母的 R_i、式 9 的 R_i 不一致，按上下文是笔误（HTML 的 LaTeX 源与 PDF 一致）。DAPO 版的式 5 把 KL 写在逐 token 的求和里面，和 DeepSeekMath 式 3 一致，见 [02 DeepSeekMath](02-deepseekmath-grpo.md)。2.2 节末尾专门强调 GRPO“在样本级计算目标”：先在每条回答内平均，再在回答之间平均，这为 3.3 节埋了伏笔。
+原文细节：式 4 的分子写成小写 r_i − mean({R_i})，和分母的 R_i、式 9 的 R_i 不一致，按上下文是笔误（HTML 的 LaTeX 源与 PDF 一致）。DAPO 版的式 5 把 KL 写在逐 token 的求和里面，和 DeepSeekMath 式 3 一致，见 [DeepSeekMath](02-deepseekmath-grpo.md)。2.2 节末尾专门强调 GRPO“在样本级计算目标”：先在每条回答内平均，再在回答之间平均，这为 3.3 节埋了伏笔。
 
 - **去掉 KL 项**（2.3 节）：训练长 CoT 推理模型时，模型分布本来就会大幅偏离初始模型，RLHF 里防止偏离的 KL 约束没有必要。
 - **规则奖励**（2.4 节，式 7）：避免奖励模型被 hack，直接用可验证任务的最终正确性：
@@ -77,7 +77,7 @@ r_{i,t}(θ) = π_θ(o_{i,t} | q, o_{i,<t}) / π_θold(o_{i,t} | q, o_{i,<t})
 
 **现象**：用朴素 PPO 或 GRPO 时策略熵快速下降（图 2b），同一组的回答几乎一样。
 
-优势为正且 r > 1+ε 时，该样本的裁剪目标变为常数。取 ε=0.2，旧概率 0.01 对应的转折点是 0.012，旧概率 0.9 则对应 1.08，超过概率能取到的最大值。概率仍可能因一次较大的梯度更新或共享参数而越过转折点。图 3a 报告，触发上界裁剪的 token 平均概率低于 0.2。详见 [training/03 第 4.1 节](../domains/training/grpo-family/README.md#41-clip-higher为什么只调大上界)。
+优势为正且 r > 1+ε 时，该样本的裁剪目标变为常数。取 ε=0.2，旧概率 0.01 对应的转折点是 0.012，旧概率 0.9 则对应 1.08，超过概率能取到的最大值。概率仍可能因一次较大的梯度更新或共享参数而越过转折点。图 3a 报告，触发上界裁剪的 token 平均概率低于 0.2。详见 [Clip-Higher：为什么只调大上界](../domains/training/grpo-family/README.md#41-clip-higher为什么只调大上界)。
 
 若简化为每轮恰好涨到裁剪转折点，概率从 p₀ 增至目标值需要 `⌈log(p_target/p₀)/log(1+ε_high)⌉` 轮。从 0.01 到 0.5，ε_high 为 0.2 和 0.28 时分别得到 22 轮和 16 轮。第 6.1 段代码演示这个特例，真实更新轮数没有这一硬下限。
 
@@ -87,7 +87,7 @@ r_{i,t}(θ) = π_θ(o_{i,t} | q, o_{i,<t}) / π_θold(o_{i,t} | q, o_{i,<t})
 
 在纯二值结果奖励下，G 个回答全部正确时组内奖励相同。加入稳定项后，优势与该组的奖励梯度都为零。若另加按长度变化的奖励，全对组也可能产生不同的分数。图 3b 统计的指标是全对题的比例。
 
-**推导**：通过率 p 的题出现零优势组的概率是 p^G + (1−p)^G，全 batch 的零优势比例 z 是它对 p 的分布取期望。不过滤时有梯度的题数约 (1−z)·N；过滤时每步要采约 N/(1−z) 道题。token 级聚合下零优势组的 token 仍在分母里，有效梯度再按它们的 token 占比缩小（知识章 [第 4.2 节](../domains/training/grpo-family/README.md#4-dapo四个工程改进)）。第 6.2 段代码验证。
+**推导**：通过率 p 的题出现零优势组的概率是 p^G + (1−p)^G，全 batch 的零优势比例 z 是它对 p 的分布取期望。不过滤时有梯度的题数约 (1−z)·N；过滤时每步要采约 N/(1−z) 道题。token 级聚合下零优势组的 token 仍在分母里，有效梯度再按它们的 token 占比缩小（知识章 [DAPO 的词元级聚合](../domains/training/grpo-family/README.md#4-dapo四个工程改进)）。第 6.2 段代码验证。
 
 **做法**：过采样，过滤掉准确率为 0 或 1 的题，“训练前一直采，直到 batch 填满准确率既不是 0 也不是 1 的样本”，保持每个 batch 的题数一致。算法 1 的流程：
 
@@ -100,7 +100,7 @@ for step = 1..M:
 
 原文细节：算法 1 输入里 “reward” 拼成 “reawrd”；第 5 行奖励写成小写 r_i；N 和 µ 在正文没有给数值。continue 回到开头会再执行一次 π_θold ← π_θ，但 θ 在这期间没更新，所以缓冲里的样本都来自同一个策略版本。缓冲满了之后多出的样本怎么处理、何时清空，算法 1 没有写。
 
-**效率**：论文认为这不一定降低训练效率：同步 RL 系统里、生成阶段不流水的话，生成时间主要由长尾样本决定，多采一些题影响不大（长尾的量化见 [training/04 第 5.1 节](../domains/training/agentic-rl/README.md#51-同步训练的长尾损失)）。图 6 是“在一个基线设置上”加和不加动态采样的对比。
+**效率**：论文认为这不一定降低训练效率：同步 RL 系统里、生成阶段不流水的话，生成时间主要由长尾样本决定，多采一些题影响不大（长尾的量化见 [同步训练的长尾损失](../domains/training/agentic-rl/README.md#51-同步训练的长尾损失)）。图 6 是“在一个基线设置上”加和不加动态采样的对比。
 
 ### 2.5 Token-Level Policy Gradient Loss（3.3 节、式 12）
 
@@ -108,7 +108,7 @@ GRPO 先在每条回答内对 token 求平均，再在回答之间平均，每�
 
 式 12 把分母换成 Σ_i |o_i|，每个 token 权重都是 1/Σ|o_i|，回答的总权重正比于长度。原文两句结论：长序列对整体梯度的影响更大；从单个 token 看，某个生成模式只要会提高或降低奖励，不论出现在多长的回答里，都被同等地推高或压低。
 
-三种聚合（GRPO、DAPO、Dr. GRPO）的权重表、跨 batch 时 DAPO 分母随机带来的偏差、梯度累积时该除以全局 token 数，知识章 [第 4.3 节](../domains/training/grpo-family/README.md#4-dapo四个工程改进) 和 6.3 节代码已经验证，这里不重复。精读补两点（推导，第 6.3 段代码验证）：
+三种聚合（GRPO、DAPO、Dr. GRPO）的权重表、跨 batch 时 DAPO 分母随机带来的偏差、梯度累积时该除以全局 token 数，知识章 [DAPO 的词元级聚合](../domains/training/grpo-family/README.md#43-token-级聚合和-dr-grpo-的常数分母差在哪) 和 6.3 节代码已经验证，这里不重复。精读补两点（推导，第 6.3 段代码验证）：
 
 - 一组 G = 4、两对两错、错误一方里有一条 12,000 token 的乱码时，样本级下乱码每个 token 的惩罚只有 600 token 错误回答的 1/20；token 级下两者相同。
 - 式 12 的分母在期望里面、按题计算，每道题总权重相同；实现里常见的整 mini-batch token 平均会让题与题之间也按 token 数加权，见知识章 4.3 节末尾。
@@ -132,7 +132,7 @@ R_length(y) = 0                                   若 |y| ≤ L_max − L_cache
 
 原文没有说清的地方：表 1 里 Overlong Filtering 和 Soft Overlong Punishment 都在最终配置中，但两者同时启用时被截断样本是被 mask 还是拿 −1 的长度惩罚，正文没有交代。
 
-工具调用场景里，截断原因要区分：长度上限造成的截断可以借鉴这套处理，工具超时造成的截断是环境问题，见 [training/04 第 2 节](../domains/training/agentic-rl/README.md#2-多轮-rollout-与环境交互)。
+工具调用场景里，截断原因要区分：长度上限造成的截断可以借鉴这套处理，工具超时造成的截断是环境问题，见 [多轮 rollout 与环境交互](../domains/training/agentic-rl/README.md#2-多轮-rollout-与环境交互)。
 
 ### 2.7 数据集（3.5 节、附录 A）
 
@@ -167,11 +167,11 @@ R_length(y) = 0                                   若 |y| ≤ L_max − L_cache
 
 - 只在数学任务上验证，作者说可以迁移到其他任务（4.1 节），但没有实验；答案被改写成整数，不代表开放答案的场景。
 - 消融是逐项累加，没有交互分析；ε_high、L_cache 没有扫描。去掉 KL 后对漂移的约束只剩 clip，靠 4.3 节的监控兜底。
-- 仍然保留了按 std 归一化的优势，[05 Dr. GRPO](05-dr-grpo.md) 认为这会带来难度偏差。
+- 仍然保留了按 std 归一化的优势，[Dr. GRPO](05-dr-grpo.md) 认为这会带来难度偏差。
 - 动态采样要过采样，在生成成本高或异步系统里，代价需要重新评估；它的效率论证依赖“同步、生成不流水”。
-- 仍用 token 级重要性比率。[06 GSPO](06-gspo.md) 认为 token 级比率在长序列和 MoE 上噪声大，改成序列级。
+- 仍用 token 级重要性比率。[GSPO](06-gspo.md) 认为 token 级比率在长序列和 MoE 上噪声大，改成序列级。
 
-和 Dr. GRPO 的对比是常考点：两者都处理长度带来的偏差。DAPO 用整组总 token 数做分母，Dr. GRPO 用一个固定常数（如生成长度上限）做分母，两种做法都让 token 的权重不再取决于它所在回答的长度。DAPO 保留 std 归一化，Dr. GRPO 去掉。跨 batch 时 DAPO 的分母是随机量，期望梯度不是策略梯度的常数倍，详见 [training/03 第 3 节](../domains/training/grpo-family/README.md#3-dr-grpo去掉两处归一化)。
+和 Dr. GRPO 的对比是常考点：两者都处理长度带来的偏差。DAPO 用整组总 token 数做分母，Dr. GRPO 用一个固定常数（如生成长度上限）做分母，两种做法都让 token 的权重不再取决于它所在回答的长度。DAPO 保留 std 归一化，Dr. GRPO 去掉。跨 batch 时 DAPO 的分母是随机量，期望梯度不是策略梯度的常数倍，详见 [Dr. GRPO：去掉两处归一化](../domains/training/grpo-family/README.md#3-dr-grpo去掉两处归一化)。
 
 ## 5 长度惩罚与采样过滤的先后关系
 

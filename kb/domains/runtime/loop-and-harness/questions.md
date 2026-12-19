@@ -1,6 +1,6 @@
 # 题目：Agent Loop 与 Harness 的边界
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。
+> 对应知识章：[执行循环与 Harness](README.md)。先闭卷作答，再看答案。
 
 ## harness-loop-001 Agent Loop 和 Harness 的边界在哪
 - level: 2

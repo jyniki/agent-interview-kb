@@ -1,8 +1,8 @@
 # GRPO 及其变体：Dr. GRPO、DAPO、GSPO
 
 > 预计 235 分钟 · [配套练习](questions.md)
-> 前置：[core/12 强化学习入门](../rl-basics/README.md)（策略梯度与基线、PPO 的 clip 目标、KL 估计量）
-> 相关：[04 Agentic RL](../agentic-rl/README.md)（多轮 rollout、工具返回的 loss mask）、[05 奖励与 Verifier](../reward-verifier/README.md)（奖励从哪来）、[07 RL 训练框架](../training-systems/README.md)（训练和推理引擎怎么协同）
+> 前置：[强化学习入门](../rl-basics/README.md)（策略梯度与基线、PPO 的 clip 目标、KL 估计量）
+> 相关：[Agentic RL](../agentic-rl/README.md)（多轮 rollout、工具返回的 loss mask）、[奖励与 Verifier](../reward-verifier/README.md)（奖励从哪来）、[RL 训练框架](../training-systems/README.md)（训练和推理引擎怎么协同）
 
 ## 1 损失为零时策略仍会更新
 
@@ -30,7 +30,7 @@ flowchart LR
 
 ## 2 原始 GRPO：从策略梯度到组内基线
 
-出处：[Shao 等，DeepSeekMath，arXiv 2402.03300](https://arxiv.org/abs/2402.03300)，2024-02，第 4.1 节和附录 A.1.6。精读见 [papers/02](../../../papers/02-deepseekmath-grpo.md)。
+出处：[Shao 等，DeepSeekMath，arXiv 2402.03300](https://arxiv.org/abs/2402.03300)，2024-02，第 4.1 节和附录 A.1.6。精读见 [DeepSeekMath](../../../papers/02-deepseekmath-grpo.md)。
 
 ### 2.1 起点：带基线的策略梯度
 
@@ -92,7 +92,7 @@ J_GRPO(θ) = E[ q ~ P(Q), {o_i}_{i=1..G} ~ π_θold(O|q) ]
 
 和 PPO 相比改了两处。第一，优势由组内相对奖励算出，不需要 critic。论文的理由之一是奖励模型本来就用同一问题下不同回答的比较数据训练，组内相对的算法和它一致。第二，KL 直接加在 loss 里，不加进每个 token 的奖励，这样 Â 的计算不受 KL 影响。
 
-过程监督（4.1.3 节）的版本把每个推理步骤的奖励一起标准化，token 的优势是它之后所有步骤标准化奖励之和。本章只讨论结果监督。奖励怎么设计见 [05 章](../reward-verifier/README.md)。
+过程监督（4.1.3 节）的版本把每个推理步骤的奖励一起标准化，token 的优势是它之后所有步骤标准化奖励之和。本章只讨论结果监督。奖励怎么设计见 [奖励与 Verifier](../reward-verifier/README.md)。
 
 ### 2.4 k3 KL 估计量：为什么无偏且非负
 
@@ -114,7 +114,7 @@ x − 1 是一个期望为 0 的控制变量。Schulman 的文章里写成 −lo
 
 **非负**。log 是凹函数，在 x = 1 处的切线是 x − 1，凹函数在切线下方，所以 log x ≤ x − 1，即 k3 ≥ 0，在 x = 1 时取等号。k3 就是 log x 和它切线之间的竖直距离。
 
-k1 = −log x 同样无偏，但单个样本可以为负。k2 = (log x)²/2 恒非负，通常有偏。各估计量的方差取决于概率比的分布。[core/12 第 6 节](../rl-basics/README.md#6-kl-约束三种别走太远)有三者的表。第 6.6 节用采样比较三者。下面的二元分布展示一种需要特别留意的情形。若当前策略很少生成某个词元，但参考策略仍给它一半概率，该词元的概率比很大，足以让 k3 的方差高于 k1。
+k1 = −log x 同样无偏，但单个样本可以为负。k2 = (log x)²/2 恒非负，通常有偏。各估计量的方差取决于概率比的分布。[KL 约束：三种“别走太远”](../rl-basics/README.md#6-kl-约束三种别走太远)有三者的表。第 6.6 节用采样比较三者。下面的二元分布展示一种需要特别留意的情形。若当前策略很少生成某个词元，但参考策略仍给它一半概率，该词元的概率比很大，足以让 k3 的方差高于 k1。
 
 ```python
 from math import log, isclose
@@ -168,13 +168,13 @@ DeepSeekMath 的设置是每次采样后只更新一次（4.2 节）。更新前
 | 要加载的模型 | 策略、参考、奖励、critic | 策略、参考、奖励（规则奖励时不需要奖励模型） |
 | 每题采样数 | 通常 1 个 | G 个，DeepSeekMath 用 64 |
 
-省掉的是一个和策略同规模的 critic：它的权重、梯度和优化器状态。显存按每参数多少字节估算见 [07 章第 2 节](../training-systems/README.md#2-显存估算参数梯度优化器状态激活)。
+省掉的是一个和策略同规模的 critic：它的权重、梯度和优化器状态。显存按每参数多少字节估算见 [显存估算：参数、梯度、优化器状态、激活](../training-systems/README.md#2-显存估算参数梯度优化器状态激活)。
 
-代价有三个。第一，每个问题要采 G 个回答，若平均长度相同，生成 token 数约为单次的 G 倍，耗时还受并发和前缀复用影响。第二，同组奖励全相同时（全对或全错），优势全为 0，这组只剩 KL 项的梯度。第三，结果监督下同一回答所有 token 的优势相同，没有 token 级的信用分配。多轮场景里的信用分配见 [04 章第 4 节](../agentic-rl/README.md#4-多轮信用分配)。
+代价有三个。第一，每个问题要采 G 个回答，若平均长度相同，生成 token 数约为单次的 G 倍，耗时还受并发和前缀复用影响。第二，同组奖励全相同时（全对或全错），优势全为 0，这组只剩 KL 项的梯度。第三，结果监督下同一回答所有 token 的优势相同，没有 token 级的信用分配。多轮场景里的信用分配见 [多轮信用分配](../agentic-rl/README.md#4-多轮信用分配)。
 
 ## 3 Dr. GRPO：去掉两处归一化
 
-出处：[Liu 等，Understanding R1-Zero-Like Training: A Critical Perspective，arXiv 2503.20783](https://arxiv.org/abs/2503.20783)，2025-03，第 3.1、3.2 节和附录 A。精读见 [papers/05](../../../papers/05-dr-grpo.md)。
+出处：[Liu 等，Understanding R1-Zero-Like Training: A Critical Perspective，arXiv 2503.20783](https://arxiv.org/abs/2503.20783)，2025-03，第 3.1、3.2 节和附录 A。精读见 [Dr. GRPO](../../../papers/05-dr-grpo.md)。
 
 论文图 4 把 GRPO 里实际起作用的优势写成“无偏优势被重新加权”：
 
@@ -266,7 +266,7 @@ loss_variant2 = masked_mean(ppo_loss, response_mask, dim=None).mean() # 按整�
 
 ## 4 DAPO：四个工程改进
 
-出处：[DAPO: An Open-Source LLM Reinforcement Learning System at Scale，arXiv 2503.14476](https://arxiv.org/abs/2503.14476)，2025-03，第 2.3 节和第 3 节。精读见 [papers/04](../../../papers/04-dapo.md)。
+出处：[DAPO: An Open-Source LLM Reinforcement Learning System at Scale，arXiv 2503.14476](https://arxiv.org/abs/2503.14476)，2025-03，第 2.3 节和第 3 节。精读见 [DAPO](../../../papers/04-dapo.md)。
 
 DAPO 是在长 CoT 推理训练里总结出的一组改动。目标（论文式 8）：
 
@@ -337,7 +337,7 @@ R_length(y) = 0                                   若 |y| ≤ L_max − L_cache
 
 L_max 是允许的最大长度，L_cache 是缓冲区长度。论文取期望最大长度 16,384，缓冲区 4,096，生成上限 20,480。第 6.5 节有它的实现。
 
-工具超时造成的截断是环境问题，不应该按长度惩罚，见 [04 章第 2 节](../agentic-rl/README.md#2-多轮-rollout-与环境交互)。
+工具超时造成的截断是环境问题，不应该按长度惩罚，见 [多轮 rollout 与环境交互](../agentic-rl/README.md#2-多轮-rollout-与环境交互)。
 
 ### 4.5 熵的动态：熵为什么会塌缩，怎么控制
 
@@ -393,7 +393,7 @@ Cov(y_i) = ( log π_θ(y_i) − mean_j log π_θ(y_j) ) · ( A(y_i) − mean_j A
 
 ## 5 GSPO：把重要性比率放到序列级
 
-出处：[Group Sequence Policy Optimization，arXiv 2507.18071](https://arxiv.org/abs/2507.18071)，2025-07，第 3、4、5 节。精读见 [papers/06](../../../papers/06-gspo.md)。
+出处：[Group Sequence Policy Optimization，arXiv 2507.18071](https://arxiv.org/abs/2507.18071)，2025-07，第 3、4、5 节。精读见 [GSPO](../../../papers/06-gspo.md)。
 
 ### 5.1 token 级比率的问题
 
@@ -463,11 +463,11 @@ GRPO 的应对是 Routing Replay：缓存旧策略激活的专家，算比率时
 s_{i,t}(θ) = sg[ s_i(θ) ] · π_θ(y_{i,t}|…) / sg[ π_θ(y_{i,t}|…) ]
 ```
 
-sg 是 stop-gradient（PyTorch 的 detach）。第二个因子数值上恒为 1，所以 s_{i,t} 的值等于 s_i，梯度却流过每个 token 自己的 log 概率。所有 token 优势相同时，它和 GSPO 完全等价。多轮 Agent 训练里工具返回的 token 仍要 mask 掉，见 [04 章第 3 节](../agentic-rl/README.md#3-工具返回的-loss-mask)。
+sg 是 stop-gradient（PyTorch 的 detach）。第二个因子数值上恒为 1，所以 s_{i,t} 的值等于 s_i，梯度却流过每个 token 自己的 log 概率。所有 token 优势相同时，它和 GSPO 完全等价。多轮 Agent 训练里工具返回的 token 仍要 mask 掉，见 [工具返回的 loss mask](../agentic-rl/README.md#3-工具返回的-loss-mask)。
 
 ## 6 组内优势、裁剪与熵变化的数值实验
 
-下面每段代码都能单独运行，结尾用 assert 检查结论。张量形状约定：N = B·G 是一个 batch 里的回答数（B 个问题，每题 G 个回答，同题的回答相邻存放），T 是补齐后的最大长度；logp 类张量是 (N, T)，每个 token 一个 log 概率；mask 是 (N, T)，模型生成的 token 为 1，prompt、padding、工具返回为 0。
+张量形状约定：N = B·G 是一个 batch 里的回答数（B 个问题，每题 G 个回答，同题的回答相邻存放），T 是补齐后的最大长度；logp 类张量是 (N, T)，每个 token 一个 log 概率；mask 是 (N, T)，模型生成的 token 为 1，prompt、padding、工具返回为 0。
 
 这里用“对 log π 的解析梯度”代替自动求导：真实训练里 logp 由模型算出，梯度会继续反传到参数，但每个 token 的梯度系数就是 loss 对这个 token logp 的导数。验证系数就能验证 loss 写得对不对。
 
@@ -1002,7 +1002,7 @@ assert len(picked) / N < 1e-2 and len(top) / N < 1e-2
 print("候选 %d 个，Clip-Cov 选 %d 个，KL-Cov 选 %d 个" % (len(cand), len(picked), len(top)))
 ```
 
-## 7 数值例子：一组 G = 4 的完整手算
+## 7 四个回答的组内优势与长度权重
 
 设 G = 4，奖励 r = [1, 1, 1, 0]（三对一错），四个回答长度 |o| = [100, 200, 300, 400]，错误回答最长。Dr. GRPO 的常数取 MAX_TOKENS = 2000。取 μ = 1、β = 0，所以 ρ = 1，clip 不起作用。
 
@@ -1064,7 +1064,7 @@ assert np.isclose((A_raw / (G * L_MAX))[3], w_dr[3])        # Dr. GRPO：不变
 print(np.round(w_grpo * 1e3, 4), np.round(w_dapo * 1e3, 4), np.round(w_dr * 1e3, 4))
 ```
 
-## 8 工程细节与常见坑
+## 8 从训练指标识别长度偏差和更新失效
 
 按版本和任务种类记录训练奖励、验证集准确率、正确和错误回答分开的平均长度、截断率、策略熵、零优势组比例、clip 比例（上界和下界分开）、log 比率的分位数、KL。
 
@@ -1094,7 +1094,7 @@ print(np.round(w_grpo * 1e3, 4), np.round(w_dapo * 1e3, 4), np.round(w_dr * 1e3,
 - 现象：截断率上升后训练变得不稳，奖励曲线抖动；或者模型开始故意写短，牺牲正确率。
 - 原因：截断回答没有最终答案，被判错，但推理可能是对的。
 - 排查：统计截断率，以及截断样本里推理过程看起来正确的比例（抽样人工看即可）。
-- 处理：先做 Overlong Filtering，把截断样本的 loss mask 掉；再加 4.4 节的软超长惩罚。在 Agent 场景里，工具超时导致的截断应该丢弃或重跑，不按长度惩罚，见 [04 章](../agentic-rl/README.md#2-多轮-rollout-与环境交互)。
+- 处理：先做 Overlong Filtering，把截断样本的 loss mask 掉；再加 4.4 节的软超长惩罚。在 Agent 场景里，工具超时导致的截断应该丢弃或重跑，不按长度惩罚，见 [多轮 rollout 与环境交互](../agentic-rl/README.md#2-多轮-rollout-与环境交互)。
 
 **5. loss 突然变成 NaN**
 
@@ -1108,7 +1108,7 @@ print(np.round(w_grpo * 1e3, 4), np.round(w_dapo * 1e3, 4), np.round(w_dr * 1e3,
 - 现象：每个 rollout 步的第一个 mini-batch 理论上是 on-policy 的，比率应该是 1，实际却明显偏离 1，clip 比例在第一步就不为 0。
 - 原因：rollout 用推理引擎（如 vLLM、SGLang），训练用训练引擎（如 Megatron、FSDP），两边的 kernel、精度、并行切分不同，同一个 token 算出的 log 概率不同。GSPO 论文 5.4 节说，实践中通常用训练引擎重算旧策略的似然。
 - 排查：取一批 rollout，在训练引擎里用同一份参数重算 log 概率，和推理引擎返回的值逐 token 比较，看 log 比率的分布和最大值。
-- 处理：分两层。第一层，PPO 比率的分母 π_θold 用训练引擎重算，这样比率在第一个 mini-batch 上恰为 1，clip 的含义正确。第二层，重算并没有改变样本的来源：token 仍是推理引擎的分布 π_infer 采出来的，而梯度求的是训练引擎的 π_train。名义上 on-policy，实际是 off-policy，要再乘一个 π_train/π_infer 的重要性权重做修正，常见的是截断重要性采样（TIS）和按序列丢弃的掩码重要性采样（MIS）；另一个方向是从精度上缩小差距，例如 RL 阶段改用 FP16。推导、代码和取舍见 [07 章第 5.7 节](../training-systems/README.md#57-训推概率不一致π_train-和-π_infer)。监控上要单独记录 log(π_train/π_infer) 的均值和尾部分位数，它往往先于奖励崩溃上涨。
+- 处理：分两层。第一层，PPO 比率的分母 π_θold 用训练引擎重算，这样比率在第一个 mini-batch 上恰为 1，clip 的含义正确。第二层，重算并没有改变样本的来源：token 仍是推理引擎的分布 π_infer 采出来的，而梯度求的是训练引擎的 π_train。名义上 on-policy，实际是 off-policy，要再乘一个 π_train/π_infer 的重要性权重做修正，常见的是截断重要性采样（TIS）和按序列丢弃的掩码重要性采样（MIS）；另一个方向是从精度上缩小差距，例如 RL 阶段改用 FP16。推导、代码和取舍见 [训推概率不一致：π_train 和 π_infer](../training-systems/README.md#57-训推概率不一致π_train-和-π_infer)。监控上要单独记录 log(π_train/π_infer) 的均值和尾部分位数，它往往先于奖励崩溃上涨。
 
 **7. MoE 模型上 token 比率剧烈波动，训练崩溃**
 
@@ -1143,7 +1143,7 @@ print(np.round(w_grpo * 1e3, 4), np.round(w_dapo * 1e3, 4), np.round(w_dr * 1e3,
 - 原因：两种比率的尺度差几个数量级（5.4 节）。
 - 处理：换算法时重新调 clip 范围，并以 clip 比例作为调参依据。
 
-## 9 对比与取舍
+## 9 组内优化方法的归一化、裁剪与适用条件
 
 ### 9.1 五种方法的差别
 
@@ -1174,7 +1174,7 @@ print(np.round(w_grpo * 1e3, 4), np.round(w_dapo * 1e3, 4), np.round(w_dr * 1e3,
 - 按回答平均再取组均值时，两条轨迹分别为 +1/200 和 −1/800。
 - 按有效 token 平均时，系数分别为 +1/500 和 −1/500。长轨迹包含更多项，实际梯度还取决于各项方向。
 
-如果工具又返回 500 个 token，策略项总数仍为 500。只在分子屏蔽工具返回、分母却计入全部 1,000 个 token，会把后一个目标的梯度缩小一半。实现见 [04 Agentic RL](../agentic-rl/README.md#3-工具返回的-loss-mask)。
+如果工具又返回 500 个 token，策略项总数仍为 500。只在分子屏蔽工具返回、分母却计入全部 1,000 个 token，会把后一个目标的梯度缩小一半。实现见 [Agentic RL](../agentic-rl/README.md#3-工具返回的-loss-mask)。
 
 ## 资料
 

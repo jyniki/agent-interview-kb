@@ -1057,7 +1057,7 @@ OpenAI Agents SDK 有一个对应的开关，在 `RunConfig(tool_execution=ToolE
 
 **拒绝要写回原因**。模型不知道自己被拒，会换个参数再调同一个工具。Claude Agent SDK 的做法是把拒绝消息作为工具结果交给模型；OpenAI Agents SDK 可以给 `state.reject(...)` 传 `rejection_message`。审批界面展示的内容要由执行器从真实参数生成，不能用模型写的说明，见 [沙箱与权限](../../tools/sandbox-permissions/README.md)。
 
-## 9 数值例子：给一个任务配预算
+## 9 如何为单个任务分配调用预算
 
 把第 6 节的数字串起来，给一个虚构的编程任务配一套预算。条件：
 
@@ -1173,7 +1173,7 @@ assert count_turns(parallel) == 3 and count_turns(serial) == 4
 
 若预算仅允许三轮，串行方案完成写表后就无法再生成答复。此时文件可能完整，交互却没有正常结束。恢复前先校验已有文件和交付记录，避免重发报告。反过来，交互正常结束也不能证明统计没有漏项。
 
-## 11 对比与取舍
+## 11 执行循环、预算控制与恢复粒度
 
 ### 11.1 三个框架的循环结构
 

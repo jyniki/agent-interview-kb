@@ -1,6 +1,6 @@
 # 题目：意图路由、任务规划与推理
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。
+> 对应知识章：[意图路由、任务规划与推理](README.md)。先闭卷作答，再看答案。
 
 ## core-plan-001 CoT 为什么有效，Self-Consistency 又改进了什么
 - level: 1
@@ -96,7 +96,7 @@
 
 **追问链**：
 1. 编程 Agent 里怎么用反思？→ 跑测试，把失败信息交给模型，模型分析原因再改；反馈来自测试，不是模型自己判断。
-2. 只能靠模型当评委时怎么减少偏差？→ 用不同模型或不同 prompt 当评委，给明确的检查清单，设最大轮数。评委偏差的细节见 [evaluation/02 LLM-as-Judge](../../evaluation/llm-as-judge/README.md)。
+2. 只能靠模型当评委时怎么减少偏差？→ 用不同模型或不同 prompt 当评委，给明确的检查清单，设最大轮数。评委偏差的细节见 [LLM-as-Judge](../../evaluation/llm-as-judge/README.md)。
 3. Reflexion 的反思存在哪、存多久？→ 存在情景记忆里，在后续尝试时放进上下文；要控制条数，否则过时的反思会误导模型。
 
 **易错点**：
@@ -270,7 +270,7 @@
 **一句话答案**：固定预算按接口约定设置推理用量，自适应模式允许按任务调整。effort 表示推理投入档位，具体行为和能否保证硬上限取决于模型与版本。
 
 **要点**：
-- 出处：[第 2.4 节](README.md#24-控制思考长度预算自适应思考与-effort)，按 Anthropic 的 Extended thinking、Effort 文档和 OpenAI 的 Reasoning 文档整理（2026-12 查阅）。
+- 出处：[控制思考长度：预算、自适应思考与 effort](README.md#24-控制思考长度预算自适应思考与-effort)，按 Anthropic 的 Extended thinking、Effort 文档和 OpenAI 的 Reasoning 文档整理（2026-12 查阅）。
 - Anthropic 的 `budget_tokens` 最小 1,024、要小于 `max_tokens`，是目标值不是硬上限；已标为旧功能，Claude 4.7 及以后的模型不再支持。
 - effort 档位低时，工具调用更少、更简短，简单题可能完全不思考；各模型的可选档位和默认值不同。
 - 推理 token 按输出计费，也算在 `max_tokens` / `max_output_tokens` 里。OpenAI 不返回推理内容；Anthropic 的 thinking 块默认（`display: "omitted"`）文本为空，设 `display: "summarized"` 才返回思考的摘要；计费都按实际生成的思考 token，不按看到的长度。
@@ -298,7 +298,7 @@
 - 出处：Chen 等（arXiv 2412.21187，2024-12）式 (1) 定义结果效率 ξ_O；图 2 里 QwQ-32B-Preview 答“2+3=?”写了 901 token，39 token 时已经答对。
 - 论文报告超过 92% 的情况下第一轮解已经正确；用 SimPO 在“第一个正确解加一次复查”上训练，MATH500 的 token 从 2,407.9 降到 1,330.7，正确率 93.0 到 92.8（表 4）。
 - 原因和第 2.3 节的 S 形曲线一致：简单题的所需 token 中位数小，统一的大预算大半花在平台区。
-- [第 2.4 节](README.md#24-控制思考长度预算自适应思考与-effort) 的模拟（参数假设）：全用高档最准；按档路由 token 降到约三成，掉几个点；加校验和升档拿回大部分精度，token 仍不到一半。
+- [控制思考长度：预算、自适应思考与 effort](README.md#24-控制思考长度预算自适应思考与-effort) 的模拟（参数假设）：全用高档最准；按档路由 token 降到约三成，掉几个点；加校验和升档拿回大部分精度，token 仍不到一半。
 
 **追问链**：
 1. 升档的前提是什么？→ 失败能被便宜地发现，例如测试、schema 校验、评分器；发现不了就只能靠更准的难度估计。

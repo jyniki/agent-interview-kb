@@ -1,8 +1,8 @@
 # MoE 训练
 
 > 预计 180 分钟 · [配套练习](questions.md)
-> 前置：[07 RL 训练框架、并行与显存估算](../training-systems/README.md)（DP/TP/PP/ZeRO、ring all-reduce、每参数 16 字节）、[03 GRPO 及其变体](../grpo-family/README.md)（token 级与序列级重要性比率）
-> 相关：MoE 推理部署（EP 部署、专家负载、显存与带宽）见 [inference/07 MoE 推理与专家并行](../../inference/moe-inference/README.md)；all-to-all 等通信原语的通用推导见 [core/15 GPU 与性能基础](../../foundations/gpu-performance/README.md)
+> 前置：[RL 训练框架、并行与显存估算](../training-systems/README.md)（DP/TP/PP/ZeRO、ring all-reduce、每参数 16 字节）、[GRPO 及其变体](../grpo-family/README.md)（token 级与序列级重要性比率）
+> 相关：MoE 推理部署（EP 部署、专家负载、显存与带宽）见 [MoE 推理与专家并行](../../inference/moe-inference/README.md)；all-to-all 等通信原语的通用推导见 [GPU 与性能基础](../../foundations/gpu-performance/README.md)
 
 ## 1 从专家队列还原丢失的路由
 
@@ -535,7 +535,7 @@ EP 和其他并行方式的区别：
 | | 切什么 | 每层通信 |
 |---|---|---|
 | DP | 不切参数，切数据 | 每步一次梯度 all-reduce |
-| TP | 切每个矩阵 | 每层前向、反向各 2 次 all-reduce（07 章 3.2 节） |
+| TP | 切每个矩阵 | 每层前向、反向各 2 次 all-reduce（《训练框架与资源估算》第 3.2 节） |
 | EP | 不切单个专家，把不同专家放不同卡；非专家部分像 DP 一样复制 | 每个 MoE 层前向 2 次、反向 2 次 all-to-all |
 
 ### 5.2 两次 all-to-all
@@ -559,7 +559,7 @@ combine ：同样 k 份 × h × (n_ep − 1)/n_ep × 每元素字节
 
 两个性质：数据量**和 k 成正比**，**和专家总数 E 无关**。E 从 256 加到 1024，每 token 的通信不变；k 从 8 降到 4，通信减半。如果同一张卡上的多个专家只发一份，期望份数从 k 降到 `n_ep · (1 − C(E − E/n_ep, k) / C(E, k))`。
 
-和 TP 比：TP = 8 切同一个 FFN，前向一次 all-reduce，每 token 每卡发 `2(t − 1)/t · h` 个元素（07 章 3.1 节）。EP（n_ep = 64、k = 8）一个 MoE 层前向的数据量约是它的 9 倍（第 6 节代码核对），主要差在乘了 k。all-to-all 在不同拓扑下的耗时模型见 [core/15 GPU 与性能基础](../../foundations/gpu-performance/README.md)。
+和 TP 比：TP = 8 切同一个 FFN，前向一次 all-reduce，每 token 每卡发 `2(t − 1)/t · h` 个元素（《训练框架与资源估算》第 3.1 节）。EP（n_ep = 64、k = 8）一个 MoE 层前向的数据量约是它的 9 倍（第 6 节代码核对），主要差在乘了 k。all-to-all 在不同拓扑下的耗时模型见 [GPU 与性能基础](../../foundations/gpu-performance/README.md)。
 
 GShard 在 TPU 上测得 AllToAll 的耗时随分区数次线性增长（5.2 节、图 9）；在 GPU 集群上，跨节点的 all-to-all 受 IB 带宽限制，所以要把流量尽量留在节点内。
 
@@ -582,11 +582,11 @@ Megatron-Core 的 MoE 文档给出的经验（2026-11 查阅）：模型并行�
 
 显存上，Megatron-Core 文档的表格写 EP 把 MoE 层的权重和优化器状态切成 1/n_ep，峰值激活约不变，但会随负载均衡情况变化：负载不均时，某张卡收到的 token 远多于平均，激活峰值跟着涨。
 
-## 6 数值例子：参数量、FLOPs、显存与通信
+## 6 专家模型的参数量、计算量、显存与通信量
 
 ### 6.1 估算口径
 
-- **总参数**：所有专家都要存、都要有优化器状态。显存按总参数算，混合精度 Adam 每参数 16 字节（07 章 2.1 节）。
+- **总参数**：所有专家都要存、都要有优化器状态。显存按总参数算，混合精度 Adam 每参数 16 字节（《训练框架与资源估算》第 2.1 节）。
 - **激活参数**：每 token 实际参与计算的参数，等于非专家参数 + (k + 共享专家数) × 一个专家 + 路由器。
 - **训练 FLOPs**：Kaplan 等的口径是每 token 约 6N（前向 2N、反向 4N，N 为非嵌入参数，忽略注意力里和序列长度相关的项）。MoE 把 N 换成激活参数（推导：没被选中的专家不做乘加）。下面为简单起见，把嵌入也算进激活参数，偏保守。
 
@@ -594,7 +594,7 @@ Megatron-Core 的 MoE 文档给出的经验（2026-11 查阅）：模型并行�
 
 ### 6.2 实现：从 config 数参数、估 FLOPs 和通信
 
-注意力参数沿用 [inference/01 第 3.2 节](../../inference/kv-cache-memory/README.md) 的 MLA 和 GQA 数法。
+注意力参数沿用 [KV Cache 与显存估算](../../inference/kv-cache-memory/README.md) 的 MLA 和 GQA 数法。
 
 ```python
 from math import comb
@@ -641,7 +641,7 @@ print(f"V3 {tot/1e9:.1f}B / {act/1e9:.2f}B，路由专家占总参数 {routed_sh
 assert round(routed_share, 3) == 0.974
 
 # 2) 训练 FLOPs ≈ 6 × 激活参数 × token 数（Kaplan 等的 6N 口径，忽略注意力的 s 相关项）
-#    显存按总参数算：混合精度 Adam 每参数 16 字节（07 章 2.1 节）
+#    显存按总参数算：混合精度 Adam 每参数 16 字节（《训练框架与资源估算》第 2.1 节）
 flops_per_token = 6 * act
 assert round(flops_per_token / 1e9) == 225
 assert round(6 * tot / flops_per_token, 1) == 17.9             # 同样总参数的稠密模型要 17.9 倍计算
@@ -676,7 +676,7 @@ assert round(b_naive / 1e3, 1) == 169.3 and round(c_dedup, 2) == 7.68
 # 和专家数 E 无关、和 k 成正比：k 从 8 降到 4，通信减半
 assert a2a_bytes_per_token(h, 4, 64, E, 1, 2)[0] * 2 == b_naive
 assert a2a_bytes_per_token(h, k, 64, 1024, 1, 2)[0] == b_naive
-# 对比 TP=8 切同一个 FFN：前向一次 all-reduce，每 token 发 2(t−1)/t·h 个元素（07 章 3.1 节）。
+# 对比 TP=8 切同一个 FFN：前向一次 all-reduce，每 token 发 2(t−1)/t·h 个元素（《训练框架与资源估算》第 3.1 节）。
 # 都按 BF16 算，EP 一层前向的数据量约是它的 9 倍，主要因为乘了 k
 ep_bf16 = a2a_bytes_per_token(h, k, 64, E, 2, 2)[0]
 tp_bf16 = 2 * (8 - 1) / 8 * h * 2
@@ -709,7 +709,7 @@ assert round(total_flops / 1e24, 2) == 3.33 and round(total_flops / gpu_seconds 
 non_routed = tot - (61 - 3) * 256 * e
 assert round(non_routed / 1e9, 1) == 17.1 and round((61 - 3) * 8 * e / 1e9, 1) == 20.4
 
-# 8) 每卡模型状态（推导，按 07 章每参数 16 字节、未计 ZeRO-1 切分和 V3 的低精度优化器状态）
+# 8) 每卡模型状态（推导，按《训练框架与资源估算》每参数 16 字节、未计 ZeRO-1 切分和 V3 的低精度优化器状态）
 per_gpu_params = expert_per_gpu + non_expert_per_gpu
 assert round(16 * per_gpu_params / 1e9, 1) == 27.3
 # 2048 张卡（论文）÷ PP 16 = 128 份非专家参数副本；÷ (PP 16 × EP 64) = 每个专家只有 2 份副本。
@@ -810,7 +810,7 @@ mask 来自推理，梯度仍经过训练端的 s_train 流回路由器。论文
 
 ### 7.3 为什么序列级比率更稳
 
-GSPO 的结论是：序列级比率是 token log 比率的平均，一个 token 因换专家产生的剧变被 1/|y| 平均掉，所以不需要 Routing Replay。推导和数字见 [03 章 5.5 节](../grpo-family/README.md#55-为什么对-moe-更稳)。下面的代码从 MoE 这一侧补上机制：谁在换专家、换了之后比率怎么变、重放能修到什么程度。
+GSPO 的结论是：序列级比率是 token log 比率的平均，一个 token 因换专家产生的剧变被 1/|y| 平均掉，所以不需要 Routing Replay。推导和数字见 [GSPO 与专家路由波动](../grpo-family/README.md#55-为什么对-moe-更稳)。下面的代码从 MoE 这一侧补上机制：谁在换专家、换了之后比率怎么变、重放能修到什么程度。
 
 ### 7.4 实现：路由抖动和重放
 
@@ -940,8 +940,6 @@ ST-MoE 第 4 节的几条观察（T5 式的编码器-解码器 MoE，微调到�
 
 ## 8 路由负载与跨设备训练异常
 
-每条写现象、原因、排查和处理。
-
 **1. 训练早期 OOM，之后又正常**
 
 - 现象：前几百步某张卡 OOM，报错的总是同一两张卡；或者峰值显存随步数剧烈波动。
@@ -1031,7 +1029,7 @@ ST-MoE 第 4 节的几条观察（T5 式的编码器-解码器 MoE，微调到�
 
 | 手段 | 做法 | 代价 |
 |---|---|---|
-| 序列级比率（GSPO） | 比率按序列算，单 token 跳变被平均 | 改了目标，clip 范围要重新调（03 章） |
+| 序列级比率（GSPO） | 比率按序列算，单 token 跳变被平均 | 改了目标，clip 范围要重新调（《GRPO 及其变体》） |
 | Routing Replay | 旧策略的路由用于新策略的比率 | 存路由、额外通信；锁住路由 |
 | R3 | 推理端的路由 mask 用于训练前向 | 推理端要导出 mask，前缀缓存要配套 |
 | 冻结偏置、路由用 FP32 | 去掉一部分路由变化来源 | 挡不住前面层变化带来的抖动 |

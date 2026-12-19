@@ -1,7 +1,7 @@
 # 设计题：仓库级 Coding Agent
 
 > 设计题 · harness、evaluation · 限时 45 分钟 · 追问题：[questions.md](questions.md)
-> 前置：[harness/07 Coding Agent 与 Computer-Use Agent](../../domains/applications/coding-agent/README.md)、[harness/03 权限、审批与沙箱隔离](../../domains/tools/sandbox-permissions/README.md)、[harness/02 上下文装配、压缩与断点续跑](../../domains/context/context-compaction/README.md)、[SWE-bench 精读](../../papers/09-swe-bench.md)、[core/13 系统设计方法](../../domains/applications/system-design/README.md)
+> 前置：[Coding Agent 与 Computer-Use Agent](../../domains/applications/coding-agent/README.md)、[权限、审批与沙箱隔离](../../domains/tools/sandbox-permissions/README.md)、[上下文装配、压缩与断点续跑](../../domains/context/context-compaction/README.md)、[SWE-bench 精读](../../papers/09-swe-bench.md)、[系统设计方法](../../domains/applications/system-design/README.md)
 
 ## 1 题面
 
@@ -22,7 +22,7 @@
 
 ## 3 估算
 
-参数集中在代码开头，每个都标了来源：单价是示例值，不是任何厂商的报价；缓存写 1.25 倍、读 0.1 倍出自 Anthropic 文档，0.1 倍是多数模型的读价（2026-12 查阅时，Opus 5.5、Sonnet 5.5 是 0.05 倍，个别模型更低），换模型时改 `M_R` 即可，见 [core/13 第 3.2 节](../../domains/applications/system-design/README.md#32-成本按调用拆缓存有盈亏点)；Qwen3-32B 的层数、KV 头数、head_dim 和参数量摘自它的 Hugging Face config.json 和模型卡（2026-11 查阅）；其余标“假设”的数字是为了把数量级算出来。下面的 token 数都是假设值；换到 Claude 4.7 及以后的模型时，官方说新分词器对同样文本约多出 30% 的 token，要用新模型重测（见 core/13 第 3.2 节）。
+参数集中在代码开头，每个都标了来源：单价是示例值，不是任何厂商的报价；缓存写 1.25 倍、读 0.1 倍出自 Anthropic 文档，0.1 倍是多数模型的读价（2026-12 查阅时，Opus 5.5、Sonnet 5.5 是 0.05 倍，个别模型更低），换模型时改 `M_R` 即可，见 [成本：按调用拆，缓存有盈亏点](../../domains/applications/system-design/README.md#32-成本按调用拆缓存有盈亏点)；Qwen3-32B 的层数、KV 头数、head_dim 和参数量摘自它的 Hugging Face config.json 和模型卡（2026-11 查阅）；其余标“假设”的数字是为了把数量级算出来。下面的 token 数都是假设值；换到 Claude 4.7 及以后的模型时，官方说新分词器对同样文本约多出 30% 的 token，要用新模型重测（见《系统设计》第 3.2 节）。
 
 有两处做法和粗算不同，都是推导：
 
@@ -31,7 +31,7 @@
 
 ```python
 """仓库级 Coding Agent：规模、token 与缓存、时长、成本、容量。
-单价是示例值，不是任何厂商的报价；倍数见 core/13 第 3.2 节；其余标“假设”的都是为算数量级设定的。"""
+单价是示例值，不是任何厂商的报价；倍数见《系统设计》第 3.2 节；其余标“假设”的都是为算数量级设定的。"""
 import math
 import numpy as np
 
@@ -149,17 +149,27 @@ print(f"4) 单任务期望 ${mean_cost:.2f}、P95 ${p95_cost:.2f}；每天模型
 
 # ---------- 5) 容量：在途沙箱、模型并发、配额 ----------
 L = peak_h / 60 * mean_min                                        # Little 定律
-L99 = L + 2.33 * math.sqrt(L)                                     # 泊松近似的 p99
+# 在独立泊松到达、稳态且不受并发上限约束时，计算在途需求的整数分位数。
+def poisson_p99(mean):
+    mass = cdf = math.exp(-mean)
+    for k in range(1, 1000):
+        if cdf >= 0.99:
+            return k - 1
+        mass *= mean / k
+        cdf += mass
+    raise ValueError("本例只处理小规模并发")
+
+L99 = poisson_p99(L)
 L_model = L * model_s.sum() / total_s.sum()                       # 同一时刻在等模型的任务
-L_model99 = L_model + 2.33 * math.sqrt(L_model)
+L_model99 = poisson_p99(L_model)
 wr_per_min = np.mean([cache[s][3] for s in steps]) / mean_min     # 每任务每分钟的未缓存输入
 itpm, otpm = L * wr_per_min, L * steps.mean() * OUT / mean_min
-assert round(L, 1) == 49.4 and math.ceil(L99) == 66
+assert round(L, 1) == 49.4 and L99 == 66
 assert round(L_model / L, 1) == 0.3                              # 在等模型的约占在途的三成
-assert round(L_model) == 15 and math.ceil(L_model99) == 25
+assert round(L_model) == 15 and L_model99 == 25
 assert round(itpm / 1e3) == 466 and round(otpm / 1e3, 1) == 59.2
 assert peak_h / 60 * 20 == 60                                     # 粗算（每任务 20 分钟）是 60 个
-print(f"5) 高峰在途沙箱 {L:.1f}、p99 {math.ceil(L99)}；同时在等模型 {L_model:.0f}、p99 {math.ceil(L_model99)}；"
+print(f"5) 高峰在途沙箱 {L:.1f}、p99 {L99}；同时在等模型 {L_model:.0f}、p99 {L_model99}；"
       f"ITPM {itpm/1e3:.0f}K、OTPM {otpm/1e3:.1f}K")
 
 # ---------- 6) 上下文上限：不折叠时长任务撑爆窗口（取整个任务里最长的一次请求） ----------
@@ -173,8 +183,8 @@ W_GB = 32.8e9 * 2 / 1e9                # 模型卡：32.8B 参数
 kv_sess = KV_TOK * tot40 / 40 / 1e9    # 按平均上下文算一条会话的 KV
 usable = 2 * 80 * 0.9 - W_GB           # 假设：两张 80 GB 卡一个实例，显存用到九成
 per_inst = int(usable // kv_sess)
-inst_keep = math.ceil(math.ceil(L99) / per_inst)
-inst_evict = math.ceil(math.ceil(L_model99) / per_inst)
+inst_keep = math.ceil(L99 / per_inst)
+inst_evict = math.ceil(L_model99 / per_inst)
 assert KV_TOK == 262_144 and round(kv_sess, 1) == 10.1 and per_inst == 7
 assert inst_keep == 10 and inst_evict == 4
 print(f"7) 每 token KV {KV_TOK:,} B，每会话 {kv_sess:.1f} GB，单实例放 {per_inst} 条；"
@@ -207,10 +217,10 @@ print(f"7) 每 token KV {KV_TOK:,} B，每会话 {kv_sess:.1f} GB，单实例放
 | 每天输入 token | 14.6 亿，其中未命中 1.4 亿 | 和配额谈判时报未命中的那部分 |
 | 时长 | P50 15.1 分钟，P95 27.8 分钟 | P50 在 20 分钟内；P95 靠步数上限和进度通知兜住 |
 | P50 时长分解 | 沙箱就绪 1.5、模型 4.4、工具 3.8、模块测试 4.0、审查 1.5（分钟） | 时间分散在五处，没有单点；全量测试一项就会吃掉 15 分钟 |
-| 并发 | 高峰在途沙箱 49.4，p99 66；同时在等模型 15，p99 25 | 节点容量按 66 个在途沙箱留；预热池只是其中待命的一小部分，按就绪时间定（第 5.3 节，90 秒就绪时 10 个）；模型侧并发只有在途的三成 |
+| 并发 | 高峰在途沙箱 49.4，p99 66；同时在等模型 15，p99 25 | 66 个运行中沙箱是并发需求的基线，待命和回收中的实例另计；预热池只是其中待命的一小部分，按就绪时间定（第 5.3 节，90 秒就绪时 10 个）；模型侧并发只有在途的三成 |
 | 配额 | ITPM 46.6 万、OTPM 5.9 万 | 命中率掉下来，ITPM 会同时变坏 |
 | 上下文上限 | 不折叠：40 步 10.95 万，84 步 21.95 万（超窗口）；每 10 步折叠后 84 步 8.0 万 | 旧工具结果必须折叠，但折叠方式影响缓存（第 5.1 节） |
-| 自建推理（Qwen3-32B，两卡一实例） | 每 token KV 262,144 B，每会话 10.1 GB，单实例放 7 条；KV 一直常驻要 20 张卡，只留在等模型的要 8 张 | 等工具时的 KV 要换出或丢弃，见 [inference/05 第 5.3 节](../../domains/inference/agent-serving/README.md#53-等工具时缓存会不会丢) |
+| 自建推理（Qwen3-32B，两卡一实例） | 每 token KV 262,144 B，每会话 10.1 GB，单实例放 7 条；KV 一直常驻要 20 张卡，只留在等模型的要 8 张 | 等工具时的 KV 要换出或丢弃，见 [等工具时缓存会不会丢](../../domains/inference/agent-serving/README.md#53-等工具时缓存会不会丢) |
 
 三个结论直接进入架构：
 
@@ -229,21 +239,21 @@ print(f"7) 每 token KV {KV_TOK:,} B，每会话 {kv_sess:.1f} GB，单实例放
 |---|---|---|---|
 | 任务队列 | 接任务、去重、限流 | 同一 issue 不重复起任务；按团队配额 | 队列积压：按团队限速，提示预计开始时间 |
 | 沙箱与预热池 | 每个任务一个一次性容器 | 网络只通包镜像和代码托管平台；没有长期凭据；用完销毁；池子按第 5.3 节算 | 池子取空：任务等冷启动，时长变长但不失败；节点故障：任务从检查点在新沙箱续跑 |
-| 工具 | 搜索、查看、编辑、运行命令 | 搜索限量；编辑用查找替换且要求唯一匹配；编辑后跑语法检查，见 [harness/07 第 4.3 节](../../domains/applications/coding-agent/README.md#43-实现带唯一性检查语法检查和-diff-输出的编辑工具) | 编辑匹配不唯一：返回错误让模型补上下文；命令超时：杀进程，返回最后几行输出 |
-| 上下文 | 规则文件、目录树、工具结果 | 稳定前缀放前面；历史只追加；每 10 步批量折叠一次旧工具结果（第 5.1 节） | 接近窗口：先折叠，再压缩成摘要，见 [harness/02](../../domains/context/context-compaction/README.md) |
+| 工具 | 搜索、查看、编辑、运行命令 | 搜索限量；编辑用查找替换且要求唯一匹配；编辑后跑语法检查，见 [带唯一性检查、语法检查和 diff 输出的编辑工具](../../domains/applications/coding-agent/README.md#43-实现带唯一性检查语法检查和-diff-输出的编辑工具) | 编辑匹配不唯一：返回错误让模型补上下文；命令超时：杀进程，返回最后几行输出 |
+| 上下文 | 规则文件、目录树、工具结果 | 稳定前缀放前面；历史只追加；每 10 步批量折叠一次旧工具结果（第 5.1 节） | 接近窗口：先折叠，再压缩成摘要，见 [上下文压缩与恢复](../../domains/context/context-compaction/README.md) |
 | 验证 | 静态检查和测试 | 循环里跑反向依赖深度 2 以内的测试；提 PR 前跑受影响模块；全量交给 CI（第 5.2 节） | 测试环境坏了：标为环境故障，不让 Agent 去“修”测试框架 |
 | 完成检查 | Harness 里的硬条件 | 有 diff；复现测试由失败变通过；相关测试通过；测试文件改动单独列出 | 不满足就不让结束；步数用完时提“未完成”的草稿 PR 并写明原因 |
 | 独立审查 | 看不到原对话的新上下文 | 只给需求和 diff；只报影响正确性的问题 | 审查超时：跳过审查，PR 标“未经自动审查” |
 | git 代理 | 推送和凭据 | 沙箱拿受限临时凭据，代理检查目标分支再换真实 token | 代理不可用：任务暂停在“待推送”，不让沙箱直连 |
 | 交付 | 提 PR，写说明 | 附运行过的命令和输出；列出改了哪些测试 | 托管平台不可用：重试后挂起，结果保留在任务分支上 |
 
-各模块的细节已在知识章讲过：代码检索三种方式的分工见 [harness/07 第 3.1 节](../../domains/applications/coding-agent/README.md#31-grep符号索引向量检索)，索引为什么会过期见同章第 3.2 节；测试当判断依据时放过什么、拒绝什么见同章第 4.5 节；多 Agent 并行时的工作区隔离和任务锁见同章第 6 节；权限判定顺序和凭据代理见 [harness/03 第 4、5 节](../../domains/tools/sandbox-permissions/README.md#5-文件网络与凭据边界)。本题只讲这些机制在 900 任务/天的规模下怎么定参数。
+各模块的细节已在知识章讲过：代码检索三种方式的分工见 [grep、符号索引、向量检索](../../domains/applications/coding-agent/README.md#31-grep符号索引向量检索)，索引为什么会过期见同章第 3.2 节；测试当判断依据时放过什么、拒绝什么见同章第 4.5 节；多 Agent 并行时的工作区隔离和任务锁见同章第 6 节；权限判定顺序和凭据代理见 [审批与文件、网络、凭据边界](../../domains/tools/sandbox-permissions/README.md#5-文件网络与凭据边界)。本题只讲这些机制在 900 任务/天的规模下怎么定参数。
 
 ## 5 深挖
 
 ### 5.1 上下文：折叠旧工具结果，但别每步都折
 
-**问题**：不折叠时，84 步的任务峰值上下文 21.95 万 token，超出 20 万窗口。SWE-agent 的做法是最近 5 条工具结果保留全文，更早的折叠成一行（推导见 [harness/07 第 2.3 节](../../domains/applications/coding-agent/README.md#23-历史怎么管折叠旧的工具结果)）。但如果每步都折叠，第 t 步会把第 t − 6 条结果换成占位，这条之后的所有内容和上一次请求不再相同，前缀缓存从这里断开。面试官会问：折叠省下的 token，是不是又被缓存失效吐回去了？
+**问题**：不折叠时，84 步的任务峰值上下文 21.95 万 token，超出 20 万窗口。SWE-agent 的做法是最近 5 条工具结果保留全文，更早的折叠成一行（推导见 [历史怎么管：折叠旧的工具结果](../../domains/applications/coding-agent/README.md#23-历史怎么管折叠旧的工具结果)）。但如果每步都折叠，第 t 步会把第 t − 6 条结果换成占位，这条之后的所有内容和上一次请求不再相同，前缀缓存从这里断开。面试官会问：折叠省下的 token，是不是又被缓存失效吐回去了？
 
 **方案**：每 B 步批量折叠一次。两次折叠之间，历史只追加，每次请求只写新增的一对（模型输出 + 工具结果）；到了第 B、2B、… 步，一次性把最近 5 条以外的结果全部折叠，接受这一次缓存失效。
 
@@ -337,9 +347,9 @@ B* = 12.5，模拟里最便宜的是 B = 15
 
 B 在 10 到 20 之间计费曲线很平，取 10 是为了峰值上下文更小。
 
-**代价**：被折叠的内容要靠重新执行命令才能再看到，例如重新打开文件。批量折叠让上下文在两次折叠之间多出几条全文，峰值比每步折叠高约 1.6 万 token。这个结论依赖“缓存按前缀匹配”：托管 API 和 vLLM、SGLang 的前缀缓存都是这个规则，见 [harness/02 第 5 节](../../domains/context/context-compaction/README.md#5-稳定前缀与-kv-cache-命中)。
+**代价**：被折叠的内容要靠重新执行命令才能再看到，例如重新打开文件。批量折叠让上下文在两次折叠之间多出几条全文，峰值比每步折叠高约 1.6 万 token。这个结论依赖“缓存按前缀匹配”：托管 API 和 vLLM、SGLang 的前缀缓存都是这个规则，见 [稳定前缀与 KV Cache 命中](../../domains/context/context-compaction/README.md#5-稳定前缀与-kv-cache-命中)。
 
-**何时不该用**：缓存读价接近基础价（m_r 接近 1）时，代入上式 B* 约为 4，应该折叠得更勤；完全没有前缀缓存时，每次请求都按全价重读，折叠不再有缓存失效的代价，每步折叠最省。任务都很短（十几步）时，不折叠也装得下，不需要这套。
+**折叠频率受读写单价影响。** 保持其他参数不变，若缓存读取倍率从 0.1 上升到 1，上式的最优间隔由约 12.5 步降到约 4 步。完全没有缓存时，若折叠本身免费且不会丢失后续所需信息，尽早折叠能减少重复输入。实际还要计入摘要生成和重新读取原文的成本。
 
 ### 5.2 验证：相关测试选多大范围
 
@@ -427,7 +437,7 @@ assert 0.18 < 1 - res[2][0] < 0.23
 
 深度 2 用全量 5% 的时间抓到约八成回归；同样的时间随机挑测试只抓到 5%。剩下约两成的回归落在更远的模块上，要靠 CI 全量兜底。这些结果依赖模拟的依赖图和回归落点分布。若大量缺陷只在运行时加载的插件中触发，静态依赖图可能几乎找不到它们。需要用真实历史缺陷重放，再决定深度和补测范围。
 
-完成检查里还有两条和测试相关的硬条件，机制在知识章里讲过：修 bug 先有一个在原代码上失败的复现测试（Agentless 的做法），改完它要由失败变通过；Agent 改了或删了已有测试，单独列在 PR 里，评测用 Agent 改不到的隐藏测试，见 [harness/07 第 4.5 节](../../domains/applications/coding-agent/README.md#45-测试当判断依据测试不全时放过什么拒绝什么)。
+完成检查里还有两条和测试相关的硬条件，机制在知识章里讲过：修 bug 先有一个在原代码上失败的复现测试（Agentless 的做法），改完它要由失败变通过；Agent 改了或删了已有测试，单独列在 PR 里，评测用 Agent 改不到的隐藏测试，见 [测试当判断依据：测试不全时放过什么、拒绝什么](../../domains/applications/coding-agent/README.md#45-测试当判断依据测试不全时放过什么拒绝什么)。
 
 **区分可审查和可合并。** 假设某次任务在第 14 分钟完成修复，受影响模块测试需 4 分钟，独立审查需 1.5 分钟。在这两个步骤串行且忽略提交开销的情况下，第 19.5 分钟可以提出 PR。若全量 CI 此时才开始且无需排队，最早到第 34.5 分钟才有完整结果。20 分钟的目标约束提交审查的时间，不能据此跳过合并检查。
 
@@ -441,21 +451,21 @@ assert 0.18 < 1 - res[2][0] < 0.23
 
 **代价**：依赖图要和代码同步，Agent 自己加了新的 import，图就过期，所以图要在沙箱里按当前代码现算或增量更新。动态加载、配置驱动的依赖看不出来，这类模块要手工标“改了就跑全量”。
 
-**何时不该用**：仓库小、全量测试一两分钟时，直接跑全量。依赖图严重失真（大量反射、插件机制）时，按图选测试会给出虚假的安全感，不如按目录粗选再加大 CI 频率。
+**何时直接运行全量测试。** 如果完整测试能在反馈预算内结束，维护依赖图的收益有限。大量反射或动态插件会使依赖图漏边。此时可用目录和变更范围选择首轮测试，在提交前补跑全量测试，并记录被首轮遗漏的失败用例。
 
 ### 5.3 沙箱：预热池按就绪时间定，不按启动时间定
 
 **问题**：第 3 节算出高峰在途 66 个沙箱（p99）。每个任务都要一个干净的容器，冷启动要拉镜像、检出仓库、装依赖。池子放多少，冷启动对时长的影响有多大？
 
 **方案**：
-- 每个任务一个一次性容器，用完销毁，不回池复用。文件和网络都隔离，网络默认只放行包镜像和代码托管平台；容器里没有长期凭据，推送经 git 代理。这几条的威胁模型和推导见 [harness/03 第 2、5 节](../../domains/tools/sandbox-permissions/README.md#22-致命三要素的推导)。
+- 每个任务一个一次性容器，用完销毁，不回池复用。文件和网络都隔离，网络默认只放行包镜像和代码托管平台；容器里没有长期凭据，推送经 git 代理。这几条的威胁模型和推导见 [数据访问、外部输入与操作权限的组合风险](../../domains/tools/sandbox-permissions/README.md#22-致命三要素的推导)。
 - 预热池里的沙箱提前拉好镜像、检出主干、恢复依赖缓存。任务来了只做“切到任务分支”和增量安装。
-- issue 文本、依赖包里的说明是不可信输入。读过之后，对外动作的权限收紧一档，见 [harness/03 第 7.1 节](../../domains/tools/sandbox-permissions/README.md#71-污点追踪读到不可信内容后收紧权限)。
+- issue 文本、依赖包里的说明是不可信输入。读过之后，对外动作的权限收紧一档，见 [污点追踪：读到不可信内容后收紧权限](../../domains/tools/sandbox-permissions/README.md#71-污点追踪读到不可信内容后收紧权限)。
 
-假设请求按泊松过程到达，实例准备时间固定为 R 秒，窗口内需求 X 的均值为 λR。本题要求固定窗口内需求超过库存的概率 P(X > s) 低于 1%。若考察一个新请求到达时是否得等待，应计算 P(X ≥ s)，需要比表中多留一个名额。两个事件的区别见 [Harness 03 第 8 节](../../domains/tools/sandbox-permissions/README.md#8-数值例子预热池要多大)。
+假设请求按泊松过程到达，实例准备时间固定为 R 秒，窗口内需求 X 的均值为 λR。本题要求固定窗口内需求超过库存的概率 P(X > s) 低于 1%。若考察一个新请求到达时是否得等待，应计算 P(X ≥ s)，需要比表中多留一个名额。两个事件的区别见 [预热池的两种容量目标](../../domains/tools/sandbox-permissions/README.md#8-根据请求速率和启动时间估算沙箱预热容量)。
 
 ```python
-# 预热池要多大：池子里每取走一个沙箱就补一个，补一个要 ready 秒（方法见 harness/03 第 8 节）
+# 预热池要多大：池子里每取走一个沙箱就补一个，补一个要 ready 秒（方法见《权限、审批与沙箱隔离》第 8 节）
 import math
 
 RATE = 180 / 3600                    # 第 3 节：高峰每小时 180 个任务
@@ -507,7 +517,7 @@ assert round(15.1 - 1.5 + 10, 1) == 23.6 > 20
 
 **代价**：预热的沙箱检出的是某个时刻的主干，任务开始时要拉取增量；依赖缓存要按锁文件哈希分版本，否则不同任务会拿到不一致的依赖。断网让“顺手查文档”做不了，常用文档要放进镜像或内部代理。
 
-**何时不该用**：任务量很小（每天几十个）时，池子几乎一直空转，不如接受冷启动。安全要求更高、需要 microVM 级隔离时，池子的单位成本会上升，但计算方法不变；隔离技术的选型见 [harness/03 第 3.4 节](../../domains/tools/sandbox-permissions/README.md#34-怎么选)。
+**预热池的成本。** 平均请求量低时仍可能出现短时间集中提交。比较峰值到达间隔、冷启动时长和允许等待时间。若冷启动已经满足要求，可省去待命实例。采用更强的隔离方式时，重新测量启动时长和单实例成本，参见[沙箱隔离方式的选择](../../domains/tools/sandbox-permissions/README.md#34-怎么选)。
 
 ### 5.4 多采样：并行生成 n 个补丁，用测试筛
 
@@ -570,7 +580,7 @@ FP = 0.15、在过了的补丁里随机挑时，n 从 1 到 4，提交对的补�
 
 **代价**：成本和沙箱数按 n 线性增加；第 3 节 p99 的 66 个在途沙箱在 n = 4 时变成 264 个。多个补丁都过了测试时，还要一个挑选步骤，挑错的风险由审查和人兜。
 
-**何时不该用**：没有可执行验证的任务（文档、需求不清的功能）不用，n 个补丁里挑不出对的。测试太松（FP 高）时不用，先补复现测试。日常小任务不用，单次成功率已经够高时，多采样的边际收益很小。
+**增加候选补丁的前提。** 评分器必须能区分正确修复与表面通过。若旧测试没有覆盖故障，应先加能在旧版复现、在修复后通过的用例。文档或需求含糊的任务需要明确验收标准。否则生成更多候选也会增加误选机会。
 
 ## 6 失败模式
 
@@ -581,7 +591,7 @@ FP = 0.15、在过了的补丁里随机挑时，n 从 1 到 4，提交对的补�
 | 级联 | 预热池取空 → 冷启动变长 → 在途沙箱变多 → 池子更空 | 时长整体上升，节点资源耗尽 | 池子剩余量、冷启动比例告警 | 新任务排队而不是都起冷启动；扩节点；暂停低优先级任务 |
 | 脏数据：索引或依赖图过期 | 搜索结果指向已删除或重命名的符号；相关测试选漏 | 定位错文件、漏掉回归 | Agent 读文件时校验符号还在；CI 全量失败但循环里测试全过的比例 | 以 grep 结果为准；依赖图按当前代码现算；漏检率高的模块标成“改了就跑全量” |
 | 脏数据：依赖缓存不一致 | 同一锁文件在不同沙箱装出不同版本；测试时好时坏 | 测试结论不可信，Agent 去“修”环境 | 依赖缓存按锁文件哈希校验；环境故障分类 | 失效对应缓存；该任务在干净沙箱重跑，不计入 Agent 失败 |
-| 状态不一致 | 调度器认为任务在跑，沙箱已被回收；或推送成功但 PR 没建 | 任务永远不结束，占住配额；分支上留下孤儿提交 | 心跳加超时回收；任务状态机和托管平台对账 | 超时回收并从检查点续跑，见 [harness/02 第 4 节](../../domains/context/context-compaction/README.md#4-event-logcheckpoint-与-resume)；孤儿分支定期清理 |
+| 状态不一致 | 调度器认为任务在跑，沙箱已被回收；或推送成功但 PR 没建 | 任务永远不结束，占住配额；分支上留下孤儿提交 | 心跳加超时回收；任务状态机和托管平台对账 | 超时回收并从检查点续跑，见 [Event Log、Checkpoint 与 Resume](../../domains/context/context-compaction/README.md#4-event-logcheckpoint-与-resume)；孤儿分支定期清理 |
 | 改测试让它通过 | 测试文件 diff 非空，删了断言或加了 skip | 错的补丁被人审放过 | 完成检查列出测试改动；隐藏测试 | PR 标红，必须人工确认；评测里出现就算违规 |
 | 越界命令 | 改 CI 配置、删远程分支、使用任务中发现的凭据 | 影响别的团队或主干 | 权限规则和 git 代理日志 | 拦截并结束任务；凭据轮换；进审计 |
 | 循环打转 | 同一命令重复执行、同一编辑反复撤销；步数逼近上限 | 成本拉高，P95 时长变长 | 重复动作检测；单任务 token 超过 P95 成本两倍告警 | 强制压缩上下文后再给一次机会；仍不收敛就提草稿 PR 写明卡在哪 |
@@ -600,17 +610,17 @@ FP = 0.15、在过了的补丁里随机挑时，n 从 1 到 4，提交对的补�
 
 ## 8 评测与上线
 
-**离线评测集**（方法见 [evaluation/01](../../domains/evaluation/eval-design/README.md)，SWE-bench 的判法见 [SWE-bench 精读第 2.2 节](../../papers/09-swe-bench.md#22-任务定义22-节)）：
+**离线评测集**（方法见 [评测设计](../../domains/evaluation/eval-design/README.md)，SWE-bench 的判法见 [SWE-bench 的任务定义](../../papers/09-swe-bench.md#22-任务定义22-节)）：
 
 - **从自己仓库的历史构造题**。照 SWE-bench 的三阶段（论文从 93,139 个 PR 过滤到 2,294 个任务，附录表 10）：挑已合并、关联 issue、改了测试的提交；在修复前后各跑一次测试，只留至少一个测试由失败变通过的。issue 作题面，修复里的测试作隐藏测试，按 FAIL_TO_PASS 和 PASS_TO_PASS 判分。这些题没有公开过，污染风险小。
 - **剔除坏题**。题面推不出测试检查的行为，或测试要求题面没提的实现细节，就是坏题。定期跑参考补丁（必须过）和空补丁（必须不过）。
 - **分层**。按任务类型（bug / 功能 / 重构）、改动规模（单文件 / 多文件）、模块（核心 / 外围）三层切；主指标只报 3–5 层。
-- **公开 Benchmark 只做粗筛**。公开题可能被训练数据见过，分布也和自己的仓库不同，见 [evaluation/04 第 3.3 节](../../domains/evaluation/benchmarks/README.md#33-这一系列的已知局限)。
+- **公开 Benchmark 只做粗筛**。公开题可能被训练数据见过，分布也和自己的仓库不同，见 [这一系列的已知局限](../../domains/evaluation/benchmarks/README.md#33-这一系列的已知局限)。
 
-**要多少题**：换模型或改提示时，同一批题配对比较。下面按 [evaluation/01 第 6.6 节](../../domains/evaluation/eval-design/README.md#66-样本量估算从检验的定义推出来) 的公式算题数和跑一轮的钱。
+**要多少题**：换模型或改提示时，同一批题配对比较。下面按 [样本量估算：从检验的定义推出来](../../domains/evaluation/eval-design/README.md#66-样本量估算从检验的定义推出来) 的公式算题数和跑一轮的钱。
 
 ```python
-# 自建评测集要多少题、跑一轮要多少钱（样本量公式见 evaluation/01 第 6.6 节）
+# 自建评测集要多少题、跑一轮要多少钱（样本量公式见《评测设计》第 6.6 节）
 import math
 
 Z = 1.96 + 0.84                     # 双侧 α = 0.05、检出力 80%
@@ -658,7 +668,7 @@ assert round(n5_unpaired / n5, 1) == 4.9
 | 人工改动量 | 合并前审查者又改了多少行 | 趋势监控 |
 | 合并后回退率 | 合并后两周内被回退或引发故障的比例 | 不高于人写 PR 的基线 |
 
-**灰度与回滚**：每次发布记版本指纹（模型、提示、工具集、镜像、依赖图版本）。新版本先在离线集上配对比较，再给一个团队灰度一周；采纳率、回退率或命中率越线就回滚到上一指纹。线上被拒的 PR 和回退的提交读轨迹归因，再回流成评测题，见 [evaluation/06](../../domains/evaluation/eval-training-loop/README.md)。
+**灰度与回滚**：每次发布记版本指纹（模型、提示、工具集、镜像、依赖图版本）。新版本先在离线集上配对比较，再给一个团队灰度一周；采纳率、回退率或命中率越线就回滚到上一指纹。线上被拒的 PR 和回退的提交读轨迹归因，再回流成评测题，见 [评测与训练闭环](../../domains/evaluation/eval-training-loop/README.md)。
 
 ## 9 变更设计条件
 
@@ -685,8 +695,8 @@ assert round(n5_unpaired / n5, 1) == 4.9
 - Jimenez 等，[SWE-bench: Can Language Models Resolve Real-World GitHub Issues?](https://arxiv.org/abs/2310.06770)，arXiv 2310.06770，2023-10；构造流程和表 10 的数量于 2026-11 核对
 - Yang 等，[SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering](https://arxiv.org/abs/2405.15793)，arXiv 2405.15793，2024-05
 - Xia 等，[Agentless: Demystifying LLM-based Software Engineering Agents](https://arxiv.org/abs/2407.01489)，arXiv 2407.01489，2024-07
-- Evan Miller，[Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations](https://arxiv.org/abs/2411.00640)，arXiv 2411.00640，2024-11（样本量公式，经 evaluation/01 引用）
-- Anthropic，[Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)、[Rate limits](https://platform.claude.com/docs/en/api/rate-limits)，查阅于 2026-11（缓存写 1.25 倍、读 0.1 倍；默认 ITPM 只计未缓存输入和缓存写入，经 core/13 引用）
+- Evan Miller，[Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations](https://arxiv.org/abs/2411.00640)，arXiv 2411.00640，2024-11（样本量公式，经《评测设计》引用）
+- Anthropic，[Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)、[Rate limits](https://platform.claude.com/docs/en/api/rate-limits)，查阅于 2026-11（缓存写 1.25 倍、读 0.1 倍；默认 ITPM 只计未缓存输入和缓存写入，经《系统设计》引用）
 - Anthropic（David Dworken、Oliver Weller-Davies），[Beyond permission prompts: making Claude Code more secure and autonomous](https://www.anthropic.com/engineering/claude-code-sandboxing)，2025-10
 - Anthropic，[Best practices for Claude Code](https://code.claude.com/docs/en/best-practices)，Claude Code 文档，查阅于 2026-11
 - Qwen，[Qwen3-32B 模型卡与 config.json](https://huggingface.co/Qwen/Qwen3-32B)，Hugging Face，查阅于 2026-11（64 层、64 个注意力头、8 个 KV 头、head_dim 128、32.8B 参数）

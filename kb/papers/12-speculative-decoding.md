@@ -3,7 +3,7 @@
 > 论文：Fast Inference from Transformers via Speculative Decoding
 > 作者：Yaniv Leviathan、Matan Kalman（两人为共同一作）、Yossi Matias（Google Research）
 > arXiv：[2211.17192](https://arxiv.org/abs/2211.17192)，v1 2022-11-30（采用 v2，2023-05-18，ICML 2023 版）
-> 相关章节：[inference/03 投机解码](../domains/inference/speculative-decoding/README.md)、[inference/05 Agent 服务](../domains/inference/agent-serving/README.md)
+> 相关章节：[投机解码](../domains/inference/speculative-decoding/README.md)、[Agent 服务](../domains/inference/agent-serving/README.md)
 
 ## 1 怎样减少目标模型的串行前向次数
 
@@ -77,7 +77,7 @@ P(拒绝, x = x') = (1 − β) · p'(x')            = p(x') − min(q(x'), p(x')
 P(x = x')       = min(p(x'), q(x')) + p(x') − min(p(x'), q(x')) = p(x')
 ```
 
-第三行用到的关键事实是：拒绝的总概率是 1 − β，修正分布不依赖被拒的是哪个草稿 token。论文没有单独写整段序列的归纳证明；按位置归纳、为什么第一次拒绝后要丢掉后面的猜测，见知识章 [第 3.3 节](../domains/inference/speculative-decoding/README.md#33-推广到整段序列)。本文第 6 节代码 1 用 100 万轮模拟检验这个结论。
+第三行用到的关键事实是：拒绝的总概率是 1 − β，修正分布不依赖被拒的是哪个草稿 token。论文没有单独写整段序列的归纳证明；按位置归纳、为什么第一次拒绝后要丢掉后面的猜测，见知识章 [投机解码的序列分布](../domains/inference/speculative-decoding/README.md#33-推广到整段序列)。本文第 6 节代码 1 用 100 万轮模拟检验这个结论。
 
 **和普通拒绝采样的比较（附录 A.2）**：普通拒绝采样取 `M = max_x p(x)/q(x)`，以 `r < p(x)/(M q(x))` 接受，否则回到第一步重来。论文比较的是它的“只做一次”版本：失败就直接从未修正的 p 采。它的接受概率是
 
@@ -95,7 +95,7 @@ E_{x~q} [p(x)/(M q(x))] = Σ_x p(x) · min_x' q(x')/p(x')  ≤  Σ_x p(x) · min
 P(N ≥ k+1) = α^k   (k = 0..γ)   ⇒   E(N) = Σ_{k=0..γ} α^k = (1 − α^(γ+1)) / (1 − α)      （式 1）
 ```
 
-E(N) 包含修正 token 或 bonus token，被接受的草稿数是 E(N) − 1。逐步推导和“接受长度”两种口径见知识章 [第 4.1 节](../domains/inference/speculative-decoding/README.md#41-期望接受长度的推导)。图 2 画的是 γ = 1、3、5、7、∞ 时 E(N) 随 α 的曲线。i.i.d. 是近似：β 在相邻位置相关时式 1 会偏，本文第 6 节代码 3 给出一个反例。
+E(N) 包含修正 token 或 bonus token，被接受的草稿数是 E(N) − 1。逐步推导和“接受长度”两种口径见知识章 [期望接受长度的推导](../domains/inference/speculative-decoding/README.md#41-期望接受长度的推导)。图 2 画的是 γ = 1、3、5、7、∞ 时 E(N) 随 α 的曲线。i.i.d. 是近似：β 在相邻位置相关时式 1 会偏，本文第 6 节代码 3 给出一个反例。
 
 ### 2.6 计算 α（3.2 节）
 
@@ -109,7 +109,7 @@ E(N) 包含修正 token 或 bonus token，被接受的草稿数是 E(N) − 1。
 推论 3.6：α = 1 − E(D_LK(p, q)) = E(min(p, q))
 ```
 
-证明第二个等号用了 `min(a, b) = (a + b − |a − b|)/2`。`D_LK` 就是总变差距离 `½ Σ |p − q|`，知识章 [第 3.2 节](../domains/inference/speculative-decoding/README.md#32-证明单个位置的输出分布等于-p) 末尾也指出了这一点。
+证明第二个等号用了 `min(a, b) = (a + b − |a − b|)/2`。`D_LK` 就是总变差距离 `½ Σ |p − q|`，知识章 [证明：单个位置的输出分布等于 p](../domains/inference/speculative-decoding/README.md#32-证明单个位置的输出分布等于-p) 末尾也指出了这一点。
 
 ### 2.7 墙钟加速（3.3 节）
 
@@ -141,11 +141,11 @@ S(γ) > 1  ⇔  1 + α + … + α^γ > 1 + γc  ⇔  (α + α² + … + α^γ) /
 证明：     一轮运算量 T̂ĉγ + T̂(γ + 1)（γ 次草稿，γ+1 个并行的目标位置），除以式 1 和 T̂
 ```
 
-接受时并发是“免费”的（脚注 3：忽略 `M_q` 的成本），拒绝时计算浪费。论文还指出，对 Transformer 解码器，算法 1 的总运算量（不算草稿）不超过同尺寸编码器跑一次。访存方向相反：目标模型的权重和 KV Cache 每轮读一次，读取次数按式 1 的倍数缩小。表 1、图 4 在 c = ĉ = 0 下画出速度和运算量的取舍，知识章 [第 4.4 节](../domains/inference/speculative-decoding/README.md#44-实现公式论文表格与最优-γ) 的代码逐行复核过表 1。
+接受时并发是“免费”的（脚注 3：忽略 `M_q` 的成本），拒绝时计算浪费。论文还指出，对 Transformer 解码器，算法 1 的总运算量（不算草稿）不超过同尺寸编码器跑一次。访存方向相反：目标模型的权重和 KV Cache 每轮读一次，读取次数按式 1 的倍数缩小。表 1、图 4 在 c = ĉ = 0 下画出速度和运算量的取舍，知识章 [公式、论文表格与最优 γ](../domains/inference/speculative-decoding/README.md#44-实现公式论文表格与最优-γ) 的代码逐行复核过表 1。
 
 ### 2.9 选 γ（3.5 节）
 
-给定 c、α，并假设算力足够，最优 γ 就是让定理 3.8 最大的整数，数值求解，见图 3（c = 0.01、0.02、0.05、0.1 四条曲线，纵轴到 24）。论文没给闭式条件。知识章 [第 4.3 节](../domains/inference/speculative-decoding/README.md#43-最优-γ-的边际条件) 推了边际条件 `α^(γ+1)/E(γ) > c/(1 + γc)` 并证明 S(γ) 单峰，这里只用结论。
+给定 c、α，并假设算力足够，最优 γ 就是让定理 3.8 最大的整数，数值求解，见图 3（c = 0.01、0.02、0.05、0.1 四条曲线，纵轴到 24）。论文没给闭式条件。知识章 [最优 γ 的边际条件](../domains/inference/speculative-decoding/README.md#43-最优-γ-的边际条件) 推了边际条件 `α^(γ+1)/E(γ) > c/(1 + γc)` 并证明 S(γ) 单峰，这里只用结论。
 
 ### 2.10 草稿模型（3.6 节）
 
@@ -158,7 +158,7 @@ S(γ) > 1  ⇔  1 + α + … + α^γ > 1 + γc  ⇔  (α + α² + … + α^γ) /
 
 ### 2.11 Chen 等的对照
 
-Chen 等的算法 2 与算法 1 等价，但**记号相反**：`q` 是目标模型，`p` 是草稿模型，接受条件写成 `r < min(1, q(x̃)/p(x̃))`，拒绝后从 `(q − p)+` 归一化后采，lookahead 记作 K。读两篇时先换记号。它的定理 1（Modified Rejection Sampling recovers the target distribution）证的是同一件事。它把“K 小时打分和采 1 个 token 一样快”拆成线性层、注意力读 KV、张量并行 all-reduce 三部分来论证，知识章 [第 2 节](../domains/inference/speculative-decoding/README.md#2-基本流程) 已转述。
+Chen 等的算法 2 与算法 1 等价，但**记号相反**：`q` 是目标模型，`p` 是草稿模型，接受条件写成 `r < min(1, q(x̃)/p(x̃))`，拒绝后从 `(q − p)+` 归一化后采，lookahead 记作 K。读两篇时先换记号。它的定理 1（Modified Rejection Sampling recovers the target distribution）证的是同一件事。它把“K 小时打分和采 1 个 token 一样快”拆成线性层、注意力读 KV、张量并行 all-reduce 三部分来论证，知识章 [投机解码的验证流程](../domains/inference/speculative-decoding/README.md#2-基本流程) 已转述。
 
 ## 3 草稿规模和端到端延迟
 
@@ -171,7 +171,7 @@ Chen 等的算法 2 与算法 1 等价，但**记号相反**：`q` 是目标模�
 | CNNDM | 0 | small / base / large | 5 / 5 / 3 | 0.65 / 0.73 / 0.74 | 3.1 / 3.0 / 2.2 | 0.02 / 0.04 / 0.11 | 2.4 / 2.6 / 2.0 |
 | CNNDM | 1 | small / base / large | 5 / 3 / 3 | 0.53 / 0.55 / 0.56 | 2.3 / 2.2 / 1.7 | 0.02 / 0.04 / 0.11 | 1.9 / 1.8 / 1.6 |
 
-读法：草稿越大 α 越高，但 c 从 0.02 涨到 0.11，T5-large 反而最慢；T5-small 每组都最快。温度 0 时 α 和加速都更高。附录 A.3 说 c 是从 profiler trace 估的，理论与实测的较大差异来自两点：实现和基线之间的优化差别，β 独立同分布只是近似。表 4 的理论列由定理 3.8 算出，知识章 [第 4.4 节](../domains/inference/speculative-decoding/README.md#44-实现公式论文表格与最优-γ) 的代码复核过。实测高于理论的是 CNNDM 全部 6 行和 EnDe 的 T5-small 2 行，低于理论最多的是 EnDe、T5-large、温度 0（1.7 对 2.5）。
+读法：草稿越大 α 越高，但 c 从 0.02 涨到 0.11，T5-large 反而最慢；T5-small 每组都最快。温度 0 时 α 和加速都更高。附录 A.3 说 c 是从 profiler trace 估的，理论与实测的较大差异来自两点：实现和基线之间的优化差别，β 独立同分布只是近似。表 4 的理论列由定理 3.8 算出，知识章 [公式、论文表格与最优 γ](../domains/inference/speculative-decoding/README.md#44-实现公式论文表格与最优-γ) 的代码复核过。实测高于理论的是 CNNDM 全部 6 行和 EnDe 的 T5-small 2 行，低于理论最多的是 EnDe、T5-large、温度 0（1.7 对 2.5）。
 
 **α 的经验值（4.2 节、表 3）**：只在 T5 上实现了算法，但在更多组合上测 α：对 `M_p` 生成的 10K 个 token 求推论 3.6 的期望。
 
@@ -207,13 +207,13 @@ Chen 等的算法 2 与算法 1 等价，但**记号相反**：`q` 是目标模�
 | T5-small (77M) | 0.62 | 0.71 | 0.76 | 0.84 |
 | T5-base (250M) | 0.68 | 0.80 | 0.83 | 0.90 |
 
-论文报告 c = 0.015 时 l = 1、0.5、0.3、0.1 的加速为 2.5、3.1、3.6、5 倍，但没写用的是哪一行、γ 取多少。用 T5-small 行按定理 3.8 取最优 γ 只得到 2.3、2.9、3.5、4.8 倍，和论文的数对不上。温度 0 时不能这样用，论文改为在分布调整前放宽，原文写作“`p(x) ≤ l · max(p)` 时接受”。按字面 l = 1 时会接受一切，但论文给的 l = 1 的 α（0.75）等于严格版本，只有不等号取 ≥ 时两者才一致。T5-small、EnDe 下 α 为 0.75、0.75、0.8、0.87，c = 0.015、γ = 8 时加速 3.3、3.3、3.9、4.9 倍，代码 2 复现了这组；脚注 7 指出这里 l = 0.5 不带来加速。除 A.5 外，论文全部结果都用严格版本。宽容度和 Medusa 的 typical acceptance 怎样改变分布，见知识章 [第 5.6 节](../domains/inference/speculative-decoding/README.md#56-实现放松验证规则后分布怎么变)。
+论文报告 c = 0.015 时 l = 1、0.5、0.3、0.1 的加速为 2.5、3.1、3.6、5 倍，但没写用的是哪一行、γ 取多少。用 T5-small 行按定理 3.8 取最优 γ 只得到 2.3、2.9、3.5、4.8 倍，和论文的数对不上。温度 0 时不能这样用，论文改为在分布调整前放宽，原文写作“`p(x) ≤ l · max(p)` 时接受”。按字面 l = 1 时会接受一切，但论文给的 l = 1 的 α（0.75）等于严格版本，只有不等号取 ≥ 时两者才一致。T5-small、EnDe 下 α 为 0.75、0.75、0.8、0.87，c = 0.015、γ = 8 时加速 3.3、3.3、3.9、4.9 倍，代码 2 复现了这组；脚注 7 指出这里 l = 0.5 不带来加速。除 A.5 外，论文全部结果都用严格版本。宽容度和 Medusa 的 typical acceptance 怎样改变分布，见知识章 [放松验证规则后分布怎么变](../domains/inference/speculative-decoding/README.md#56-实现放松验证规则后分布怎么变)。
 
 **相关工作里的两个前身（第 5 节）**：Blockwise Parallel Decoding（Stern 等 2018）只支持贪心、要训练定制模型、只追求下游质量不保证输出相同；Shallow Aggressive Decoding（Sun 等 2021）只支持把输入复制到输出，适合语法纠错这类输入输出很像的任务，也不支持随机采样。
 
-后续工作沿着“草稿从哪来”展开：Medusa 在目标模型上加解码头并树形验证，EAGLE、EAGLE-3 在特征层上预测，DeepSeek-V3 的 MTP 训练时就带多 token 预测模块，n-gram / prompt 查找就是 3.6 节的上下文复制，对比见 [inference/03 第 5 节](../domains/inference/speculative-decoding/README.md#5-草稿从哪来)。
+后续工作沿着“草稿从哪来”展开：Medusa 在目标模型上加解码头并树形验证，EAGLE、EAGLE-3 在特征层上预测，DeepSeek-V3 的 MTP 训练时就带多 token 预测模块，n-gram / prompt 查找就是 3.6 节的上下文复制，对比见 [草稿从哪来](../domains/inference/speculative-decoding/README.md#5-草稿从哪来)。
 
-大批量服务时 Decode 不再纯粹受带宽限制，“验证 γ+1 个位置和算 1 个一样快”的前提可能不成立，见 [inference/03 第 6 节](../domains/inference/speculative-decoding/README.md#6-和大批量服务的冲突)。Agent 场景里输出常复述工具结果或代码，prompt 查找类草稿的 α 可能很高，见 [inference/03 第 7 节](../domains/inference/speculative-decoding/README.md#7-agent-场景怎么看)。
+大批量服务时 Decode 不再纯粹受带宽限制，“验证 γ+1 个位置和算 1 个一样快”的前提可能不成立，见 [和大批量服务的冲突](../domains/inference/speculative-decoding/README.md#6-和大批量服务的冲突)。Agent 场景里输出常复述工具结果或代码，prompt 查找类草稿的 α 可能很高，见 [Agent 场景怎么看](../domains/inference/speculative-decoding/README.md#7-agent-场景怎么看)。
 
 ## 5 较高的接受率何时反而更慢
 
@@ -223,7 +223,7 @@ Chen 等的算法 2 与算法 1 等价，但**记号相反**：`q` 是目标模�
 
 ## 6 从采样分布到相关性反例
 
-三段代码只用 numpy，固定随机种子，可独立运行。**代码 1：算法 1 的输出分布和式 1**。简化假设：p、q 与前缀无关（每个位置都是同一对分布），所以 β 在每个位置都相同，i.i.d. 假设精确成立。只看每轮第一个输出 token 的分布（整段序列的检验见知识章 [第 3.5 节](../domains/inference/speculative-decoding/README.md#35-实现精确验证与采样验证)）。样本量 S = 10⁶，频率的标准差是 `√(p(1 − p)/S) ≤ 0.0005`，容差取 5 倍标准差；E(N) 的容差取 5 倍标准误，N 的方差按截断几何分布精确算出。
+三段代码只用 numpy，固定随机种子，可独立运行。**代码 1：算法 1 的输出分布和式 1**。简化假设：p、q 与前缀无关（每个位置都是同一对分布），所以 β 在每个位置都相同，i.i.d. 假设精确成立。只看每轮第一个输出 token 的分布（整段序列的检验见知识章 [精确验证与采样验证](../domains/inference/speculative-decoding/README.md#35-实现精确验证与采样验证)）。样本量 S = 10⁶，频率的标准差是 `√(p(1 − p)/S) ≤ 0.0005`，容差取 5 倍标准差；E(N) 的容差取 5 倍标准误，N 的方差按截断几何分布精确算出。
 
 ```python
 import numpy as np

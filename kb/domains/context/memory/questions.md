@@ -1,6 +1,6 @@
 # 题目：记忆系统
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。
+> 对应知识章：[记忆系统](README.md)。先闭卷作答，再看答案。
 
 ## core-memory-001 Agent 的上下文和记忆有什么区别
 - level: 1

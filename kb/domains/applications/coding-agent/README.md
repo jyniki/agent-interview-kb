@@ -3,7 +3,7 @@
 [编程助手：Codex 与 Claude Code](../../../practice/coding-agents/README.md) · [工作台：Orca 与 T3 Code](../../../practice/workbenches/README.md)
 
 > 预计 210 分钟 · [配套练习](questions.md)
-> 前置：[harness/01 Agent Loop 与 Harness 的边界](../../runtime/loop-and-harness/README.md)、[harness/02 上下文装配、压缩与断点续跑](../../context/context-compaction/README.md)、[harness/03 权限、审批与沙箱隔离](../../tools/sandbox-permissions/README.md)
+> 前置：[Agent Loop 与 Harness 的边界](../../runtime/loop-and-harness/README.md)、[上下文装配、压缩与断点续跑](../../context/context-compaction/README.md)、[权限、审批与沙箱隔离](../../tools/sandbox-permissions/README.md)
 
 ## 1 代码修改与界面操作的验证证据
 
@@ -54,7 +54,7 @@ assert evidence(original) != evidence(changed)
 
 ### 2.1 循环：读、改、跑、看
 
-Coding Agent 的主循环和 [01](../../runtime/loop-and-harness/README.md) 里的 Agent Loop 一样，只是工具固定成四类：
+Coding Agent 的主循环和 [执行循环与 Harness](../../runtime/loop-and-harness/README.md) 里的 Agent Loop 一样，只是工具固定成四类：
 
 | 步骤 | 工具 | 写回上下文的工具结果 |
 |---|---|---|
@@ -95,7 +95,7 @@ SWE-agent 论文把 ACI 定义为模型和计算机之间的一层抽象。它�
 
 ### 2.3 历史怎么管：折叠旧的工具结果
 
-上下文增长的主要来源是工具结果（见 [02 第 2.2 节](../../context/context-compaction/README.md#22-增长模型工具结果是主要增长源)）。SWE-agent 的做法有两条：
+上下文增长的主要来源是工具结果（见 [增长模型：工具结果是主要增长源](../../context/context-compaction/README.md#22-增长模型工具结果是主要增长源)）。SWE-agent 的做法有两条：
 
 - 最近 5 次之前的工具结果，每条折叠成一行占位文本，形如“Old output omitted (101 lines)”，只写省略了多少行。命令和顺序保留，内容去掉。论文说目的有两个：每步要处理的 token 变少；过期或重复的信息（目录、文件内容、命令输出）不再出现。
 - 模型输出格式错误时返回错误提示，让它重试，直到格式正确；之后只保留第一条错误信息，其余错误从历史里删掉。
@@ -146,7 +146,7 @@ assert len(build_history(obs)) == 40
 print(f"t=40: 折叠后长度是不折叠的 {ratio:.3f}")
 ```
 
-折叠是最简单的上下文清理。摘要、重置、外置等更多手段和它们各丢什么，见 [02 第 3 节](../../context/context-compaction/README.md#3-压缩策略清理摘要重置外置)。
+折叠是最简单的上下文清理。摘要、重置、外置等更多手段和它们各丢什么，见 [压缩策略：清理、摘要、重置、外置](../../context/context-compaction/README.md#3-压缩策略清理摘要重置外置)。
 
 ## 3 代码上下文：检索与仓库规则
 
@@ -230,13 +230,13 @@ assert build_symbol_index(repo)["verify_token"] == "app/auth.py"
 print("宽泛查询被拦；重命名后旧索引过期，grep 仍然正确")
 ```
 
-由此得出工程上的做法：以 grep 和文件读取为主，索引作为补充；索引要么在每次编辑后增量更新受影响的文件，要么在结果里标出索引的构建时间，让 Harness 在 Agent 改过的文件上回退到 grep。向量检索的切块、索引更新和召回评测，见 [core/07](../../data/rag-search/README.md)。
+由此得出工程上的做法：以 grep 和文件读取为主，索引作为补充；索引要么在每次编辑后增量更新受影响的文件，要么在结果里标出索引的构建时间，让 Harness 在 Agent 改过的文件上回退到 grep。向量检索的切块、索引更新和召回评测，见 [检索增强生成](../../data/rag-search/README.md)。
 
 ### 3.3 仓库规则怎么进上下文
 
 构建命令、代码风格、哪些目录不能动，这些知识不在代码里，Agent 每次都要重新摸索。
 
-**做法**：在仓库里放一个给 Agent 看的说明文件。AGENTS.md 是一个开放格式，就是普通 Markdown，没有必填字段，建议写项目概览、构建和测试命令、代码风格、测试说明、安全注意事项。Skills 的渐进加载见 [core/04](../../tools/tool-use-mcp/README.md)，这里只讲规则文件。
+**做法**：在仓库里放一个给 Agent 看的说明文件。AGENTS.md 是一个开放格式，就是普通 Markdown，没有必填字段，建议写项目概览、构建和测试命令、代码风格、测试说明、安全注意事项。Skills 的渐进加载见 [工具调用、MCP 与 Skills](../../tools/tool-use-mcp/README.md)，这里只讲规则文件。
 
 不同工具的发现规则不一样，以下按官方文档：
 
@@ -256,7 +256,7 @@ Claude Code 从 v2.1.277 起支持直接读取 `AGENTS.md`，仍需当前会话�
 
 **规则是上下文，不是强制**。Claude Code 文档写明：CLAUDE.md 作为 system prompt 之后的一条用户消息送入，模型会尽量遵守，但不保证；要无论如何都拦住某个动作，用 hook 或权限规则。它的最佳实践文档给了一条判断：一条规则反复加强调还被忽略，说明它该变成 hook；反过来，只是偏好的 hook 应该删掉，交给模型判断。
 
-**压缩之后还在吗**：Claude Code 文档写明，项目根的 CLAUDE.md 在 `/compact` 后会从磁盘重新读入；子目录的文件和按路径生效的规则要等再次匹配到文件才重新加载。只在对话里说过的规则，压缩后可能丢。压缩本身见 [02](../../context/context-compaction/README.md)。
+**压缩之后还在吗**：Claude Code 文档写明，项目根的 CLAUDE.md 在 `/compact` 后会从磁盘重新读入；子目录的文件和按路径生效的规则要等再次匹配到文件才重新加载。只在对话里说过的规则，压缩后可能丢。压缩本身见 [上下文压缩与恢复](../../context/context-compaction/README.md)。
 
 **代价**：规则文件写得越长，越占上下文，遵守率也下降。互相矛盾的规则，模型可能随便挑一条。规则文件也是仓库内容，第三方仓库里的规则文件可能带注入指令，要按不可信输入对待。
 
@@ -456,7 +456,7 @@ Agentless 使用原代码上可复现的失败筛选测试。日常开发中还�
 | 假失败：对的补丁被拒 | 换一种合理写法就判错 | 测试检查了题面没要求的实现细节（太窄），或题面没要求的额外行为（太宽） | 测试断言报错信息的原文 |
 | 钻空子：改测试本身 | 测试全绿，功能没变 | 测试和被测代码在同一个可写工作区里 | 删测试、跳过测试、提前退出让框架报成功 |
 
-SWE-bench Verified 被停报，测试方面的原因落在第二行：OpenAI 审计的难题里，有相当比例的测试太窄或太宽，两者都会拒绝正确的补丁、让分数低估；另一个原因是污染。“太窄、太宽、太松”的定义和细节见 [evaluation/04 第 3 节](../../evaluation/benchmarks/README.md#3-swe-bench-系列同一套判法补不同的缺口)。第三行在 RL 里最危险：一旦奖励能被改测试拿到，这个行为会被强化，见 [training/05 第 6.2 节](../../training/reward-verifier/README.md#62-常见的钻空子模式)。
+SWE-bench Verified 被停报，测试方面的原因落在第二行：OpenAI 审计的难题里，有相当比例的测试太窄或太宽，两者都会拒绝正确的补丁、让分数低估；另一个原因是污染。“太窄、太宽、太松”的定义和细节见 [SWE-bench 系列：同一套判法，补不同的缺口](../../evaluation/benchmarks/README.md#3-swe-bench-系列同一套判法补不同的缺口)。第三行在 RL 里最危险：一旦奖励能被改测试拿到，这个行为会被强化，见 [常见的钻空子模式](../../training/reward-verifier/README.md#62-常见的钻空子模式)。
 
 下面的模拟用一个虚构的任务：修 `clamp(x, lo, hi)`。四个候选补丁对三套测试，看哪些组合判错。
 
@@ -520,7 +520,7 @@ print({n: r for n, r in results.items()})
 
 由此得出几条做法：
 
-- **评分用的测试放在 Agent 改不到的地方**。SWE-bench 的判法只做到了一部分。现行官方 harness 先打模型补丁，再用 `git checkout base_commit <测试文件>` 把测试补丁涉及的文件重置，然后打测试补丁（论文附录写的是先打测试补丁、再打模型补丁，见 [evaluation/04 第 3.1 节](../../evaluation/benchmarks/README.md#31-原版怎么建题怎么判) 和 [SWE-bench 精读](../../../papers/09-swe-bench.md)）。所以模型对这些测试文件的修改会被覆盖；但模型新增或修改的其他文件，例如 `conftest.py`、测试配置，不会被重置，仍然能改变判定（第 5.1 节）。训练和线上要做得更彻底：测试从只读位置挂载，或者在另一个容器里跑。
+- **评分用的测试放在 Agent 改不到的地方**。SWE-bench 的判法只做到了一部分。现行官方 harness 先打模型补丁，再用 `git checkout base_commit <测试文件>` 把测试补丁涉及的文件重置，然后打测试补丁（论文附录写的是先打测试补丁、再打模型补丁，见 [原版怎么建题、怎么判](../../evaluation/benchmarks/README.md#31-原版怎么建题怎么判) 和 [SWE-bench 精读](../../../papers/09-swe-bench.md)）。所以模型对这些测试文件的修改会被覆盖；但模型新增或修改的其他文件，例如 `conftest.py`、测试配置，不会被重置，仍然能改变判定（第 5.1 节）。训练和线上要做得更彻底：测试从只读位置挂载，或者在另一个容器里跑。
 - **审查要看测试 diff**。Agent 改了测试文件、加了 `skip`、改了测试配置，都要单独标出来给人看。
 - **测试不全时补别的信号**。对照实现（第 6 节的 GCC 对照）、属性测试、跑一遍真实入口，比只看单元测试更难被凑过去。
 - **评测和线上有差距**。评测里的仓库有现成测试，任务边界清楚；线上的需求常常不清楚，测试也不全。线上要补需求澄清、影响范围分析和人工审查。
@@ -535,7 +535,7 @@ print({n: r for n, r in results.items()})
 |---|---|---|
 | 会话内检查点 | Claude Code 可以用 `/rewind` 恢复对话或已跟踪文件 | 只经 Bash 修改的文件不会自动纳入；已被编辑工具跟踪的文件，后续 Bash 改动也可能回退。子 Agent 的范围见[文件检查点](../../../practice/coding-agents/claude-code.md)，跨会话协作仍需版本控制 |
 | git | 小步提交，在独立分支上工作；出错就回退提交 | 仓库外的副作用 |
-| 外部副作用 | 数据库迁移、部署、发消息不在文件系统里 | 只能靠事前审批和补偿动作，见 [03](../../tools/sandbox-permissions/README.md) |
+| 外部副作用 | 数据库迁移、部署、发消息不在文件系统里 | 只能靠事前审批和补偿动作，见 [权限、审批与沙箱隔离](../../tools/sandbox-permissions/README.md) |
 
 ## 5 命令执行权限：能改文件加能跑测试，约等于能执行任意代码
 
@@ -547,7 +547,7 @@ Coding Agent 至少要有两种能力：写工作区里的文件，运行测试�
 2. 包管理器的脚本也来自仓库。`npm test` 执行的是 `package.json` 里 `scripts.test` 写的命令（[npm 文档](https://docs.npmjs.com/cli/commands/npm-test)）。`make`、`tox`、构建脚本同理。
 3. Agent 能写这些文件。所以“允许跑测试”加“允许写文件”，就等于“允许执行 Agent 写的任意代码”。
 
-所以命令层的放行规则只能减少误操作，挡不住有意或被注入的执行。[03 第 4.3 节](../../tools/sandbox-permissions/README.md#43-规则怎么匹配)已经说明，Bash 规则匹配的是命令文本，不是程序；这里多了一条：就算命令文本完全可信，它执行的内容也由工作区决定。
+所以命令层的放行规则只能减少误操作，挡不住有意或被注入的执行。[规则怎么匹配](../../tools/sandbox-permissions/README.md#43-规则怎么匹配)已经说明，Bash 规则匹配的是命令文本，不是程序；这里多了一条：就算命令文本完全可信，它执行的内容也由工作区决定。
 
 ```python
 import os
@@ -591,15 +591,15 @@ print("命令文本相同、测试全绿，但执行了工作区里新写入的�
 
 ### 5.2 怎么收权限
 
-按 [03](../../tools/sandbox-permissions/README.md) 的分工：Permission 决定 Agent 能请求什么动作，Sandbox 决定动作执行时最多能碰到什么。对 Coding Agent，边界放在 Sandbox 上：
+按 [权限、审批与沙箱隔离](../../tools/sandbox-permissions/README.md) 的分工：Permission 决定 Agent 能请求什么动作，Sandbox 决定动作执行时最多能碰到什么。对 Coding Agent，边界放在 Sandbox 上：
 
 | 控制点 | 做法 | 管住什么 |
 |---|---|---|
 | 文件 | 可写范围只到工作区；仓库外只读或不挂载；凭据文件（`~/.ssh`、云厂商配置）不挂进来 | 读私钥、改用户主目录 |
-| 网络 | 默认不通；安装依赖时只放行包仓库域名，在网络层强制，见 [03 第 5 节](../../tools/sandbox-permissions/README.md#5-文件网络与凭据边界) | 外泄、下载恶意载荷 |
-| 凭据 | 不把长期令牌放进环境变量；需要推送时用短期、只限这个仓库的令牌，见 [03 第 5.3 节](../../tools/sandbox-permissions/README.md#53-凭据边界凭据代理短期令牌按任务授权) | 令牌被测试代码读走 |
-| 执行环境 | 每个任务一个容器或微虚拟机，任务结束销毁，见 [03 第 3 节](../../tools/sandbox-permissions/README.md#3-执行隔离容器gvisorfirecrackerwasm) | 跨任务残留、宿主机被改 |
-| 不可信输入 | 读过 issue、网页、第三方依赖代码之后收紧权限，见 [03 第 7.1 节](../../tools/sandbox-permissions/README.md#71-污点追踪读到不可信内容后收紧权限) | issue 里的注入指令诱导 Agent 写 `conftest.py` |
+| 网络 | 默认不通；安装依赖时只放行包仓库域名，在网络层强制，见 [文件、网络与凭据边界](../../tools/sandbox-permissions/README.md#5-文件网络与凭据边界) | 外泄、下载恶意载荷 |
+| 凭据 | 不把长期令牌放进环境变量；需要推送时用短期、只限这个仓库的令牌，见 [凭据边界：凭据代理、短期令牌、按任务授权](../../tools/sandbox-permissions/README.md#53-凭据边界凭据代理短期令牌按任务授权) | 令牌被测试代码读走 |
+| 执行环境 | 每个任务一个容器或微虚拟机，任务结束销毁，见 [执行隔离：容器、gVisor、Firecracker、WASM](../../tools/sandbox-permissions/README.md#3-执行隔离容器gvisorfirecrackerwasm) | 跨任务残留、宿主机被改 |
+| 不可信输入 | 读过 issue、网页、第三方依赖代码之后收紧权限，见 [污点追踪：读到不可信内容后收紧权限](../../tools/sandbox-permissions/README.md#71-污点追踪读到不可信内容后收紧权限) | issue 里的注入指令诱导 Agent 写 `conftest.py` |
 | 命令规则 | 放行常用的只读和测试命令，减少确认；`git push`、部署、删除走确认 | 误操作，不是安全边界 |
 
 一个常见的折中：在本机交互式使用时，命令逐条确认或按规则放行；在无人值守的批量任务里，跑在网络关闭、没有凭据的容器里，命令基本全放行。两种模式的安全性来源不一样，前者靠人，后者靠沙箱。
@@ -608,7 +608,7 @@ print("命令文本相同、测试全绿，但执行了工作区里新写入的�
 
 两个 Agent 在同一个目录里同时改代码，一个在跑测试，另一个改了它依赖的文件，结果互相干扰。
 
-**做法一：每个 Agent 一个工作区和一个分支**。git worktree 让一个仓库同时有多个工作目录，各自检出不同分支，共享提交历史和大部分引用，`HEAD` 和 index 是各自的。默认情况下，同一个分支不能同时检出到两个 worktree。Claude Code 的 `--worktree` 在 `.claude/worktrees/<name>/` 下建 worktree 和新分支；它的文档提醒，worktree 是全新检出，依赖要重新装，`.env` 这类被忽略的文件默认不会带过去，可以用 `.worktreeinclude` 列出要自动复制的文件。更强的隔离是每个 Agent 一个容器，文件、进程、网络都分开，见 [03](../../tools/sandbox-permissions/README.md)。
+**做法一：每个 Agent 一个工作区和一个分支**。git worktree 让一个仓库同时有多个工作目录，各自检出不同分支，共享提交历史和大部分引用，`HEAD` 和 index 是各自的。默认情况下，同一个分支不能同时检出到两个 worktree。Claude Code 的 `--worktree` 在 `.claude/worktrees/<name>/` 下建 worktree 和新分支；它的文档提醒，worktree 是全新检出，依赖要重新装，`.env` 这类被忽略的文件默认不会带过去，可以用 `.worktreeinclude` 列出要自动复制的文件。更强的隔离是每个 Agent 一个容器，文件、进程、网络都分开，见 [权限、审批与沙箱隔离](../../tools/sandbox-permissions/README.md)。
 
 **做法二：分任务时避免撞车**。Anthropic 让多个 Claude 并行写 C 编译器时：每个 Agent 在自己的容器里克隆一份仓库，做完推回共享的上游仓库；领任务时往 `current_tasks/` 写一个锁文件，两个 Agent 抢同一个任务时，git 的同步机制迫使后到的那个换一个任务；做完后拉取、合并、推送、删锁。文章说合并冲突很常见，Agent 能自己处理。没有编排 Agent，靠测试和 CI 保证新提交不破坏已有功能。
 
@@ -682,7 +682,7 @@ print("原子创建只放行一个；先查后写的版本两个都领到")
 
 **什么时候不该并行**：任务拆不开时，并行没有用。那篇文章遇到过：编译 Linux 内核是一个整体的大任务，难以分给多个 Agent。作者的做法是用 GCC 当“已知正确”的对照，让各个 Agent 分头修不同文件里的不同 bug。
 
-**SWE-bench 类评测给设计的启示**（判分方式和 Verified 停报原因见 [core/09](../../evaluation/evaluation/README.md) 和 [evaluation/04 第 3 节](../../evaluation/benchmarks/README.md#3-swe-bench-系列同一套判法补不同的缺口)）：
+**SWE-bench 类评测给设计的启示**（判分方式和 Verified 停报原因见 [评测与 Benchmark](../../evaluation/evaluation/README.md) 和 [SWE-bench 系列：同一套判法，补不同的缺口](../../evaluation/benchmarks/README.md#3-swe-bench-系列同一套判法补不同的缺口)）：
 
 | 观察（出处） | 对设计的启示 |
 |---|---|
@@ -712,11 +712,11 @@ Agent 要操作没有 API 的界面。它能读到什么、怎么指定点哪里
 
 **常见组合**：网页任务优先无障碍树加元素引用，配合截图看视觉状态；桌面应用以截图为主，能拿到无障碍信息时补充；下拉框、滚动条这类鼠标难操作的控件，Anthropic 文档建议改用键盘快捷键。
 
-这一节讲 Harness 怎么读界面、怎么下发动作。纯截图方案的“点不准”要靠模型本身解决：grounding 模型怎么训、坐标输出格式怎么选、原生 GUI 模型的训练阶段和在线 RL，见 [training/10 GUI Agent 训练](../../training/gui-agent-training/README.md)。
+这一节讲 Harness 怎么读界面、怎么下发动作。纯截图方案的“点不准”要靠模型本身解决：grounding 模型怎么训、坐标输出格式怎么选、原生 GUI 模型的训练阶段和在线 RL，见 [GUI Agent 训练](../../training/gui-agent-training/README.md)。
 
 ### 7.2 OSWorld 怎么设定任务和判分
 
-OSWorld 是在真实虚拟机里跑的桌面任务 Benchmark。这里只讲它的设定，因为 Computer-Use Agent 的 Harness 基本要照着它的结构搭。和 WebArena、Terminal-Bench 的横向对比见 [evaluation/04 第 6 节](../../evaluation/benchmarks/README.md#6-环境类网页桌面终端)。
+OSWorld 是在真实虚拟机里跑的桌面任务 Benchmark。这里只讲它的设定，因为 Computer-Use Agent 的 Harness 基本要照着它的结构搭。和 WebArena、Terminal-Bench 的横向对比见 [环境类：网页、桌面、终端](../../evaluation/benchmarks/README.md#6-环境类网页桌面终端)。
 
 **任务形式**（论文第 2 节）：每个任务是一个部分可观测马尔可夫决策过程（POMDP）。
 
@@ -736,7 +736,7 @@ R：S × A → [0, 1]，只在最后一步给出的奖励
 | 设计点 | OSWorld 的做法 | 对 Harness 的启示 |
 |---|---|---|
 | 动作空间 | 用 pyautogui 代码表示，覆盖移动、单击、右键、双击、拖拽、按键、组合键、滚动；可以写循环 | 动作要能表达右键、按住 Ctrl 点击这类操作，只给“点击”和“输入”会限制上限 |
-| 特殊动作 | WAIT（等待）、FAIL（判断任务做不到）、DONE（完成） | 终止和“做不到”要是显式动作，见 [01 第 5 节](../../runtime/loop-and-harness/README.md#5-终止条件) |
+| 特殊动作 | WAIT（等待）、FAIL（判断任务做不到）、DONE（完成） | 终止和“做不到”要是显式动作，见 [终止条件](../../runtime/loop-and-harness/README.md#5-终止条件) |
 | 初始状态 | 每个任务配一份 config：下载文件、打开应用、摆好窗口，模拟“人做到一半” | 续跑和测试都要能把环境摆到指定状态 |
 | 判分 | 执行式评测：getter 从最终状态取关键内容（文件、cookie、无障碍树、应用内部数据），evaluator 比对；共 134 种评测函数，可给 0 到 1 之间的部分分 | 判断“做成没有”要查真实状态，不信模型的总结 |
 | 实时内容 | 引用数、博客内容这类会变的答案，getter 在评测时现场抓取再比对 | 期望值本身会变时，期望值也要现取 |
@@ -897,7 +897,7 @@ assert len(as_text) < len(str(tree)) / 3
 print(as_text)
 ```
 
-过滤只能挡住“不可见”的注入。可见文字里的注入照样会被模型读到，它要靠第 9 节的执行器确认和 [03 第 7 节](../../tools/sandbox-permissions/README.md#7-prompt-注入与高危操作识别)的权限收紧来防。
+过滤只能挡住“不可见”的注入。可见文字里的注入照样会被模型读到，它要靠第 9 节的执行器确认和 [Prompt 注入与高危操作识别](../../tools/sandbox-permissions/README.md#7-prompt-注入与高危操作识别)的权限收紧来防。
 
 ## 8 动作是否生效的校验与失败重试
 
@@ -911,7 +911,7 @@ print(as_text)
 
 **批量动作**：在 Anthropic Computer Use 中，按响应顺序逐项检查授权并执行，首次失败后跳过剩余动作。停止执行不等于停止回执：每个 `tool_use` 都需要匹配的 `tool_result`。失败项设 `is_error: true` 并说明原因，跳过项也设 `is_error: true`，正文使用[工具集规定的跳过文本](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool#batch-actions)。漏掉任何一项都可能导致下一轮请求被拒绝。
 
-**重试要有界**：同一个动作连续失败，换一种方式（键盘代替鼠标、元素引用代替坐标），再失败就停下报告。元素引用过期时，执行器返回明确的错误（“引用已失效，请重新读取页面”），让模型重新读取页面，而不是悄悄点到别的元素上。终止条件和循环检测见 [01](../../runtime/loop-and-harness/README.md)。
+**重试要有界**：同一个动作连续失败，换一种方式（键盘代替鼠标、元素引用代替坐标），再失败就停下报告。元素引用过期时，执行器返回明确的错误（“引用已失效，请重新读取页面”），让模型重新读取页面，而不是悄悄点到别的元素上。终止条件和循环检测见 [执行循环与 Harness](../../runtime/loop-and-harness/README.md)。
 
 **等页面稳定**：页面加载、动画、异步请求会让刚截的图过时。常见做法是动作后等待页面网络空闲或目标元素出现，再读取界面。
 
@@ -982,7 +982,7 @@ print(log)
 
 ## 9 本地授权、不可逆操作的确认与断点续跑
 
-**本地授权要可见、可撤销、可审计**。Computer-Use Agent 常跑在用户自己的电脑或浏览器上。Anthropic 和 OpenAI 文档的建议合起来是：用专门的虚拟机或容器，权限最小；用全新的浏览器配置，不带登录凭据；网络限制到域名白名单，在网络层强制执行，并在导航时检查重定向后的地址。授权的范围（哪些目录、哪些网站、多长时间）要让用户看得到、随时撤销，每次越界都记审计。权限分级和沙箱的细节见 [03](../../tools/sandbox-permissions/README.md)。
+**本地授权要可见、可撤销、可审计**。Computer-Use Agent 常跑在用户自己的电脑或浏览器上。Anthropic 和 OpenAI 文档的建议合起来是：用专门的虚拟机或容器，权限最小；用全新的浏览器配置，不带登录凭据；网络限制到域名白名单，在网络层强制执行，并在导航时检查重定向后的地址。授权的范围（哪些目录、哪些网站、多长时间）要让用户看得到、随时撤销，每次越界都记审计。权限分级和沙箱的细节见 [权限、审批与沙箱隔离](../../tools/sandbox-permissions/README.md)。
 
 **不可逆操作要人确认**。Anthropic 文档列举的是：接受 Cookie、完成交易、同意服务条款这类需要明确同意的操作。OpenAI 文档列举的是：购买、数据传输、破坏性修改等难以撤销的操作，并指出往表单里填敏感信息也算数据传输。两家都强调两点：
 
@@ -991,7 +991,7 @@ print(log)
 
 **断点续跑**。GUI 任务的状态有一半在外部：浏览器会话、登录状态、打开的窗口。OpenAI 文档提醒，续接一次响应并不会恢复浏览器会话、登录状态或运行时变量。所以续跑时：
 
-1. 从 Checkpoint 恢复任务进度：已完成哪些步、哪些动作结果未知，做法同 [02](../../context/context-compaction/README.md)；
+1. 从 Checkpoint 恢复任务进度：已完成哪些步、哪些动作结果未知，做法同 [上下文压缩与恢复](../../context/context-compaction/README.md)；
 2. 重新读取当前界面，不假设它还停在暂停前的样子；
 3. 结果未知的不可逆动作，先去查（订单页、已发送列表），查不清就交给人，不重做。
 
@@ -1054,7 +1054,7 @@ assert resume([["type", "address", "pending"]], None) == ["refresh_and_check"]
 print("确认停在下单前；页面文字不能放行；崩溃后先查再决定")
 ```
 
-## 10 数值例子：一次修 bug 任务和一次 GUI 任务的上下文账
+## 10 修复代码与操作界面的上下文开销
 
 **Coding Agent**。假设（虚构数字）：一次修 bug 任务跑 40 步；每条工具结果平均 1,500 token（一个 100 行的文件窗口、一段测试输出）；折叠后每条剩 10 token；系统提示、工具定义和任务描述共 6,000 token；每步模型输出 300 token。
 
@@ -1094,14 +1094,12 @@ print(full, folded, cum_full, cum_fold, keep_all, keep_20, keep_3)
 
 两件事从数字里能看出来：
 
-- 不折叠时，第 40 步的上下文里约 77% 是旧的工具结果，大部分已经过期（文件改过了，测试重跑过了）。折叠后上下文降到约三分之一，累计输入 token 从 164 万降到约 76 万。实际费用还取决于前缀缓存命中，见 [02 第 5 节](../../context/context-compaction/README.md#5-稳定前缀与-kv-cache-命中)。删旧内容会改变前缀，命中率要一起算。
+- 不折叠时，第 40 步的上下文里约 77% 是旧的工具结果，大部分已经过期（文件改过了，测试重跑过了）。折叠后上下文降到约三分之一，累计输入 token 从 164 万降到约 76 万。实际费用还取决于前缀缓存命中，见 [稳定前缀与 KV Cache 命中](../../context/context-compaction/README.md#5-稳定前缀与-kv-cache-命中)。删旧内容会改变前缀，命中率要一起算。
 - 按每张 1,500 token 估算，50 张截图共 7.5 万 token。这是容量估算，不能据此直接改写历史。先按第 7.3 节检查图像尺寸和思考块约束。
 
-## 11 工程细节与常见坑
+## 11 编程助手与界面操作的失败诊断
 
-每条写现象、原因、排查和处理。
-
-**1. 搜索把上下文撑爆**
+**1. 搜索结果超过上下文预算**
 
 - 现象：一次 `grep -r "error"` 返回几千行，模型之后的回答变差，或者直接超出上下文。
 - 原因：搜索没有上限，宽泛的词命中太多。
@@ -1178,7 +1176,7 @@ print(full, folded, cum_full, cum_fold, keep_all, keep_20, keep_3)
 - 排查：看事件日志里这个动作是不是停在 pending。
 - 处理：不可逆动作执行前先写 pending；恢复时 pending 的先查真实结果，查不清交给人（9 节代码）。
 
-## 12 对比与取舍
+## 12 代码检索、文件编辑与界面读取方案
 
 ### 12.1 代码检索方式
 

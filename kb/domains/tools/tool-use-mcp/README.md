@@ -1,7 +1,7 @@
 # 工具调用、MCP 与 Skills
 
 > 预计 165 分钟 · [配套练习](questions.md)
-> 前置：[02 Agent 架构](../../runtime/agent-architecture/README.md)、[03 Prompt 与 Context Engineering](../../context/prompt-context/README.md)
+> 前置：[Agent 架构](../../runtime/agent-architecture/README.md)、[Prompt 与 Context Engineering](../../context/prompt-context/README.md)
 
 ## 1 把模型提出的动作交给应用
 
@@ -169,11 +169,11 @@ OpenAI 的回传是一个 `type: "function_call_output"` 的项，用 `call_id` 
 
 模型一轮可以返回多个 `tool_use` 块。Anthropic 的 [Parallel tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use) 说执行顺序由你定：独立的只读操作通常可以并行；有副作用、共享状态或有顺序依赖的工具更适合串行。不管怎么跑，所有结果放在下一条 `user` 消息里一起回。某个调用你决定不跑（比如串行时前一个失败了），也要给它回一个 `is_error: true` 的结果，写一句原因。
 
-并发闸门、按资源加锁、部分失败这些执行层的设计见 [harness/04 第 5 节](../tool-orchestration/README.md#5-并发调用)。
+并发闸门、按资源加锁、部分失败这些执行层的设计见 [并发调用](../tool-orchestration/README.md#5-并发调用)。
 
 ### 3.6 实现：最小 Function Calling 循环
 
-示例用预设响应模拟 Anthropic Messages API。同一轮可以提出多个调用，执行器在这里按顺序执行。实际并发调度见 [Harness 04 的依赖图示例](../tool-orchestration/README.md#54-实现依赖图上的并行执行)。以下四点由断言验证。
+示例用预设响应模拟 Anthropic Messages API。同一轮可以提出多个调用，执行器在这里按顺序执行。实际并发调度见 [工具依赖图与并发执行](../tool-orchestration/README.md#54-实现依赖图上的并行执行)。以下四点由断言验证。
 
 1. 第一轮并行发两个调用，一个参数合法，一个把 `unit` 写成了 `"F"`；校验器拦下后者，写回一条说明合法取值的错误结果；
 2. 假模型看到错误后改正重发，第三轮给出最终回答；
@@ -350,7 +350,7 @@ print("ok")
 
 - `validate` 只实现了 JSON Schema 的一个小子集。注意 Python 里 `True` 是 `int` 的子类，不单独排除的话布尔值会通过整数检查。
 - 错误信息里带上合法取值和收到的值。模型改参数靠的就是这几个字。
-- 循环要有 `max_turns`。模型可能在同一个错误上反复重试，这个上限在 Harness 里叫预算，见 [harness/01](../../runtime/loop-and-harness/README.md)。
+- 循环要有 `max_turns`。模型可能在同一个错误上反复重试，这个上限在 Harness 里叫预算，见 [执行循环与 Harness](../../runtime/loop-and-harness/README.md)。
 
 ### 3.7 strict 模式与约束解码
 
@@ -361,7 +361,7 @@ print("ok")
 - Anthropic 的 [Strict tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use) 说 `strict: true` 通过把 token 采样限制在合法输出上来保证参数符合 schema（文档的说法是 grammar-constrained sampling）。保证两件事：`input` 严格符合 `input_schema`，`name` 一定是合法的工具名。
 - OpenAI 的指南说 strict 底层用的是 Structured Outputs，所以对 schema 有两条要求：每个 object 都要 `additionalProperties: false`；`properties` 里所有字段都要列进 `required`。可选字段写成 `"type": ["string", "null"]`。schema 不满足要求又开了 strict，请求会被拒绝。
 
-约束解码怎么在每一步算出合法 token 的掩码、为什么 JSON 需要下推自动机，见 [inference/05 第 7 节](../../inference/agent-serving/README.md#7-结构化输出与约束解码)。这里只讲它对工具定义的影响。
+约束解码怎么在每一步算出合法 token 的掩码、为什么 JSON 需要下推自动机，见 [结构化输出与约束解码](../../inference/agent-serving/README.md#7-结构化输出与约束解码)。这里只讲它对工具定义的影响。
 
 **strict 保证不了什么**。约束解码只管“形状”：类型、必填、枚举、不能有多余字段。它不知道城市有没有数据、日期是不是将来、用户有没有权限。另外，两家都只支持 JSON Schema 的一个子集。Anthropic 的结构化输出文档说 SDK 会把 `minimum`、`maximum`、`minLength`、`maxLength` 这类不支持的约束从发出去的 schema 里删掉，改写进字段描述，再由 SDK 在本地校验返回值。也就是说，这些约束在解码时不是硬约束。应用侧的校验仍然要做。
 
@@ -566,9 +566,9 @@ print("ok")
 | 把文档放进上下文，学“照文档调用” | Gorilla | 工具定义本来就在上下文里；训练时随机换工具、改描述，防止模型背工具名 |
 | 真实 API、多工具组合、搜索式标注 | ToolLLM | 在沙箱里跑真实环境，用结果奖励做 RL |
 
-若 SFT 只监督助手回答，或策略更新只考虑模型采样的动作，工具返回应作为后续推理的上下文，返回位置的损失掩码设为 0。训练前还要按实际分词结果检查工具段的起止位置，防止把助手发出的参数也屏蔽掉。推导和代码见 [training/04 第 3 节](../../training/agentic-rl/README.md#3-工具返回的-loss-mask)。
+若 SFT 只监督助手回答，或策略更新只考虑模型采样的动作，工具返回应作为后续推理的上下文，返回位置的损失掩码设为 0。训练前还要按实际分词结果检查工具段的起止位置，防止把助手发出的参数也屏蔽掉。推导和代码见 [工具返回的 loss mask](../../training/agentic-rl/README.md#3-工具返回的-loss-mask)。
 
-监督微调可以从示范中学习调用、纠错和停止。若多条路径都能完成任务，且有可信的结果判据，还可用强化学习比较这些路径的效果和成本。见 [training/04](../../training/agentic-rl/README.md)。
+监督微调可以从示范中学习调用、纠错和停止。若多条路径都能完成任务，且有可信的结果判据，还可用强化学习比较这些路径的效果和成本。见 [Agentic RL](../../training/agentic-rl/README.md)。
 
 ## 5 工具描述和返回值怎么写
 
@@ -599,7 +599,7 @@ Anthropic 的 [Writing effective tools for agents](https://www.anthropic.com/eng
 |---|---|---|
 | 只返回高信号信息 | 去掉 `uuid`、`256px_image_url`、`mime_type` 这类底层字段，保留 `name`、`image_url`、`file_type` | 文章说把随机的字母数字 UUID 换成有意义的名字（哪怕是从 0 开始的编号），能减少幻觉、提高检索精度 |
 | 让模型选详细程度 | 加一个 `response_format` 枚举参数，取 `concise` 或 `detailed`。简洁模式只给内容，详细模式带上后续调用要用的 ID | 文章的 Slack 例子：详细返回 206 token，简洁返回 72 token，约三分之一 |
-| 控制长度 | 分页、范围选择、过滤、截断，配合合理的默认值 | 文章说 Claude Code 默认把工具返回限制在 25,000 token |
+| 控制长度 | 分页、范围选择、过滤、截断，配合合理的默认值 | 文中用当时 Claude Code 的 25,000 词元限制说明为什么要分页 |
 | 截断时给提示 | 告诉模型结果被截断了，建议用更精确的条件、多做几次小查询 | 同上 |
 | 错误信息可操作 | 说明错在哪、正确格式是什么，不返回不透明的错误码或堆栈 | 同上；第 3.6 节的代码就是这样写的 |
 | 格式要测 | XML、JSON、Markdown 哪个好没有定论，和任务、模型有关 | 文章的说法是按自己的评测选 |
@@ -616,7 +616,7 @@ Anthropic 的 [Writing effective tools for agents](https://www.anthropic.com/eng
 | 限定可调用集合 | 工具列表不变，只用参数限制本轮能调哪些 | 依赖接口支持 |
 | 写代码调用 | 见第 6.7 节 | 需要沙箱 |
 
-每种办法的数据和实现见 [harness/04 第 4 节](../tool-orchestration/README.md#4-工具多了怎么选)。
+每种办法的数据和实现见 [工具多了怎么选](../tool-orchestration/README.md#4-工具多了怎么选)。
 
 ### 5.5 工具也要评测
 
@@ -996,7 +996,7 @@ print("ok")
 
 Anthropic 的 [Tool search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool) 文档（2026-12 查阅）把延迟加载说得很具体：请求里仍然发送全部工具定义，`defer_loading: true` 只控制哪些进上下文；被延迟的工具不放进系统提示前缀，搜到后以 `tool_reference` 的形式在对话中展开，所以不会破坏前面的前缀缓存。文档建议工具达到 10 个以上、定义超过 10k token，或聚合多个 MCP Server 时用它；工具少于 10 个、每次都要用到时，直接全量加载更合适。它也建议把最常用的 3 到 5 个工具保持不延迟。
 
-Anthropic 的 [Code execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp)（2025-11-04）提出：把 MCP Server 呈现成文件系统里的代码 API，Agent 写代码调用。它只读当前任务要用的定义文件，数据在执行环境里过滤后再把结果交给模型。文章的例子里 token 用量从 150,000 降到 2,000，节省 98.7%。代价是需要一个安全的代码执行沙箱，见 [harness/03](../sandbox-permissions/README.md)。
+Anthropic 的 [Code execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp)（2025-11-04）提出：把 MCP Server 呈现成文件系统里的代码 API，Agent 写代码调用。它只读当前任务要用的定义文件，数据在执行环境里过滤后再把结果交给模型。文章的例子里 token 用量从 150,000 降到 2,000，节省 98.7%。代价是需要一个安全的代码执行沙箱，见 [权限、审批与沙箱隔离](../sandbox-permissions/README.md)。
 
 ### 6.8 安全原则
 
@@ -1012,8 +1012,8 @@ MCP 规范首页的 Security and Trust & Safety 一节（新旧两版都有）�
 
 落到工程上：
 
-- **工具描述和返回内容都可能带注入**。第三方 Server 的描述会原样进模型上下文，返回内容也是。按不可信输入处理，见 [core/10 第 3 节](../../governance/safety-reliability/README.md#3-prompt-注入与间接注入)。
-- **注解不能当真**。`readOnlyHint` 这类注解只是提示，副作用类别要在自己的注册表里标，见 [harness/04 第 3 节](../tool-orchestration/README.md#3-工具注册与动态发现)。
+- **工具描述和返回内容都可能带注入**。第三方 Server 的描述会原样进模型上下文，返回内容也是。按不可信输入处理，见 [Prompt 注入与间接注入](../../governance/safety-reliability/README.md#3-prompt-注入与间接注入)。
+- **注解不能当真**。`readOnlyHint` 这类注解只是提示，副作用类别要在自己的注册表里标，见 [工具注册与动态发现](../tool-orchestration/README.md#3-工具注册与动态发现)。
 - **`serverInfo` 是自报的**。`server/discover` 页面写明它没有经过验证，只用于展示和日志，客户端不应据此改变行为。
 - **最小权限**。远程 Server 要求授权时用 OAuth 拿令牌，只开放当前任务需要的工具；不要求授权的远程 Server 更要限制它能碰的数据。
 
@@ -1174,37 +1174,38 @@ print("ok")
 6. **建评测集**：把出错的请求加进回归集，改描述后对比选择准确率、调用次数和报错数。
 7. **最后才考虑训练**：描述和结构都改过仍然不行，再用正确轨迹做微调。
 
-## 10 数值例子
-
-把本章用到的几组资料数字放在一起算一遍，方便手算核对：
+## 10 工具描述与结果传输的词元开销
 
 | 量 | 数字 | 出处 |
 |---|---|---|
 | 简洁和详细返回的 token | 72 和 206，比值约 0.35 | Writing effective tools |
 | Code execution with MCP | 150,000 降到 2,000，省 98.7% | Code execution with MCP |
 | Skills 元数据和正文 | 约 100 token/个；5k token 以内 | Agent Skills 文档 |
-| 工具返回上限 | Claude Code 默认 25,000 token | Writing effective tools |
+| 文章撰写时的返回限制 | Claude Code 单次 25,000 token | Writing effective tools |
 | ToolLLM 的 API 过滤 | 10,853 个工具（53,190 个 API）留下 3,451 个（16,464 个） | ToolLLM 第 2.1 节 |
 | Gorilla 的 APIBench | 94 + 626 + 925 = 1,645 个 API，16,450 条指令 | Gorilla 图 3 |
 
-按文档的量级算 Skills：100 个 Skill 启动占 100 × 100 = 10,000 token；一次任务再加一份正文，不算读到的附件和脚本输出时最多 15,000 token；如果把 100 份正文全部常驻，是 500,000 token，超过这个开销的 33 倍。第 8.3 节的模拟用的是自己构造的 Skill，每个元数据 60 token、正文 4,439 token，100 个 Skill 启动 6,000 token，一次任务（读一个 10,000 token 的附件）共 20,443 token。
+把元数据、正文与附件分开计量。设有 100 个 Skill，每份元数据 100 个词元，每份正文 5,000 个词元。两种方案都保留元数据，启动时加载所有正文需要 510,000 个词元，只加载一份正文需要 15,000 个词元。若这次任务还要读一份 10,000 词元的附件，后者就变成 25,000。比较方案时要固定附件需求，并按实际加载的正文数量计算。第 8.3 节使用的是另一组自构造材料。
 
-工具返回上限的一个推论：一个 200K token 的窗口，装满额的工具结果只能装 8 次，还没算系统提示和工具定义。这就是为什么返回值要默认简洁，要分页。
+再看同一个窗口还容得下多少工具结果。设总容量为 200,000 个词元，已经加载的材料占 25,000，其他指令、历史消息和待生成的答复共需 15,000。剩下的 160,000 个词元只能容纳六份各 25,000 词元的完整结果。下一次调用要分页或缩小字段范围，不能把单次返回上限当成可用窗口。
 
 ```python
-# 第 10 节数值例子里引用的资料数字，算一遍
-# 1) Writing effective tools：同一个 Slack 查询，detailed 返回 206 token，concise 返回 72 token
-assert round(72 / 206, 2) == 0.35                  # 文章说约 1/3
-# 2) Code execution with MCP：150,000 token 降到 2,000 token
-assert round(1 - 2_000 / 150_000, 3) == 0.987      # 文章说节省 98.7%
-# 3) Skills：元数据约 100 token/个，正文 5k token 以内
-N, m, B = 100, 100, 5_000
-startup, one_task = N * m, N * m + B
-assert (startup, one_task) == (10_000, 15_000)
-# 对照：100 个 Skill 的正文全部常驻
-assert N * B == 500_000 and N * B / one_task > 33
-# 4) Claude Code 默认把单次工具结果限制在 25,000 token：200K 窗口里放不下 8 次满额返回
-assert 8 * 25_000 == 200_000
+# 两个公开示例分别比较返回格式与执行方式，分母不同。
+assert round(72 / 206, 2) == 0.35
+assert round(1 - 2_000 / 150_000, 3) == 0.987
+
+# 同一份技能目录，改变载入的正文数量。
+N, metadata, body = 100, 100, 5_000
+startup = N * metadata
+one = startup + body
+all_loaded = startup + N * body
+assert (startup, one, all_loaded) == (10_000, 15_000, 510_000)
+assert all_loaded / one == 34
+
+attachment, reserved, limit = 10_000, 15_000, 200_000
+available = limit - (one + attachment) - reserved
+assert divmod(available, 25_000) == (6, 10_000)
+assert limit - all_loaded - attachment - reserved < 0
 # 5) ToolLLM 的过滤：10,853 个工具（53,190 个 API）留下 3,451 个工具（16,464 个 API）
 assert round(3_451 / 10_853, 2) == 0.32 and round(16_464 / 53_190, 2) == 0.31
 # 6) Gorilla 的 APIBench：94 + 626 + 925 = 1,645 个 API，每个 10 条指令

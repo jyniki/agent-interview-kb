@@ -1,7 +1,7 @@
 # RL 训练框架、并行与显存估算
 
 > 预计 205 分钟 · [配套练习](questions.md)
-> 前置：[03 GRPO 及其变体](../grpo-family/README.md)、[04 Agentic RL](../agentic-rl/README.md)（异步 rollout）、[inference/01 KV Cache 与显存](../../inference/kv-cache-memory/README.md)
+> 前置：[GRPO 及其变体](../grpo-family/README.md)、[Agentic RL](../agentic-rl/README.md)（异步 rollout）、[KV Cache 与显存](../../inference/kv-cache-memory/README.md)
 
 ## 1 一步训练中显存峰值出现在哪个阶段
 
@@ -18,7 +18,7 @@
 |---|---|---|
 | 更新时显存不足 | 分开计算模型状态和反向所需的激活 | [显存分项](#2-显存估算参数梯度优化器状态激活) · [14B 算例](#83-14b-模型在-16-张-80-gb-卡上的显存预算) |
 | 卡数增加，吞吐反而下降 | 区分流水线等待和参数分片通信 | [气泡时间](#35-流水线并行气泡-p1m-的推导) · [ZeRO 与 FSDP](#4-zero-与-fsdp) |
-| 训练与生成单独能跑，切换时失败 | 检查两套引擎是否同时保留权重和缓存 | [共卡预算](#56-数值例子grpo-共卡时一张卡的显存怎么分) |
+| 训练与生成单独能跑，切换时失败 | 检查两套引擎是否同时保留权重和缓存 | [共卡预算](#56-grpo-生成与更新共卡时的显存分配) |
 | 第一次更新前概率比就偏离 1 | 核对行为策略版本和两端计算精度 | [训练与推理的概率差异](#57-训推概率不一致π_train-和-π_infer) |
 
 这些数字是为了说明张量的生命周期。实际排查时要对每个进程分别记录最大值，并同时观察分配器保留空间和驱动看到的占用。按所有设备的平均剩余容量判定能否开跑，容易漏掉只在某一张卡聚合的缓冲区。
@@ -40,7 +40,7 @@
 | v | 交错调度时每张卡上的模型块数 |
 | t_f、t_b | 一个 micro-batch 在一段上的前向、反向时间 |
 
-单位：全章用十进制 GB（1e9 字节）。和 GiB 混用的坑见 [inference/01 第 6 节](../../inference/kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)。
+单位：全章用十进制 GB（1e9 字节）。和 GiB 混用的坑见 [缓存分配与并行切分的误差来源](../../inference/kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)。
 
 ## 2 显存估算：参数、梯度、优化器状态、激活
 
@@ -48,7 +48,7 @@
 
 ### 2.1 模型状态：每参数 16 字节
 
-出处：Rajbhandari 等，ZeRO，arXiv 1910.02054，第 3.1 节。和 [inference/01](../../inference/kv-cache-memory/README.md) 用同一口径。
+出处：Rajbhandari 等，ZeRO，arXiv 1910.02054，第 3.1 节。和 [KV Cache 与显存估算](../../inference/kv-cache-memory/README.md) 用同一口径。
 
 混合精度 Adam 一步更新要用到这些量：
 
@@ -78,7 +78,7 @@
 | 配置 | 每参数字节 | 说明 |
 |---|---|---|
 | 混合精度 Adam（ZeRO 口径） | 16 | 本章默认 |
-| 梯度用 FP32 累加（推导） | 18 | 梯度 4 字节。Megatron-LM 用 BF16 训练时默认这样做，见第 7 节坑 1 |
+| 梯度用 FP32 累加（推导） | 18 | 梯度 4 字节。Megatron-LM 用 BF16 训练时默认这样做，见第 7 节第 1 项 |
 | 纯 FP32 训练（推导） | 16 | 参数 4、梯度 4、动量 4、方差 4，没有单独的主权重 |
 | 优化器状态全用 BF16（推导） | 8 | 2 + 2 + 2 + 2，不留主权重；省一半，但有精度风险 |
 | LoRA（推导） | 约 2 | 冻结的基座只存 2Ψ；可训练的适配器参数量很小，按 16 字节算 |
@@ -138,7 +138,7 @@ LayerNorm 的均值和方差只有 sb 个元素，h 是几千，论文把它们�
 
 **公式没算进去的**：
 
-- 输出层的 logits：交叉熵用 FP32 算，存 `4sbV/t` 字节（论文第 4.3 节）。词表大、序列长时这一项不小，14B 配置下就有 3.3 GB。论文说对 22B 模型，嵌入层、最后的 LayerNorm 和输出层这几项合计不到总激活的 0.01%，所以它的式 5 不计入。面试估算时 logits 单独列出更稳妥：它在 loss 处出现，峰值时和其他激活叠加（第 7 节坑 2）。
+- 输出层的 logits：交叉熵用 FP32 算，存 `4sbV/t` 字节（论文第 4.3 节）。词表大、序列长时这一项不小，14B 配置下就有 3.3 GB。论文说对 22B 模型，嵌入层、最后的 LayerNorm 和输出层这几项合计不到总激活的 0.01%，所以它的式 5 不计入。面试估算时 logits 单独列出更稳妥：它在 loss 处出现，峰值时和其他激活叠加（第 7 节第 2 项）。
 - 通信缓冲和碎片。ZeRO 论文举例：1.5B 模型一个扁平化的 FP32 梯度缓冲就要 6 GB。
 - 公式按 GPT 式的 4h MLP 推出。SwiGLU 这类门控 MLP 要多存一个分支，中间维度也不是 4h，系数会变。面试时说明这是估算口径即可。
 
@@ -238,7 +238,7 @@ assert (round(grpo, 2), round(ppo, 2)) == (15.75, 29.75)
 print("ok", z, round(full, 3), round(flash, 3))
 ```
 
-### 2.5 数值例子：7B 模型能不能在 8 张 80 GB 卡上训
+### 2.5 八张 80 GB 显卡训练 7B 模型的容量核算
 
 假设一个 7B 模型：L = 32、h = 4096、a = 32；训练 s = 4096、b = 1；8 卡数据并行。
 
@@ -900,7 +900,7 @@ FSDP 的工作方式：
 
 RL 每轮要先生成（推理）再更新（训练）。生成适合用 vLLM、SGLang 这类推理引擎：PagedAttention、连续批处理、CUDA Graph 都是为自回归解码设计的。训练要用 FSDP 或 Megatron 这类训练引擎。两者对同一个 actor 的最优切分不同，权重每轮都要从训练端同步到推理端。
 
-HybridFlow（Sheng 等，arXiv 2409.19256）给出了切分不同的原因：训练受算力限制，模型并行度大更好；生成受显存带宽限制（原因见 [inference/01 第 2.3 节](../../inference/kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)），同样的切分会让 GPU 吃不饱，更小的 TP 和 PP、更多副本更好。代价是两种切分之间要重分片。
+HybridFlow（Sheng 等，arXiv 2409.19256）给出了切分不同的原因：训练受算力限制，模型并行度大更好；生成受显存带宽限制（原因见 [每步读写多少字节：为什么 Decode 受带宽限制](../../inference/kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)），同样的切分会让 GPU 吃不饱，更小的 TP 和 PP、更多副本更好。代价是两种切分之间要重分片。
 
 ### 5.2 3D-HybridEngine：共卡时的重分片
 
@@ -994,7 +994,7 @@ OpenRLHF 的 README 还有一个和异步相关的开关：`--train.partial_roll
 | NCCL 广播或点对点 | 训练和推理在不同的卡，同一个集群 | 训练端收集完整参数，按推理端的切分发过去 | 每轮搬 2Ψ；推理端要暂停或做部分 rollout |
 | 经共享存储 | 跨集群、跨机房 | 写检查点，推理端从磁盘加载；slime 的 delta 模式只写变化的字节 | 慢，但不需要两边网络直连 |
 
-一个推导：训练端用 ZeRO-3 时每卡只有 1/N 的参数，推理端 TP = 1 要完整的 2Ψ，每卡要从别的卡收 `(N−1)/N · 2Ψ`。8 卡、7B 时是 12.25 GB。权重同步时推理端要临时放一份新权重或一个缓冲，这是 [inference/01 第 6 节](../../inference/kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源) 里“同步权重时 OOM”的来源。
+一个推导：训练端用 ZeRO-3 时每卡只有 1/N 的参数，推理端 TP = 1 要完整的 2Ψ，每卡要从别的卡收 `(N−1)/N · 2Ψ`。8 卡、7B 时是 12.25 GB。权重同步时推理端要临时放一份新权重或一个缓冲，这是 [缓存分配与并行切分的误差来源](../../inference/kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源) 里“同步权重时 OOM”的来源。
 
 ### 5.5 共卡与分离部署
 
@@ -1002,11 +1002,11 @@ OpenRLHF 的 README 还有一个和异步相关的开关：`--train.partial_roll
 |---|---|---|
 | 做法 | 训练和生成轮流用同一批卡 | 训练和生成各占一批卡 |
 | 好处 | 不用为推理单独留卡 | 两边可以并行 |
-| 代价 | 每轮有重分片、显存释放和重新分配；同一时刻只有一个阶段在跑 | 同步采样与更新有阶段等待。异步执行可重叠两个阶段，但要控制策略滞后（见 [04 章](../agentic-rl/README.md#5-异步-rollout-与长尾)） |
+| 代价 | 每轮有重分片、显存释放和重新分配；同一时刻只有一个阶段在跑 | 同步采样与更新有阶段等待。异步执行可重叠两个阶段，但要控制策略滞后（见 [异步 rollout 与长尾](../agentic-rl/README.md#5-异步-rollout-与长尾)） |
 
 HybridFlow 的实验观察：16 到 64 卡上全部模型共卡最好；卡数更多时，把 actor 和 critic 放到不同的卡上并行执行吞吐更高。论文解释：batch 固定时，大集群上共卡的 DP 规模变大，计算通信比下降，吞吐不再线性增长。
 
-### 5.6 数值例子：GRPO 共卡时一张卡的显存怎么分
+### 5.6 GRPO 生成与更新共卡时的显存分配
 
 下面是一个假设配置的推导，不是任何框架的实测。7B 稠密模型（L = 32、h = 4096、8 个 KV 头、head_dim 128），8 张 80 GB 卡，GRPO，训练和生成共卡；每条样本 prompt 1024 token、回答 4096 token；运行时预留 6 GB（假设值）。
 
@@ -1014,7 +1014,7 @@ HybridFlow 的实验观察：16 到 64 卡上全部模型共卡最好；卡数�
 - **生成阶段**：TP = 1，每卡一份完整 BF16 权重 14 GB，每 token 的 KV 是 128 KiB。训练状态全部卸到 CPU，每卡能同时放 89 条 5120 token 的序列；留在卡上只能放 65 条，少了约 27%。
 - **权重同步**：每卡要收 12.25 GB。
 
-PPO 还要再加一个 critic 的 16Ψ 训练状态，GRPO 去掉了它，见 [03 章第 2.6 节](../grpo-family/README.md#26-和-ppo-比省了什么代价是什么)。
+PPO 还要再加一个 critic 的 16Ψ 训练状态，GRPO 去掉了它，见 [和 PPO 比，省了什么、代价是什么](../grpo-family/README.md#26-和-ppo-比省了什么代价是什么)。
 
 ```python
 GB, KiB = 1e9, 1024
@@ -1058,7 +1058,7 @@ print("ok", round(train_peak / GB, 2), offload_all, keep_states)
 
 ### 5.7 训推概率不一致：π_train 和 π_infer
 
-两套引擎带来一个算法问题。同一份权重，推理引擎算出的 token 分布记为 π_infer，训练引擎算出的记为 π_train。两者的 kernel、累加顺序、精度不同，数值上不相等。[03 章第 8 节坑 6](../grpo-family/README.md#8-工程细节与常见坑) 说过要用训练引擎重算 π_θold，这一步只修好了 PPO 比率的分母。样本仍是从 π_infer 采的，梯度求的却是 π_train 的 log 概率。名义上 on-policy 的训练，实际是 off-policy 的。
+两套引擎带来一个算法问题。同一份权重，推理引擎算出的 token 分布记为 π_infer，训练引擎算出的记为 π_train。两者的 kernel、累加顺序、精度不同，数值上不相等。[训练与推理的对数概率偏差](../grpo-family/README.md#8-从训练指标识别长度偏差和更新失效) 说过要用训练引擎重算 π_θold，这一步只修好了 PPO 比率的分母。样本仍是从 π_infer 采的，梯度求的却是 π_train 的 log 概率。名义上 on-policy 的训练，实际是 off-policy 的。
 
 出处：Yao 等，Your Efficient RL Framework Secretly Brings You Off-Policy RL Training，Notion 博客，2025-08（博客本身是 JavaScript 页面，抓取不到正文；作者、标题和日期按下面两篇的引用核对，公式按 Qi 等式 9 的转述）；[Liu、Li 等，When Speed Kills Stability: Demystifying RL Collapse from the Training-Inference Mismatch](https://richardli.xyz/post/rl-collapse-training-inference/)，博客，2025-09-17；[Qi 等，Defeating the Training-Inference Mismatch via FP16，arXiv 2510.26788](https://arxiv.org/abs/2510.26788)，2025-10，第 2、3 节。
 
@@ -1091,7 +1091,7 @@ r_t 是前文的 PPO 比率 π_θ/π_θold，两者都在训练引擎里算；ρ
 序列级 MIS：权重 ρ · 𝕀{ρ ≤ C}              超过 C 的序列整条丢掉（mask）
 ```
 
-MIS（masked importance sampling）的出发点是：比率极大的序列，往往是推理引擎对某个 token 给了远低于训练引擎的概率，这样的样本不可信，截成 C 仍会带进错误的梯度，不如整条丢弃。Liu、Li 等还给了几何平均版本：ρ^{1/|y|} 落在 [C_low, C_high] 之外就丢弃，和长度无关，−log ρ^{1/|y|} 是每 token 平均 KL 的单样本估计。这和 GSPO 开 1/|y| 次方是同一个想法（[03 章第 5.2 节](../grpo-family/README.md#52-序列级比率定义和为什么开-1y-次方)）。
+MIS（masked importance sampling）的出发点是：比率极大的序列，往往是推理引擎对某个 token 给了远低于训练引擎的概率，这样的样本不可信，截成 C 仍会带进错误的梯度，不如整条丢弃。Liu、Li 等还给了几何平均版本：ρ^{1/|y|} 落在 [C_low, C_high] 之外就丢弃，和长度无关，−log ρ^{1/|y|} 是每 token 平均 KL 的单样本估计。这和 GSPO 开 1/|y| 次方是同一个想法（[GSPO 的序列级比率](../grpo-family/README.md#52-序列级比率定义和为什么开-1y-次方)）。
 
 Qi 等在 MoE 实验里用 C = 3（表 3）。verl 的 Rollout Correction 文档把这些做成了配置：`rollout_is` 选 token 或 sequence，`rollout_is_threshold` 默认 2.0；`rollout_rs` 选按 token 或按序列丢弃的判据（[verl 文档](https://verl.readthedocs.io/en/latest/algo/rollout_corr.html)，2026-12 查阅）。
 
@@ -1359,11 +1359,11 @@ print("ok", round(float(lost), 3), float(f16(w32)))
 
 ### 6.6 RL 里的精度问题
 
-推理引擎和训练引擎的算子实现、精度、并行切分不同，同一个 token 的对数概率会有差异。常见做法是用训练引擎重算旧策略的对数概率，再算重要性比率；这只修好了 PPO 比率的分母，样本仍来自推理引擎的分布，修正方法和 BF16 换 FP16 的讨论见第 5.7 节。现象和排查见 [03 章第 8 节坑 6](../grpo-family/README.md#8-工程细节与常见坑)。
+推理引擎和训练引擎的算子实现、精度、并行切分不同，同一个 token 的对数概率会有差异。常见做法是用训练引擎重算旧策略的对数概率，再算重要性比率；这只修好了 PPO 比率的分母，样本仍来自推理引擎的分布，修正方法和 BF16 换 FP16 的讨论见第 5.7 节。现象和排查见 [训练与推理的对数概率偏差](../grpo-family/README.md#8-从训练指标识别长度偏差和更新失效)。
 
 ## 7 训练中断与吞吐诊断
 
-每条写现象、原因、排查和处理。估算类的坑可以用第 2.4 节的函数复核。
+显存估算可用第 2.4 节的函数复核。
 
 **1. 估算和实测差了 10% 到 20%：每参数不止 16 字节**
 
@@ -1506,7 +1506,7 @@ assert restart == 1700
 - **激活放不下**：先开 FlashAttention，再选择性重计算，最后全量重计算。用了 TP 就一定加序列并行，它不多通信。
 - **模型大到要跨机切**：TP 用到单机卡数，跨机加 PP，剩下的卡做 DP（PTD-P）。
 - **RL 小集群（几十卡以内）**：共卡加 3D-HybridEngine 式重分片，训练阶段卸载生成权重和 KV，生成阶段卸载训练状态。
-- **RL 大集群或生成长尾严重**：训练和生成分开放，配合异步 rollout，接受策略滞后，见 [04 章](../agentic-rl/README.md#5-异步-rollout-与长尾)。
+- **RL 大集群或生成长尾严重**：训练和生成分开放，配合异步 rollout，接受策略滞后，见 [异步 rollout 与长尾](../agentic-rl/README.md#5-异步-rollout-与长尾)。
 - **FP16 还是 BF16**：硬件支持时用 BF16，不用 loss scaling；只有 FP16 时用动态 loss scaling。两者都留 FP32 主权重。
 
 ### 8.3 14B 模型在 16 张 80 GB 卡上的显存预算

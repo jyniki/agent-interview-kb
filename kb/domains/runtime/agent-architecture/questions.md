@@ -1,6 +1,6 @@
 # 题目：Agent 架构与设计模式
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。
+> 对应知识章：[Agent 架构](README.md)。先闭卷作答，再看答案。
 
 ## core-agent-001 什么是 Agent，和直接调用大模型有什么区别
 - level: 1

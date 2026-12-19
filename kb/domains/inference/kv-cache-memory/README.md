@@ -1,7 +1,7 @@
 # KV Cache 与显存估算
 
 > 预计 180 分钟 · [配套练习](questions.md)
-> 前置：[core/01 LLM 与 Transformer 基础](../../foundations/llm-foundations/README.md)（自注意力、Q/K/V、自回归生成）
+> 前置：[LLM 与 Transformer 基础](../../foundations/llm-foundations/README.md)（自注意力、Q/K/V、自回归生成）
 
 ## 1 一条会话需要多少显存
 
@@ -17,7 +17,7 @@
 
 要把块数换成字节，先算各层每个词元的键和值。假设 36 层、每层 8 个 KV 头、每头 128 维，BF16 每个元素占 2 字节。每个词元对应 $2×36×8×128×2=147456$ 字节。5 个块占 11.25 MiB，尚未包含块表、工作区和其他运行时开销。
 
-容量估算分三步。先从[模型配置](#31-三个公式)算出每个位置的字节数，再根据[分页和共享方式](#52-块表引用计数写时复制)确定物理块数，最后从[单卡预算](#33-数值例子一张卡能放几条会话)中扣掉其他常驻和临时开销。核算结果与引擎日志不一致时，回查[单位和并行切分方式](#6-缓存分配与并行切分的误差来源)。
+容量估算分三步。先从[模型配置](#31-三个公式)算出每个位置的字节数，再根据[分页和共享方式](#52-块表引用计数写时复制)确定物理块数，最后从[单卡预算](#33-单卡-kv-缓存容量与并发会话数)中扣掉其他常驻和临时开销。核算结果与引擎日志不一致时，回查[单位和并行切分方式](#6-缓存分配与并行切分的误差来源)。
 
 | 符号 | 含义 |
 |---|---|
@@ -35,7 +35,7 @@
 
 ### 2.1 从注意力出发：为什么缓存 K、V，不缓存 Q
 
-注意力的定义见 [core/01 第 3 节](../../foundations/llm-foundations/README.md#3-self-attention-与-kv-头的演进)。这里只看解码器某一层、某一个头在位置 t 的输出：
+注意力的定义见 [Self-Attention 与 KV 头的演进](../../foundations/llm-foundations/README.md#3-self-attention-与-kv-头的演进)。这里只看解码器某一层、某一个头在位置 t 的输出：
 
 ```text
 q_t = W_Q h_t      k_j = W_K h_j      v_j = W_V h_j        （h_j 是第 j 个位置进这一层的隐藏状态）
@@ -51,7 +51,7 @@ o_t = Σ_{j≤t} softmax_j( q_t · k_j / √d_h ) · v_j
 
 采用固定频率的 RoPE 时，旋转角度只由位置决定，因而可以缓存旋转后的键。若频率随序列长度动态调整，需要核对旧键对应的位置变换是否仍然有效。在无填充、无截断的连续序列中，下一个逻辑位置等于已缓存长度。滑动窗口丢弃旧项后，两者就会不同。
 
-代价也从这里来：缓存和前缀一一绑定。前缀里任何一个 token 变了，从那里往后的 K、V 全部失效。这是第 [05 章](../agent-serving/README.md) 前缀缓存要处理的问题。
+代价也从这里来：缓存和前缀一一绑定。前缀里任何一个 token 变了，从那里往后的 K、V 全部失效。这是第 [Agent 推理服务](../agent-serving/README.md) 前缀缓存要处理的问题。
 
 ### 2.2 每步的计算量：有缓存和没缓存
 
@@ -77,7 +77,7 @@ o_t = Σ_{j≤t} softmax_j( q_t · k_j / √d_h ) · v_j
 
 ### 2.3 每步读写多少字节：为什么 Decode 受带宽限制
 
-用算术强度 I 衡量单位显存流量所完成的浮点运算量。若 I 低于硬件的峰值算力与显存带宽之比，带宽给出的性能上界更低。H100 SXM 的稠密 BF16 拐点约为 295 FLOP/B，推导见 [core/15 第 2.3 节](../../foundations/gpu-performance/README.md#23-h100-的拐点约-295-flopb)。
+用算术强度 I 衡量单位显存流量所完成的浮点运算量。若 I 低于硬件的峰值算力与显存带宽之比，带宽给出的性能上界更低。H100 SXM 的稠密 BF16 拐点约为 295 FLOP/B，推导见 [H100 的拐点：约 295 FLOP/B](../../foundations/gpu-performance/README.md#23-h100-的拐点约-295-flopb)。
 
 有缓存时，一步 Decode 同时处理 b 条序列，每条的上下文长度为 T：
 
@@ -114,7 +114,7 @@ Shazeer 在 MQA 论文中把增量解码的访存与计算之比写成 Θ(n/d + 
 | Prefill | 整段 prompt，T_p 个 token | 并行算出所有位置的 K、V，写入缓存，输出第一个 token | ≈ T_p | 长提示通常受算力限制 |
 | Decode | 每条序列 1 个新 token | 读全部权重和全部 KV，算一个 token | ≈ b（短上下文），长上下文时趋近 n_h / n_kv | 小批量通常受显存带宽限制 |
 
-将长提示与正在解码的请求放在同一步，可以复用一次权重读取。若提示太长，已有会话的下一个 token 就要等更久。怎样限制每步的 Prefill 预算，见 [inference/02](../batching-pd/README.md)。
+将长提示与正在解码的请求放在同一步，可以复用一次权重读取。若提示太长，已有会话的下一个 token 就要等更久。怎样限制每步的 Prefill 预算，见 [连续批处理与 Prefill / Decode 分离](../batching-pd/README.md)。
 
 ### 2.5 实现：带 KV Cache 的解码循环
 
@@ -254,7 +254,7 @@ assert ratio > len(prompt) + n_new / 2 - 1       # 约等于“平均上下文�
 
 ```text
 权重字节 = 参数量 × 每参数字节数
-BF16/FP16 = 2，FP8/INT8 = 1，INT4 ≈ 0.5（另加分组缩放因子，见第 04 章）
+BF16/FP16 = 2，FP8/INT8 = 1，INT4 ≈ 0.5（另加分组缩放因子，见《量化》）
 ```
 
 参数量最好从 config 自己数一遍，能顺便发现 config 读错了。稠密模型每层的参数是 Q、K、V、O 四个投影加 MLP：
@@ -264,7 +264,7 @@ BF16/FP16 = 2，FP8/INT8 = 1，INT4 ≈ 0.5（另加分组缩放因子，见第 
 总参数 ≈ L × 每层 + 词表 × d × (1 或 2，看输入输出嵌入是否共享)
 ```
 
-MoE 部署若让全部专家常驻显存，权重容量按所有专家计，单个 token 的计算量按实际激活的专家计。若使用专家卸载，还要区分常驻权重和每步需要传输的权重，见 [07 MoE 推理](../moe-inference/README.md)。
+MoE 部署若让全部专家常驻显存，权重容量按所有专家计，单个 token 的计算量按实际激活的专家计。若使用专家卸载，还要区分常驻权重和每步需要传输的权重，见 [MoE 推理](../moe-inference/README.md)。
 
 **KV Cache**（MHA、MQA、GQA 通用）：
 
@@ -298,7 +298,7 @@ assert private_blocks([16, 16], extra=1) == 4
 激活峰值 ≈ 一步的 token 数 × (几个 d 宽的张量 + 两个 d_ff 宽的张量) × s
 ```
 
-在使用分块 Prefill 的配置中，`max_num_batched_tokens` 等参数限制一步处理的 token 数，见 [02 批处理与 PD 分离](../batching-pd/README.md)。下例按 Qwen3-8B 每步 8K token 估算的临时激活约为 0.67 GB。部署时还需测量 logits、通信缓冲和 CUDA Graph 的峰值占用。
+在使用分块 Prefill 的配置中，`max_num_batched_tokens` 等参数限制一步处理的 token 数，见 [批处理与 PD 分离](../batching-pd/README.md)。下例按 Qwen3-8B 每步 8K token 估算的临时激活约为 0.67 GB。部署时还需测量 logits、通信缓冲和 CUDA Graph 的峰值占用。
 
 混合精度 Adam 训练时，每个参数要存 FP16 权重、FP16 梯度和 FP32 的权重副本、动量、方差，ZeRO 论文给出的是每参数 16 字节（2+2+12），还不含激活。推理只要 2 字节，这是两种模型状态的比值。比较总显存时还要分别计入训练激活和推理 KV。
 
@@ -422,7 +422,7 @@ print("Qwen3-8B 每 token KV", kv_bytes_per_token(QWEN3_8B), "B；DeepSeek-V2", 
 - DeepSeek-V2 的 config 里 `num_key_value_heads` 是 128。若把 K 和 V 都按 128 维展开，缓存占用约为压缩存储的 57 倍。若 K 还包含每头 64 维旋转位置分量，则约为 71 倍。
 DeepSeek 67B 的 BF16 缓存为 389,120 B/token，DeepSeek-V2 为 69,120 B/token，按相同精度比较减少 82.2%。若仅将后者的 KV 改为平均 6 bit，按有效载荷计算减少 93.3%，与论文报告的降幅相符。该换算没有计入量化元数据，论文未公开这一比较的全部计算细节。
 
-### 3.3 数值例子：一张卡能放几条会话
+### 3.3 单卡 KV 缓存容量与并发会话数
 
 Hugging Face 上 `Qwen/Qwen3-8B` 的 config.json 和模型卡：
 
@@ -477,7 +477,7 @@ assert reserved_slots([16, 16], 0) == 32
 
 ```python
 GB = 1e9
-# Qwen3-8B 的形状（config.json）；硬件取 H100 SXM 标称值，见 inference/02 第 4 节
+# Qwen3-8B 的形状（config.json）；硬件取 H100 SXM 标称值，见《连续批处理与 Prefill / Decode 分离》第 4 节
 N, L, n_h, d_h = 8.2e9, 36, 32, 128
 BW, PEAK = 3.35e12, 990e12            # 显存带宽 B/s，BF16 稠密算力 FLOP/s
 W = 2 * N                             # BF16 权重字节
@@ -896,16 +896,16 @@ print("尾块浪费的槽位：", waste, "/", m.used() * 16)
 
 ### 5.4 收益与代价
 
-**收益。** 在论文比较的负载和相近延迟水平下，vLLM 吞吐约为 FasterTransformer、Orca 等系统的 2 到 4 倍。以不共享时所需的 KV 块数为分母，束搜索在 Alpaca 上节省 37.6% 到 55.2%，在 ShareGPT 上节省 44.3% 到 66.3%。相同测试中的并行采样节省较少，详见[论文精读第 3 节](../../../papers/11-pagedattention-vllm.md#3-关键实验结论)。
+**收益。** 在论文比较的负载和相近延迟水平下，vLLM 吞吐约为 FasterTransformer、Orca 等系统的 2 到 4 倍。以不共享时所需的 KV 块数为分母，束搜索在 Alpaca 上节省 37.6% 到 55.2%，在 ShareGPT 上节省 44.3% 到 66.3%。相同测试中的并行采样节省较少，详见[论文的关键实验](../../../papers/11-pagedattention-vllm.md#3-关键实验结论)。
 
 **代价**：
 
 - kernel 要支持按块表读，访存不再完全连续，新的 attention 实现都要适配分页布局。论文测得注意力 kernel 延迟比 FasterTransformer 高 20% 到 26%，但端到端仍大幅领先。
 - 块大小是取舍：块小，尾部浪费少，但块表长、kernel 不能充分并行读写；块大，读得更高效，但尾部浪费多、前缀共享粒度粗。论文实验里，ShareGPT 上 16 到 128 表现都好，Alpaca 这类短序列上只有 16 和 32 好，块再大就明显变差；本章算例取 16。
 
-**常见误解**：PagedAttention 不减少每个 token 的 KV 大小。它省的是预留和碎片造成的浪费。要让每个 token 的 KV 变小，得靠 GQA/MLA（结构）或 KV 量化（第 [04 章](../quantization/README.md)）。
+**常见误解**：PagedAttention 不减少每个 token 的 KV 大小。它省的是预留和碎片造成的浪费。要让每个 token 的 KV 变小，得靠 GQA/MLA（结构）或 KV 量化（第 [量化](../quantization/README.md)）。
 
-**显存不够时**：引擎会抢占请求，释放它的块。论文给了换出到 CPU 和重算两种恢复方式。[vLLM V1 的优化指南](https://github.com/vllm-project/vllm/blob/main/docs/configuration/optimization.md)将重算列为默认抢占模式。这里的抢占针对运行中的请求，工具等待期间的前缀缓存淘汰另见 [05 章第 5.3 节](../agent-serving/README.md#53-等工具时缓存会不会丢)。
+**显存不够时**：引擎会抢占请求，释放它的块。论文给了换出到 CPU 和重算两种恢复方式。[vLLM V1 的优化指南](https://github.com/vllm-project/vllm/blob/main/docs/configuration/optimization.md)将重算列为默认抢占模式。这里的抢占针对运行中的请求，工具等待期间的前缀缓存淘汰另见 [等工具时缓存会不会丢](../agent-serving/README.md#53-等工具时缓存会不会丢)。
 
 ## 6 缓存分配与并行切分的误差来源
 
@@ -950,7 +950,7 @@ print("尾块浪费的槽位：", waste, "/", m.used() * 16)
 **7. 前缀共享时的写时复制**
 
 - 现象：自己实现块管理或修改引擎时，并行采样的几条输出在 prompt 之后互相串内容，或者一条序列的结果随另一条变化。
-- 原因：往引用计数大于 1 的块里原地写，改坏了别的序列的 KV。另一个边界是尾块：共享的 prompt 尾块没写满，第一个新 token 就落在共享块里，必须先复制。vLLM 的前缀缓存只缓存写满的块，避开了这个问题，见 [05 章第 3 节](../agent-serving/README.md#3-前缀缓存按块哈希)。
+- 原因：往引用计数大于 1 的块里原地写，改坏了别的序列的 KV。另一个边界是尾块：共享的 prompt 尾块没写满，第一个新 token 就落在共享块里，必须先复制。vLLM 的前缀缓存只缓存写满的块，避开了这个问题，见 [前缀缓存：按块哈希](../agent-serving/README.md#3-前缀缓存按块哈希)。
 - 排查：加第 5.3 节那样的不变量检查（引用计数 = 块表里引用它的次数）；拿“共享”和“不共享”两次运行逐 token 对比输出。
 
 **8. 显存不足时的抢占**
@@ -962,7 +962,7 @@ print("尾块浪费的槽位：", waste, "/", m.used() * 16)
 **9. 量化 KV 的精度影响**
 
 - 现象：开 FP8 KV 后短任务正常，长上下文的检索类任务（如大海捞针）或长链推理变差。
-- 先区分量化误差与模型本身的长上下文能力。缩放因子与校准分布不匹配时，部分通道可能饱和或舍入为零。各层敏感性需在目标模型上验证，详见 [04 量化第 7 节](../quantization/README.md#7-kv-cache-量化)。
+- 先区分量化误差与模型本身的长上下文能力。缩放因子与校准分布不匹配时，部分通道可能饱和或舍入为零。各层敏感性需在目标模型上验证，详见 [KV Cache 量化](../quantization/README.md#7-kv-cache-量化)。
 - 排查：用 `--kv-cache-dtype auto` 和 `fp8` 在长上下文评测上做 A/B；用校准数据估计缩放因子。
 
 **10. 手写解码时位置和 mask 出错**
@@ -992,9 +992,9 @@ GQA 论文在转换已有检查点的实验中发现，均值池化后的 GQA �
 |---|---|---|---|---|---|
 | 分页（PagedAttention） | 预留、内部碎片、外部碎片 | 每 token KV 大小 | 所有在线服务，输出长度事先未知 | kernel 要适配分页，注意力 kernel 慢 20% 到 26%（论文） | 本章第 5 节 |
 | 结构改动（GQA、MLA） | 每 token KV 的元素数 | 碎片 | 选模型时；改造已有模型通常需要继续训练 | 质量风险、实现复杂度 | 本章第 4 节 |
-| KV 量化（FP8、INT4、2 bit） | 每元素字节数 | 元素数、碎片 | 长上下文、高并发，且有对应 kernel | 精度风险，长上下文要单独回归 | [04 量化](../quantization/README.md) |
-| 前缀共享与前缀缓存 | 相同前缀的重复存储和重复 Prefill | 不同前缀的 KV | 并行采样、束搜索、固定系统提示和工具定义、多轮 Agent | 只按整块命中，前缀一变就失效；和运行中的请求争块池 | 本章第 5 节、[05 面向 Agent 的推理](../agent-serving/README.md) |
-| 卸载（换出到 CPU） | GPU 上暂时不用的 KV | 总的 KV 量 | 被抢占的请求；长时间空闲的会话（如 Agent 在等工具结果） | 经 PCIe 拷贝，远慢于显存；vLLM V1 默认用重算而不用换出 | 本章第 5.4 节、[05 第 5 节](../agent-serving/README.md#5-会话粘滞与-kv-复用) |
+| KV 量化（FP8、INT4、2 bit） | 每元素字节数 | 元素数、碎片 | 长上下文、高并发，且有对应 kernel | 精度风险，长上下文要单独回归 | [量化](../quantization/README.md) |
+| 前缀共享与前缀缓存 | 相同前缀的重复存储和重复 Prefill | 不同前缀的 KV | 并行采样、束搜索、固定系统提示和工具定义、多轮 Agent | 只按整块命中，前缀一变就失效；和运行中的请求争块池 | 本章第 5 节、[面向 Agent 的推理](../agent-serving/README.md) |
+| 卸载（换出到 CPU） | GPU 上暂时不用的 KV | 总的 KV 量 | 被抢占的请求；长时间空闲的会话（如 Agent 在等工具结果） | 经 PCIe 拷贝，远慢于显存；vLLM V1 默认用重算而不用换出 | 本章第 5.4 节、[会话粘滞与 KV 复用](../agent-serving/README.md#5-会话粘滞与-kv-复用) |
 
 这几种手段可以叠加：GQA 模型 + FP8 KV + 分页 + 前缀缓存，是现在常见的组合。第 3.3 节的表里，GQA 加 FP8 KV 一行就是前两项叠加的效果。
 
@@ -1003,11 +1003,11 @@ GQA 论文在转换已有检查点的实验中发现，均值池化后的 GQA �
 | 想解决的问题 | 手段 | 在哪讲 |
 |---|---|---|
 | 每 token KV 太大 | GQA、MLA | 本章第 4 节 |
-| 每个元素字节太多 | KV 量化（FP8、INT4、2bit） | [04 量化](../quantization/README.md) |
+| 每个元素字节太多 | KV 量化（FP8、INT4、2bit） | [量化](../quantization/README.md) |
 | 分配浪费、无法共享 | PagedAttention | 本章第 5 节 |
-| 多轮重复 Prefill | 前缀缓存、会话粘滞 | [05 面向 Agent 的推理](../agent-serving/README.md) |
-| 并发上不去、Prefill 干扰 Decode | 连续批处理、分块 Prefill、PD 分离 | [02 批处理与 PD 分离](../batching-pd/README.md) |
-| Decode 每步只出一个 token | 投机解码 | [03 投机解码](../speculative-decoding/README.md) |
+| 多轮重复 Prefill | 前缀缓存、会话粘滞 | [面向 Agent 的推理](../agent-serving/README.md) |
+| 并发上不去、Prefill 干扰 Decode | 连续批处理、分块 Prefill、PD 分离 | [批处理与 PD 分离](../batching-pd/README.md) |
+| Decode 每步只出一个 token | 投机解码 | [投机解码](../speculative-decoding/README.md) |
 
 ## 资料
 

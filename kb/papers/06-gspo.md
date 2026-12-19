@@ -3,7 +3,7 @@
 > 论文：Group Sequence Policy Optimization
 > 作者：Chujie Zheng（第一作者、通讯作者）、Shixuan Liu、Mingze Li 等，通讯作者还有 Bowen Yu（阿里巴巴 Qwen 团队）
 > arXiv：[2507.18071](https://arxiv.org/abs/2507.18071)，v1 2025-07-24（采用 v2，2025-07-28）
-> 相关章节：[training/03 GRPO 及其变体](../domains/training/grpo-family/README.md#5-gspo把重要性比率放到序列级)、[training/08 MoE 训练](../domains/training/moe-training/README.md#7-moe-后训练与-rl-的稳定性)、[training/07 训练系统](../domains/training/training-systems/README.md#5-rl-框架里训练与推理引擎的协同)、[training/04 Agentic RL](../domains/training/agentic-rl/README.md)
+> 相关章节：[GRPO 及其变体](../domains/training/grpo-family/README.md#5-gspo把重要性比率放到序列级)、[MoE 训练](../domains/training/moe-training/README.md#7-moe-后训练与-rl-的稳定性)、[训练系统](../domains/training/training-systems/README.md#5-rl-框架里训练与推理引擎的协同)、[Agentic RL](../domains/training/agentic-rl/README.md)
 
 ## 1 序列级比率为何改变裁剪行为
 
@@ -58,8 +58,8 @@ s_i(θ) = ( π_θ(y_i|x) / π_θold(y_i|x) )^(1/|y_i|)
 
 - **式 5 外面没有 `1/|y_i|`**。回答内的 token 不再求平均，因为 `s_i` 本身已经是长度归一化的。梯度里的 `1/|y_i|` 是从 `∇log s_i` 里出来的（2.3 节）。
 - **比率的出处**。论文说序列似然比的定义来自 Zheng 等（2023），即同一作者的 CLICK（可控文本生成的序列似然对比学习）。
-- **为什么开 `1/|y_i|` 次方**：原文给两个理由，降低方差、把 `s_i` 控制在统一的数值范围内；否则少数几个 token 的似然变化就会让序列比率剧烈波动，不同长度的回答需要不同的 clip 范围。推导见 [training/03 5.2 节](../domains/training/grpo-family/README.md#52-序列级比率定义和为什么开-1y-次方)，本文第 6 节第一段给出方差的数值对比。
-- **clip 范围差几个数量级**：原文只说“typically differ in order of magnitude due to the distinct definitions”，具体数值在 5.1 节。粗略估计见 [training/03 5.4 节](../domains/training/grpo-family/README.md#54-clip-范围为什么小几个数量级)。
+- **为什么开 `1/|y_i|` 次方**：原文给两个理由，降低方差、把 `s_i` 控制在统一的数值范围内；否则少数几个 token 的似然变化就会让序列比率剧烈波动，不同长度的回答需要不同的 clip 范围。推导见 [序列级重要性比率](../domains/training/grpo-family/README.md#52-序列级比率定义和为什么开-1y-次方)，本文第 6 节第一段给出方差的数值对比。
+- **clip 范围差几个数量级**：原文只说“typically differ in order of magnitude due to the distinct definitions”，具体数值在 5.1 节。粗略估计见 [GSPO 的裁剪范围](../domains/training/grpo-family/README.md#54-clip-范围为什么小几个数量级)。
 
 **序列长度会改变估计量的期望**。在支持集覆盖的条件下，完整似然比 R 的期望为 1。若所有回答长度都固定为 L，凹函数 Jensen 不等式给出 `E[R^(1/L)] ≤ E[R]^(1/L) = 1`。若长度由采样结果决定，指数也随样本改变，这个不等式就无法直接使用。
 
@@ -116,7 +116,7 @@ s_{i,t}(θ) = sg[s_i(θ)] · π_θ(y_{i,t}|x, y_{i,<t}) / sg[π_θ(y_{i,t}|x, y_
 - **目标值相等的前提也是优势相同**。式 13 外面有 `1/|y_i|`、式 5 外面没有，但 `s_{i,t}` 对 t 不变，优势相同时 `(1/|y_i|) Σ_t` 对常数求平均，两式相等。
 - **逐 token 优势不同时，权重仍是序列级的**。式 17 里乘在每个 token 上的仍是同一个 `s_i`，只有优势逐 token 变。clip 也一样：`s_{i,t}` 对同一回答所有 token 相同，所以某个 token 是否被截断只取决于它的优势符号和 `s_i` 越界的方向。
 
-多轮 Agent 里工具返回的 token 不是策略生成的，仍要用 mask 排除，见 [training/04 第 3 节](../domains/training/agentic-rl/README.md#3-工具返回的-loss-mask)。论文没有给 GSPO-token 的实验。
+多轮 Agent 里工具返回的 token 不是策略生成的，仍要用 mask 排除，见 [工具返回的 loss mask](../domains/training/agentic-rl/README.md#3-工具返回的-loss-mask)。论文没有给 GSPO-token 的实验。
 
 ## 3 MoE 实验中的裁剪比例
 
@@ -141,7 +141,7 @@ s_{i,t}(θ) = sg[s_i(θ)] · π_θ(y_{i,t}|x, y_{i,<t}) / sg[π_θ(y_{i,t}|x, y_
 - **裁剪比例与训练效率**。[原文第 5.2 节](https://arxiv.org/html/2507.18071v2#S5.SS2)的图 2 按 token 统计整个训练过程的平均裁剪比例。作者报告 GSPO 约高两个数量级，但在这组实验里收敛更快。图 2 没有直接测量梯度方差。若要验证梯度噪声是否解释效率差异，可固定策略快照和采样预算，在独立批次上成对计算两种梯度，再比较各方向的波动。
 - **MoE 上的专家激活波动**（5.3 节）。48 层的 Qwen3-30B-A3B-Base，每次梯度更新后，同一个 rollout 样本在新策略下约有 10% 的激活专家和旧策略不同，层数越深越明显。这让 token 级比率剧烈波动。
 - **Routing Replay 对 GRPO 是必需的**（5.3 节、图 3）。做法是缓存旧策略激活的专家，算比率时在新策略里“重放”同样的路由，让分子分母用同一个激活网络。图 3 只有训练奖励一条指标：不带 Routing Replay 的 GRPO 奖励上不去。代价是额外的显存和通信开销，也限制了 MoE 的实际容量。小标题是“Our Previous Approach”，说明这是 Qwen 团队之前用的做法。
-- **GSPO 去掉了对 Routing Replay 的依赖**。论文的解释：GSPO 只关心序列似然，对单个 token 的似然不敏感；MoE 模型的语言建模能力一直在，序列似然不会剧烈波动。机制的数值演示见 [training/08 7.4 节](../domains/training/moe-training/README.md#74-实现路由抖动和重放)。
+- **GSPO 去掉了对 Routing Replay 的依赖**。论文的解释：GSPO 只关心序列似然，对单个 token 的似然不敏感；MoE 模型的语言建模能力一直在，序列似然不会剧烈波动。机制的数值演示见 [路由抖动与重放实验](../domains/training/moe-training/README.md#74-实现路由抖动和重放)。
 
 读 5.2 节要注意：图 2 统计被裁剪的 token 占比。GSPO 按整条回答裁剪，一次裁剪会计入这条回答的所有 token。本文第 6 节第二段在一个合成分布上复现了这个数量级差距，并说明它主要由 clip 范围和比率的定义决定，不能单独当作“GRPO 噪声大”的证据。
 
@@ -154,11 +154,11 @@ s_{i,t}(θ) = sg[s_i(θ)] · π_θ(y_{i,t}|x, y_{i,<t}) / sg[π_θ(y_{i,t}|x, y_
 - **序列级 clip 整条丢弃**。论文没有讨论这对长回答或稀有正确回答的影响。
 - **比率的期望**。第 2.2 节的等长例子给出小于 1 的结果，变长例子则大于 1。用几何平均替代完整似然比，通常不再满足严格重要性加权的恒等式。
 - **GSPO-token 没有实验**。它是为多轮 RL 提出的，论文没给任何结果。
-- **与其他改动正交**。优势仍除以 std，GSPO 不处理 [05 Dr. GRPO](05-dr-grpo.md) 说的难度偏差；梯度里有 `1/|y_i|`，回答内先求平均，也没有采用 [04 DAPO](04-dapo.md) 的 token 级聚合。
+- **与其他改动正交**。优势仍除以 std，GSPO 不处理 [Dr. GRPO](05-dr-grpo.md) 说的难度偏差；梯度里有 `1/|y_i|`，回答内先求平均，也没有采用 [DAPO](04-dapo.md) 的 token 级聚合。
 
-**对 RL 基础设施的意义**（5.4 节）：训练引擎（如 Megatron）和推理引擎（如 SGLang、vLLM）的数值精度不一致，实践中通常用训练引擎重算旧策略的似然。序列级似然对精度差异更宽容（原文用的是“intuitively”，没有实验），GSPO 有可能直接用推理引擎返回的似然，省掉重算。这对部分 rollout、多轮 RL 和训推分离框架尤其有用。训推两侧的精度问题见 [training/07 6.6 节](../domains/training/training-systems/README.md#66-rl-里的精度问题)，训推分离的框架设计见 [training/07 第 5 节](../domains/training/training-systems/README.md#5-rl-框架里训练与推理引擎的协同)。
+**对 RL 基础设施的意义**（5.4 节）：训练引擎（如 Megatron）和推理引擎（如 SGLang、vLLM）的数值精度不一致，实践中通常用训练引擎重算旧策略的似然。序列级似然对精度差异更宽容（原文用的是“intuitively”，没有实验），GSPO 有可能直接用推理引擎返回的似然，省掉重算。这对部分 rollout、多轮 RL 和训推分离框架尤其有用。训推两侧的精度问题见 [强化学习中的数值精度](../domains/training/training-systems/README.md#66-rl-里的精度问题)，训推分离的框架设计见 [RL 框架里训练与推理引擎的协同](../domains/training/training-systems/README.md#5-rl-框架里训练与推理引擎的协同)。
 
-**后续工作**。训练和推理引擎之间的路由不一致，R3（Rollout Routing Replay，arXiv 2510.11370）从另一侧处理：记录推理时的路由，训练前向时重放。它和 GSPO 论文 5.3 节的 Routing Replay 重放的对象不同，对比见 [training/08 7.2 节](../domains/training/moe-training/README.md#72-routing-replay-和-r3)。多轮 Agent 场景里轨迹更长、token 级比率噪声累积更多，这是 training/04 把 GSPO 列为改进方向的原因，见 [training/04 第 4 节](../domains/training/agentic-rl/README.md#4-多轮信用分配)。
+**后续工作**。训练和推理引擎之间的路由不一致，R3（Rollout Routing Replay，arXiv 2510.11370）从另一侧处理：记录推理时的路由，训练前向时重放。它和 GSPO 论文 5.3 节的 Routing Replay 重放的对象不同，对比见 [路由重放与 R3](../domains/training/moe-training/README.md#72-routing-replay-和-r3)。多轮 Agent 场景里轨迹更长、token 级比率噪声累积更多，这是《Agentic RL》把 GSPO 列为改进方向的原因，见 [多轮信用分配](../domains/training/agentic-rl/README.md#4-多轮信用分配)。
 
 ## 5 两种比率何时给出相反判断
 
@@ -368,5 +368,5 @@ GSPO 与 GSPO-token：目标、梯度（式 10/17）、clip 条件一致；逐 t
 
 - [原论文 v2 PDF](https://arxiv.org/pdf/2507.18071v2) · [HTML](https://arxiv.org/html/2507.18071v2)。可对照图 2 的裁剪统计和第 5.3 节的 MoE 路由实验。
 - Zheng 等，[Click: Controllable Text Generation with Sequence Likelihood Contrastive Learning](https://aclanthology.org/2023.findings-acl.65/)，Findings of ACL 2023。式 7 序列似然比定义的出处（论文引用为 Zheng 等 2023）
-- Shao 等，[DeepSeekMath](https://arxiv.org/abs/2402.03300)，arXiv 2402.03300，2024-02。GRPO 的出处，精读见 [02](02-deepseekmath-grpo.md)
+- Shao 等，[DeepSeekMath](https://arxiv.org/abs/2402.03300)，arXiv 2402.03300，2024-02。GRPO 的出处，精读见 [DeepSeekMath](02-deepseekmath-grpo.md)
 - Ma 等，[Stabilizing MoE Reinforcement Learning by Aligning Training and Inference Routers](https://arxiv.org/abs/2510.11370)，arXiv 2510.11370，2025-10。R3，训推两侧的路由重放

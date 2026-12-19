@@ -2,7 +2,7 @@
 
 面向偏系统的 Agent 应用算法、Agent Harness / Runtime / Agent Infra、Coding Agent、Computer-Use / GUI Agent 岗位。
 
-**前置章节**（来自 [harness.json](harness.json)）：[core/02 Agent 架构与设计模式](../domains/runtime/agent-architecture/README.md)、[core/03 Prompt 与 Context Engineering](../domains/context/prompt-context/README.md)、[core/04 工具调用、MCP 与 Skills](../domains/tools/tool-use-mcp/README.md)、[core/09 评测与 Benchmark](../domains/evaluation/evaluation/README.md)。
+**前置章节**（来自 [harness.json](harness.json)）：[Agent 架构与设计模式](../domains/runtime/agent-architecture/README.md)、[Prompt 与 Context Engineering](../domains/context/prompt-context/README.md)、[工具调用、MCP 与 Skills](../domains/tools/tool-use-mcp/README.md)、[评测与 Benchmark](../domains/evaluation/evaluation/README.md)。
 
 | 顺序 | 章节 | 预计分钟 | 学习优先级 | 配套题目 |
 |---|---|---|---|---|
@@ -19,6 +19,6 @@
 
 优先级用于学习教练安排章节。时间有限时，优先读与当前任务相关的部分。
 
-**相关设计题**：[01 企业知识库问答 Agent](../design/01-enterprise-kb-qa/README.md)、[02 仓库级 Coding Agent](../design/02-coding-agent/README.md)、[03 Deep Research 研究助手](../design/03-deep-research/README.md)，另有 04、05、06、09 也带 harness 标签，见[设计题清单](../design/README.md)。
+**相关设计题**：[企业知识库问答 Agent](../design/01-enterprise-kb-qa/README.md)、[仓库级 Coding Agent](../design/02-coding-agent/README.md)、[Deep Research 研究助手](../design/03-deep-research/README.md)，另有 04、05、06、09 也带 harness 标签，见[设计题清单](../design/README.md)。
 
 [返回岗位选择](README.md#按岗位备考) · [基础课程](core.md)

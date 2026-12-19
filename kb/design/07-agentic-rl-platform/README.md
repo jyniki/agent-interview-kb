@@ -1,7 +1,7 @@
 # 设计题：Agentic RL 训练平台
 
 > 设计题 · training、inference · 限时 45 分钟 · 追问题：[questions.md](questions.md)
-> 前置：[training/04 Agentic RL](../../domains/training/agentic-rl/README.md)、[training/06 训练环境](../../domains/training/environments/README.md)、[training/07 RL 训练框架](../../domains/training/training-systems/README.md)、[core/13 系统设计方法](../../domains/applications/system-design/README.md)
+> 前置：[Agentic RL](../../domains/training/agentic-rl/README.md)、[训练环境](../../domains/training/environments/README.md)、[RL 训练框架](../../domains/training/training-systems/README.md)、[系统设计方法](../../domains/applications/system-design/README.md)
 
 ## 1 题面
 
@@ -27,7 +27,7 @@
 
 ## 3 估算
 
-所有数字都基于第 2 节的假设。显存口径和 [training/07](../../domains/training/training-systems/README.md) 一致，KV 口径和 [inference/01](../../domains/inference/kv-cache-memory/README.md) 一致。单价是示例，不是任何厂商的报价。
+所有数字都基于第 2 节的假设。显存口径和 [训练框架与资源估算](../../domains/training/training-systems/README.md) 一致，KV 口径和 [KV Cache 与显存估算](../../domains/inference/kv-cache-memory/README.md) 一致。单价是示例，不是任何厂商的报价。
 
 ```python
 import math
@@ -328,7 +328,7 @@ assert int(max(skewed) // 53.6) == 3
 
 - σ < 0.3 且工具等待短：本表里加速只有 1.46×，还不够付分离部署的复杂度和多一层故障面。先把共卡同步做稳。
 - 调参阶段：改 batch、改 rewards 时，同步的确定性更省事。异步只在确定要长跑时才开。
-- 没有滞后监控时不要开。看 clip 比例、KL、log 比率按滞后分桶的分布，见 [training/04 第 5.5 节](../../domains/training/agentic-rl/README.md#55-怎么判断滞后是否过大)。
+- 没有滞后监控时不要开。看 clip 比例、KL、log 比率按滞后分桶的分布，见 [怎么判断滞后是否过大](../../domains/training/agentic-rl/README.md#55-怎么判断滞后是否过大)。
 
 ### 5.2 环境池的冷启动延迟与并发容量
 
@@ -338,7 +338,7 @@ assert int(max(skewed) // 53.6) == 3
 
 - **镜像共享**：一类环境一个镜像，任务只是镜像里的不同初始状态。这是 SWE-smith 的思路：按仓库共享镜像，把约 5 万个任务的环境压到 295 GB。按每任务一个镜像、每个 5 GB 算，要 250 TB，差 800 多倍。
 - **沙箱池**：预热一批容器，轨迹结束后回滚到快照再复用，不每次新建。回滚是内存态的快照恢复，远快于重新拉镜像。
-- **同组同起点**：GRPO 的一组 G 条从同一快照出发，比较才公平，见 [training/06](../../domains/training/environments/README.md)。
+- **同组同起点**：GRPO 的一组 G 条从同一快照出发，比较才公平，见 [训练环境与用户模拟器](../../domains/training/environments/README.md)。
 - **区分故障**：先用环境健康探针与同快照重放区分平台中断和策略触发的超时。只有确认属于基础设施故障时才按约定重跑。
 - **评分材料只读**：测试文件和标准终态不让策略写。
 
@@ -485,12 +485,12 @@ assert avg_dead(0.3, 0.9) < 0.5 * avg_dead(0, 1)
 一条轨迹共有 7,300 个 token，其中 1,800 个由模型生成。其余 75.3% 的位置不直接计入策略损失，但仍作为上下文参与计算，并影响后续策略位置的梯度。
 
 - 每百万策略 token 的成本用 1,800 作每条轨迹的分母。若按全部输入和输出计费，分母改为 7,300。换算示例见第 5.5 节。
-- 保存采样时的 token ID 和动作边界。重放时用同一组位置提取新旧策略的 log 概率并计算 KL。重新分词可能改变边界，把工具内容误当作动作，见 [training/04 第 3 节](../../domains/training/agentic-rl/README.md#3-工具返回的-loss-mask)。
+- 保存采样时的 token ID 和动作边界。重放时用同一组位置提取新旧策略的 log 概率并计算 KL。重新分词可能改变边界，把工具内容误当作动作，见 [工具返回的 loss mask](../../domains/training/agentic-rl/README.md#3-工具返回的-loss-mask)。
 - 工具结果越长（比如贴了一大段日志），不直接计入策略损失的位置比例越高。这时候要么压缩工具结果，要么接受有效吞吐下降。
 
 **代价**：动态采样要额外的采样算力，课程要维护题库的通过率统计并在每档之间调比例。发现 reward hacking 后，已学到的行为不会自己消失，通常要回到 hack 出现前的检查点重训。
 
-**什么时候不该用**：G = 8、p = 0.1 时，仍有约 57% 的组包含两种奖励。若 p 降到 0.01，这个比例才降到约 7.7%。可按实际采样成本判断是否先补示范或降低难度。课程在题库很小时会把训练集压得太窄，反而加剧过拟合，见 [training/05 第 6 节](../../domains/training/reward-verifier/README.md#6-reward-hacking规律模式与防御)。
+**什么时候不该用**：G = 8、p = 0.1 时，仍有约 57% 的组包含两种奖励。若 p 降到 0.01，这个比例才降到约 7.7%。可按实际采样成本判断是否先补示范或降低难度。课程在题库很小时会把训练集压得太窄，反而加剧过拟合，见 [Reward hacking：规律、模式与防御](../../domains/training/reward-verifier/README.md#6-reward-hacking规律模式与防御)。
 
 ### 5.4 卡故障与检查点：多久存一次有闭式解
 
@@ -661,10 +661,10 @@ assert round(per_pol, 2) == 2.51 and round(per_all, 2) == 0.62
 
 ## 8 评测与上线
 
-**离线评测**（方法见 [evaluation/06](../../domains/evaluation/eval-training-loop/README.md)）：
+**离线评测**（方法见 [评测与训练闭环](../../domains/evaluation/eval-training-loop/README.md)）：
 
 - 训练奖励和评测不完全相同。评测集和训练任务按来源隔离，另留一份 holdout，只在选检查点时跑。
-- 同一题跑多个试次，报平均成功率和 pass^k。题数和区间按 [evaluation/01](../../domains/evaluation/eval-design/README.md) 估算。
+- 同一题跑多个试次，报平均成功率和 pass^k。题数和区间按 [评测设计](../../domains/evaluation/eval-design/README.md) 估算。
 - 分层：**能力层**（任务完成率）、**行为层**（平均调用次数、非法调用率、轨迹长度、越权尝试率）、**迁移层**（接真实工具的集合）。第三层最重要——它检查模拟环境里的提升能不能迁移。
 - 多轮场景还要看**稳定性**：同样一题跑 8 次，全成功的比例。一组平均 7/8 和有的全成有的一半成，均值一样，部署效果差很多。
 

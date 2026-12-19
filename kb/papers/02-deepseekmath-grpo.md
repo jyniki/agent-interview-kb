@@ -3,7 +3,7 @@
 > 论文：DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models
 > 作者：Zhihong Shao（第一作者）、Peiyi Wang、Qihao Zhu 等（DeepSeek-AI、清华大学、北京大学）
 > arXiv：[2402.03300](https://arxiv.org/abs/2402.03300)，v1 2024-02-05，v3 2024-04-27（采用 v3）
-> 相关章节：[training/03 GRPO 及其变体](../domains/training/grpo-family/README.md)、[core/12 强化学习入门](../domains/training/rl-basics/README.md)
+> 相关章节：[GRPO 及其变体](../domains/training/grpo-family/README.md)、[强化学习入门](../domains/training/rl-basics/README.md)
 
 ## 1 如何用组内奖励估计优势
 
@@ -43,7 +43,7 @@ J_PPO(θ) = E[q~P(Q), o~π_θold(O|q)] (1/|o|) Σ_{t=1..|o|} min( ρ_t A_t , cli
 r_t = r_φ(q, o_≤t) − β · log( π_θ(o_t|q,o_<t) / π_ref(o_t|q,o_<t) )                              （式 2）
 ```
 
-`A_t` 用 GAE 基于 `{r_≥t}` 和学到的 `V_ψ` 计算。GAE 的定义和两个极限见 [core/12 第 4 节](../domains/training/rl-basics/README.md#4-actor-critic-与-gae)，式 2 这种“KL 加进奖励”的写法见 [core/12 6.1 节](../domains/training/rl-basics/README.md#61-对参考模型的-kl-加进奖励)。
+`A_t` 用 GAE 基于 `{r_≥t}` 和学到的 `V_ψ` 计算。GAE 的定义和两个极限见 [Actor-Critic 与 GAE](../domains/training/rl-basics/README.md#4-actor-critic-与-gae)，式 2 这种“KL 加进奖励”的写法见 [参考策略的 KL 惩罚](../domains/training/rl-basics/README.md#61-对参考模型的-kl-加进奖励)。
 
 GRPO 对每个问题从旧策略采一组 G 个回答，最大化：
 
@@ -59,7 +59,7 @@ J_GRPO(θ) = E[q~P(Q), {o_i}_{i=1..G}~π_θold(O|q)]
 1. **基线换成组内平均奖励**，`Â_{i,t}` 只由同组回答的相对奖励算出，不需要价值模型。理由：奖励模型本来就是用同一问题下不同回答的比较数据训的，组内相对的算法和它的性质一致。
 2. **KL 直接加进 loss**，不加进奖励，理由是“避免把 `Â_{i,t}` 的计算弄复杂”。
 
-读式 3 时注意三处原文细节：KL 项写在 token 求和的花括号里面，所以它也被 `1/|o_i|` 和 `1/G` 平均；期望是对“问题 × 一整组回答”取的；`1/|o_i|` 是后来 Dr. GRPO 指出的长度偏差来源（见 [training/03 3.1 节](../domains/training/grpo-family/README.md#31-长度偏差1o_i-让-token-的权重依赖回答长度)）。逐项解释见 [training/03 2.3 节](../domains/training/grpo-family/README.md#23-完整目标deepseekmath-式-3)。论文正文和 4.2 节都没有给出 ε 的取值。
+读式 3 时注意三处原文细节：KL 项写在 token 求和的花括号里面，所以它也被 `1/|o_i|` 和 `1/G` 平均；期望是对“问题 × 一整组回答”取的；`1/|o_i|` 是后来 Dr. GRPO 指出的长度偏差来源（见 [长度归一化偏差](../domains/training/grpo-family/README.md#31-长度偏差1o_i-让-token-的权重依赖回答长度)）。逐项解释见 [DeepSeekMath 的完整目标函数](../domains/training/grpo-family/README.md#23-完整目标deepseekmath-式-3)。论文正文和 4.2 节都没有给出 ε 的取值。
 
 ### 2.2 KL 估计量（式 4）
 
@@ -68,7 +68,7 @@ D_KL[π_θ ‖ π_ref] = π_ref(o_{i,t}|q,o_{i,<t}) / π_θ(o_{i,t}|q,o_{i,<t})
                     − log( π_ref(o_{i,t}|q,o_{i,<t}) / π_θ(o_{i,t}|q,o_{i,<t}) ) − 1      （式 4）
 ```
 
-令 x=π_ref/π_θ。以当前策略在固定前缀采样，且两种策略支持集相同时，`x−1−log x` 的期望等于 KL(π_θ‖π_ref)，每个样本非负。把动作视为常量求导，则单位置的期望梯度对应 KL(π_ref‖π_θ)。若复用旧数据或按回答长度重新加权，需另查实际采样分布与分母。推导见 [training/03 2.4 节](../domains/training/grpo-family/README.md#24-k3-kl-估计量为什么无偏且非负)。
+令 x=π_ref/π_θ。以当前策略在固定前缀采样，且两种策略支持集相同时，`x−1−log x` 的期望等于 KL(π_θ‖π_ref)，每个样本非负。把动作视为常量求导，则单位置的期望梯度对应 KL(π_ref‖π_θ)。若复用旧数据或按回答长度重新加权，需另查实际采样分布与分母。推导见 [k3 KL 估计量](../domains/training/grpo-family/README.md#24-k3-kl-估计量为什么无偏且非负)。
 
 ### 2.3 结果监督（4.1.2 节）
 
@@ -85,7 +85,7 @@ D_KL[π_θ ‖ π_ref] = π_ref(o_{i,t}|q,o_{i,<t}) / π_θ(o_{i,t}|q,o_{i,<t})
 错误回答：(0 − p) / sqrt(p(1−p)) = −sqrt(p/(1−p))
 ```
 
-在同时含有正确和错误回答的组中，p 越小，每条正确回答的优势越大；p = 1/8 时正确回答的优势是 sqrt(7) ≈ 2.65。这就是 Dr. GRPO 说的“难度偏差”，见 [training/03 3.2 节](../domains/training/grpo-family/README.md#32-难度偏差std-归一化放大难度极端的题)。原文没有说 std 用总体还是样本标准差，也没有写防除零的常数；本文第 6 节的代码用总体标准差加 1e-8。
+在同时含有正确和错误回答的组中，p 越小，每条正确回答的优势越大；p = 1/8 时正确回答的优势是 sqrt(7) ≈ 2.65。这就是 Dr. GRPO 说的“难度偏差”，见 [按标准差归一化引入的难度偏差](../domains/training/grpo-family/README.md#32-难度偏差std-归一化放大难度极端的题)。原文没有说 std 用总体还是样本标准差，也没有写防除零的常数；本文第 6 节的代码用总体标准差加 1e-8。
 
 ### 2.4 过程监督（4.1.3 节）
 
@@ -99,7 +99,7 @@ r̃_i^{index(j)} = ( r_i^{index(j)} − mean(R) ) / std(R)
 
 三个容易读漏的细节：
 - `mean(R)` 和 `std(R)` 是对**整组所有回答的所有步骤**一起算的，不是每个回答内部算。
-- token 的优势是它所在步及之后所有步的标准化奖励之和，相当于 γ = 1 的 reward-to-go，只是每步奖励先减了整组步骤的均值（reward-to-go 为什么不改变期望见 [core/12 3.2 节](../domains/training/rl-basics/README.md#32-因果性动作只为它之后的奖励负责)）。同一步内的 token 优势相同，跨过步边界时跳变。
+- token 的优势是它所在步及之后所有步的标准化奖励之和，相当于 γ = 1 的 reward-to-go，只是每步奖励先减了整组步骤的均值（reward-to-go 为什么不改变期望见 [动作与后续奖励的因果关系](../domains/training/rl-basics/README.md#32-因果性动作只为它之后的奖励负责)）。同一步内的 token 优势相同，跨过步边界时跳变。
 - **推导**：每个回答只有 1 步且落在最后一个 token 时，`R` 就是 `r`，过程监督退化成结果监督。本文第 6 节代码第一段验证了这三点。
 
 论文跟随 Wang 等（2023b，Math-Shepherd）做过程监督，PRM 训练集也按它的方法构造（4.2 节）。
@@ -140,7 +140,7 @@ for iteration = 1..I:
 
 最后一项意味着 μ = 1：更新前 π_θold = π_θ，比率为 1，clip 不触发。附录 A.1.5、A.1.6 的梯度推导就是在这个假设下做的。
 
-奖励来源要分清：表 10 把 PPO、GRPO 的奖励函数标为 “Model”，即训练出来的奖励模型；5.2.1 节说明这个奖励模型的训练数据基于规则判定（答案对不对）。后来 DeepSeek-R1-Zero 改用规则奖励直接训，见 [03 DeepSeek-R1](03-deepseek-r1.md)。
+奖励来源要分清：表 10 把 PPO、GRPO 的奖励函数标为 “Model”，即训练出来的奖励模型；5.2.1 节说明这个奖励模型的训练数据基于规则判定（答案对不对）。后来 DeepSeek-R1-Zero 改用规则奖励直接训，见 [DeepSeek-R1](03-deepseek-r1.md)。
 
 ### 2.7 统一范式与梯度系数（5.2.1 节，附录 A.1，式 5 到式 21）
 
@@ -161,7 +161,7 @@ for iteration = 1..I:
 | PPO | q ~ P_sft(Q)，o ~ π_θ(O\|q) | 模型 | A_t（式 18） |
 | GRPO | q ~ P_sft(Q)，{o_i} ~ π_θ(O\|q) | 模型 | Â_{i,t} + β(π_ref/π_θ − 1)（式 21） |
 
-DPO 的系数（式 14）是 σ(β log(π_θ/π_ref)|_{o−} − β log(π_θ/π_ref)|_{o+})。它乘在 o+ 的 ∇log π 前取正号、乘在 o− 前取负号（式 13）；o− 的隐式奖励相对 o+ 越高（模型排错了），系数越大。DPO 本身见 [07 DPO](07-dpo.md)。
+DPO 的系数（式 14）是 σ(β log(π_θ/π_ref)|_{o−} − β log(π_θ/π_ref)|_{o+})。它乘在 o+ 的 ∇log π 前取正号、乘在 o− 前取负号（式 13）；o− 的隐式奖励相对 o+ 越高（模型排错了），系数越大。DPO 本身见 [DPO](07-dpo.md)。
 
 **GRPO 梯度系数的推导**（附录 A.1.6，假设 π_θold = π_θ）。式 19 把 min 和 clip 去掉、把 KL 估计代入：
 
@@ -212,10 +212,10 @@ J_GRPO(θ) = E (1/G) Σ_i (1/|o_i|) Σ_t [ (π_θ/π_θold) Â_{i,t} − β ( π
 
 | 问题 | 改进 | 精读 |
 |---|---|---|
-| `1/\|o_i\|` 带来长度偏差，`std(r)` 带来难度偏差 | 去掉两处归一化 | [05 Dr. GRPO](05-dr-grpo.md) |
-| 熵塌缩、零优势组、长回答 token 权重小、截断噪声 | Clip-Higher、动态采样、token 级 loss、超长惩罚 | [04 DAPO](04-dapo.md) |
-| token 级比率噪声大，MoE 上不稳 | 序列级比率和 clip | [06 GSPO](06-gspo.md) |
-| 用规则奖励在大规模上训练推理 | R1-Zero 直接从基座做 GRPO | [03 DeepSeek-R1](03-deepseek-r1.md) |
+| `1/\|o_i\|` 带来长度偏差，`std(r)` 带来难度偏差 | 去掉两处归一化 | [Dr. GRPO](05-dr-grpo.md) |
+| 熵塌缩、零优势组、长回答 token 权重小、截断噪声 | Clip-Higher、动态采样、token 级 loss、超长惩罚 | [DAPO](04-dapo.md) |
+| token 级比率噪声大，MoE 上不稳 | 序列级比率和 clip | [GSPO](06-gspo.md) |
+| 用规则奖励在大规模上训练推理 | R1-Zero 直接从基座做 GRPO | [DeepSeek-R1](03-deepseek-r1.md) |
 
 ## 5 区分多数投票与至少一次命中
 

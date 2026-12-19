@@ -4,7 +4,7 @@
 > 作者：DeepSeek-AI（作者按贡献角色分组列出，arXiv 首位为 Daya Guo）
 > arXiv：[2501.12948](https://arxiv.org/abs/2501.12948)，v1 2025-01-22，v2 2026-01-04（采用 v2 HTML。v2 与 Nature 正式发表版对齐，正文和附录结构与 v1 有较大调整）
 > 正式发表：Nature 645, 633–638，2025-09-17 在线，doi:10.1038/s41586-025-09422-z（只核对了题录信息，正文按 arXiv v2 核对）
-> 相关章节：[training/03 GRPO 及其变体](../domains/training/grpo-family/README.md)、[training/05 奖励与 Verifier](../domains/training/reward-verifier/README.md)、[training/01 轨迹数据](../domains/training/trajectory-data/README.md)、[core/05 规划与推理](../domains/orchestration/planning-reasoning/README.md)
+> 相关章节：[GRPO 及其变体](../domains/training/grpo-family/README.md)、[奖励与 Verifier](../domains/training/reward-verifier/README.md)、[轨迹数据](../domains/training/trajectory-data/README.md)、[规划与推理](../domains/orchestration/planning-reasoning/README.md)
 
 ## 1 从零强化学习与冷启动的差别
 
@@ -36,8 +36,8 @@ A_i = (r_i − mean({r_1 … r_G})) / std({r_1 … r_G})                        
 
 附录 A.3 的式 11 到式 13 与式 1 到式 3 逐字相同。要注意的三点：
 
-- **按整个回答书写**。式子里没有 token 下标和 `1/|o_i|`，是 DeepSeekMath 式 3 的简写。不要和 [06 GSPO](06-gspo.md) 的序列级比率混淆（GSPO 的比率还开 `1/|y_i|` 次方）。3.2.1 节说 clip 太小会“截断大量 token 的梯度”，说明实现里比率是 token 级的；这是从措辞推出来的，原文没有写出 token 级的式子。
-- **KL 在 loss 里，不在奖励里**。式 2 是 Schulman 的 k3 估计量，为什么无偏非负见 [training/03 第 2.4 节](../domains/training/grpo-family/README.md)。附录 A.3 给了放在 loss 里的理由，见第 3 节。
+- **按整个回答书写**。式子里没有 token 下标和 `1/|o_i|`，是 DeepSeekMath 式 3 的简写。不要和 [GSPO](06-gspo.md) 的序列级比率混淆（GSPO 的比率还开 `1/|y_i|` 次方）。3.2.1 节说 clip 太小会“截断大量 token 的梯度”，说明实现里比率是 token 级的；这是从措辞推出来的，原文没有写出 token 级的式子。
+- **KL 在 loss 里，不在奖励里**。式 2 是 Schulman 的 k3 估计量，为什么无偏非负见 [GRPO 及其变体](../domains/training/grpo-family/README.md)。附录 A.3 给了放在 loss 里的理由，见第 3 节。
 - **std 的口径**。原文没写用总体还是样本标准差，也没写分母加多大的 ε 防除零（代码里自选）。全对或全错的组 std 为 0，优势应取 0。
 
 **ε = 10 意味着什么**（推导，本文第 6 节第一段验证）。比率 ρ ≥ 0，下界 1 − ε = −9 永远不起作用；A < 0 时 min 总是取 ρA，负优势完全不 clip；A > 0 时只有 ρ > 11 才被截断。所以 R1 第一阶段的 clip 实际上只是一个很松的单侧上界，和 PPO 的 0.2 不是一个量级。
@@ -145,7 +145,7 @@ Reward_safety  = RM_safety(Response)                     （式 6）
 2. 可读性：丢掉语言混杂、段落过长、带代码块的思维链。
 3. 正确性：每题采多个回答，只留正确的。
 
-拒绝采样为什么在优化“答对条件下的分布”、为什么 0/N 的题没有样本，见 [training/01 第 3.1 节](../domains/training/trajectory-data/README.md)。本文第 6 节第二段补的是这套过滤在数据分布上的两个副作用（推导）：保留样本按每题的答对率加权，简单题的占比会高于它在题库里的占比；可读性过滤独立于正确性时，会按 1 − Π(1 − q_k) 的比例丢掉本来答对的回答。
+拒绝采样为什么在优化“答对条件下的分布”、为什么 0/N 的题没有样本，见 [轨迹数据](../domains/training/trajectory-data/README.md)。本文第 6 节第二段补的是这套过滤在数据分布上的两个副作用（推导）：保留样本按每题的答对率加权，简单题的占比会高于它在题库里的占比；可读性过滤独立于正确性时，会按 1 − Π(1 − q_k) 的比例丢掉本来答对的回答。
 
 **非推理数据，约 20 万条**：写作、事实问答、自我认知、翻译等，沿用 DeepSeek-V3 的流程并复用其部分 SFT 数据；加入程序修复、前端开发等软件工程数据。部分任务先让 DeepSeek-V3 生成思维链再回答，“hello”这类简单问题不加思维链。通用思维链的风格要求：段落短，口语化、不用 markdown，最重要的是先理解用户的完整情境和没说出口的需求；输出由人工核验。
 
@@ -190,7 +190,7 @@ Reward_general   = Reward_reward_model + Reward_format                      （�
 - **为什么 KL 不放进奖励**（附录 A.3）。PPO 把逐 token KL 当稠密奖励，RL 最大化累计奖励，等于惩罚累计 KL，会隐式惩罚回答长度、阻止长度增长。训练几千步后策略会离初始参考模型很远，所以周期性把参考模型换成最新策略，在探索范围和稳定性之间折中。
 - **语言一致性奖励的代价**（附录 B.6、图 7）。消融在 DeepSeek-R1-Distill-Qwen-7B 上做（同样的冷启动数据，RL 中也出现语言混杂）。不加时语言一致性随训练逐步变差；加上后保持稳定，数学持平，代码略降。论文为了可读性接受了这个代价。
 - **奖励模型会被 hack**（附录 B.5、图 6）。用有用性奖励模型训练时，奖励上升而 CodeForces 表现下降。
-- **按难度分配思考长度**（附录 E.4、图 18）。论文报告 R1 简单题用的思考 token 少、难题多，但简单题上仍有过度思考；独立多采几次再投票还能进一步提升，说明长 CoT 和并行采样可以互补。测试时计算的系统含义见 [core/05 第 2.3 节](../domains/orchestration/planning-reasoning/README.md)。
+- **按难度分配思考长度**（附录 E.4、图 18）。论文报告 R1 简单题用的思考 token 少、难题多，但简单题上仍有过度思考；独立多采几次再投票还能进一步提升，说明长 CoT 和并行采样可以互补。测试时计算的系统含义见 [意图路由、任务规划与推理](../domains/orchestration/planning-reasoning/README.md)。
 - **蒸馏优于小模型直接 RL**（附录 F.1、表 16）。在 Qwen2.5-32B-Base 上用数学、代码、STEM 数据做超过 1 万步的 RL，效果只和 QwQ-32B-Preview 相当；从 R1 蒸馏的 32B 模型全面更好。论文另在 Qwen2-Math-7B（2024 年 8 月发布，早于 o1，保证没见过推理模型的轨迹）上做了约 1 万步 RL，明显强于非推理模型（表 17），用来说明纯 RL 的效果不是来自基座里混入的推理数据。
 - **基座规模决定纯 RL 是否有效**（附录 G.1）。早期在内部的 7B dense 和 16B MoE 模型上做 RL，AIME 上一直没有实质提升（这和表 17 的 Qwen2-Math-7B 结果不冲突，范围限于这些内部模型和 AIME），回答变长后出现重复，用不好长 CoT；换到 32B dense、230B MoE、671B MoE 后才看到纯 RL 的明显收益。
 - **去污染**（附录 D.1）。预训练和后训练数据都按 10-gram 匹配过滤评测题和参考解，仅数学领域就删掉约 600 万条预训练文本；数学 SFT 和 RL 的题只取 2023 年以前的竞赛。论文承认 n-gram 方法挡不住改写，2024 年以前发布的评测集可能有污染。
@@ -206,7 +206,7 @@ Reward_general   = Reward_reward_model + Reward_format                      （�
 - **过程奖励模型**。作者指出通用推理步骤难以划分，逐步正确性也难低成本标注。直接优化过程分数可能放大评分漏洞。用于候选重排时，仍需在对应候选分布上检查排序准确率。
 - **MCTS**：让模型生成对应推理步骤的标签来切分答案，用预训练价值模型引导搜索，再用搜到的问答对迭代训练 actor 和价值模型。问题是 token 生成的搜索空间比棋类大得多，限制节点扩展又会陷入局部最优；细粒度价值模型难训，难以像 AlphaGo 那样迭代提升。
 
-后续工作：R1-Zero 式训练的偏差分析和修正见 [05 Dr. GRPO](05-dr-grpo.md)；大规模复现中暴露的熵塌缩、长度和截断问题见 [04 DAPO](04-dapo.md)；“不会用工具”在 Agentic RL 里被直接处理，见 [08 Search-R1](08-search-r1.md)、[training/04](../domains/training/agentic-rl/README.md)；规则奖励与 Verifier 的设计见 [training/05](../domains/training/reward-verifier/README.md)。
+后续工作：R1-Zero 式训练的偏差分析和修正见 [Dr. GRPO](05-dr-grpo.md)；大规模复现中暴露的熵塌缩、长度和截断问题见 [DAPO](04-dapo.md)；“不会用工具”在 Agentic RL 里被直接处理，见 [Search-R1](08-search-r1.md)、[Agentic RL](../domains/training/agentic-rl/README.md)；规则奖励与 Verifier 的设计见 [奖励与 Verifier](../domains/training/reward-verifier/README.md)。
 
 ## 5 反思词频增加能说明什么
 
@@ -369,5 +369,5 @@ print(f"{T / 1e9:.2f}B token；样本/token 占比 " + "，".join(f"{d} {sn[d]:.
 
 - [原论文 v2 PDF](https://arxiv.org/pdf/2501.12948v2) · [HTML](https://arxiv.org/html/2501.12948v2)。可对照附录 C.2 图 9 中反思词的选取和计数方式。
 - DeepSeek-AI，[DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning](https://www.nature.com/articles/s41586-025-09422-z)，Nature 645, 633–638，2025-09-17。只核对了题录信息
-- Shao 等，[DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models](https://arxiv.org/abs/2402.03300)，arXiv 2402.03300，2024-02。GRPO 的出处，精读见 [02](02-deepseekmath-grpo.md)
+- Shao 等，[DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models](https://arxiv.org/abs/2402.03300)，arXiv 2402.03300，2024-02。GRPO 的出处，精读见 [DeepSeekMath](02-deepseekmath-grpo.md)
 - Schulman，[Approximating KL Divergence](http://joschu.net/blog/kl-approx.html)，2020-03-07。式 2 的 k3 估计量

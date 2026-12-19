@@ -1,17 +1,17 @@
 # 面向 Agent 的推理：前缀缓存、多轮 KV 复用与流式工具输出
 
 > 预计 150 分钟 · [配套练习](questions.md)
-> 前置：[01 KV Cache 与显存估算](../kv-cache-memory/README.md)（KV 公式、PagedAttention 的块与引用计数）
+> 前置：[KV Cache 与显存估算](../kv-cache-memory/README.md)（KV 公式、PagedAttention 的块与引用计数）
 
 ## 1 工具调用之间能复用多少计算
 
 一次查询的首轮输入包含系统提示和工具定义，共 6,000 个 token。以后每轮追加 1,500 个待计算 token。十轮下来，逐轮重算需要处理 127,500 个输入 token。若每轮都复用上一轮完整输入的 KV，新增的 1,500 个位置仍需预填，累计处理 19,500 个位置。若还保留了上一轮生成部分的 KV，预填量可以更低。
 
-实际节省量取决于请求是否回到持有缓存的实例、旧内容是否被改写，以及等待工具时 KV 是否被淘汰。缓存的物理布局见 [01 章](../kv-cache-memory/README.md)。工具返回前还需要拼接流式片段，确认调用完整并校验参数。
+实际节省量取决于请求是否回到持有缓存的实例、旧内容是否被改写，以及等待工具时 KV 是否被淘汰。缓存的物理布局见 [KV Cache 与显存估算](../kv-cache-memory/README.md)。工具返回前还需要拼接流式片段，确认调用完整并校验参数。
 
 | 要定位的问题 | 能区分原因的证据 |
 |---|---|
-| 历史越长，重复计算多少？ | 用[轮数公式](#22-推导不复用按平方增长复用后按线性增长)算理论值，再按[逐轮算例](#8-数值例子一个-10-轮会话实际要-prefill-多少)扣除未写满的块和被淘汰的前缀 |
+| 历史越长，重复计算多少？ | 用[轮数公式](#22-推导不复用按平方增长复用后按线性增长)算理论值，再按[逐轮算例](#8-十轮会话中实际需要预填的词元数)扣除未写满的块和被淘汰的前缀 |
 | 命中更多，为什么首字更慢？ | 对比[候选副本](#51-三种路由策略)的排队时间与节省的预填时间 |
 | 收到 JSON，为什么仍不能执行？ | 先复原[完整的流式调用](#6-流式工具调用输出的解析)，再检查[格式约束](#7-结构化输出与约束解码)之外的对象、参数和授权 |
 
@@ -72,7 +72,7 @@ assert not cheaper(93) and cheaper(94)
 | n | 一次任务的模型调用轮数；k 表示第 k 轮 |
 | P_k | 第 k 轮的输入长度 |
 | B | 每个 KV 块能容纳的 token 数，本例取 16 |
-| N、L、n_h、d_h | 参数量、层数、查询头数、每头维度，同 [01 章](../kv-cache-memory/README.md#1-一条会话需要多少显存) |
+| N、L、n_h、d_h | 参数量、层数、查询头数、每头维度，同 [一条会话需要多少显存](../kv-cache-memory/README.md#1-一条会话需要多少显存) |
 
 ## 2 Agent 请求有什么不同
 
@@ -132,7 +132,7 @@ C_reuse / C_no = (S + (n−1)D) / (nS + D·n(n−1)/2)  →  2/n    （n 很大�
 
 ### 2.3 注意力那一项高一阶
 
-上面数的是 token。每个 token 的计算量并不一样：[01 章第 2.2 节](../kv-cache-memory/README.md#22-每步的计算量有缓存和没缓存) 推过，线性层每 token 约 2N FLOPs，注意力里位置 t 的查询要看 t 个键，约 4·L·n_h·d_h·t FLOPs。
+上面数的是 token。每个 token 的计算量并不一样：[每步的计算量：有缓存和没缓存](../kv-cache-memory/README.md#22-每步的计算量有缓存和没缓存) 推过，线性层每 token 约 2N FLOPs，注意力里位置 t 的查询要看 t 个键，约 4·L·n_h·d_h·t FLOPs。
 
 - 不复用：第 k 轮的注意力是 Σ_{t=1..P_k} t ≈ P_k²/2，再对 k 求和，约 D²n³/6，按 n 的三次方增长。
 - 复用：每个 token 只算一次，而且算的时候看的位置数和“一次性 Prefill 整段”时一样。所以总量恰好等于一次 Prefill 完 P_n 个 token 的注意力，约 P_n²/2，按 n 的平方增长。
@@ -146,7 +146,7 @@ C_reuse / C_no = (S + (n−1)D) / (nS + D·n(n−1)/2)  →  2/n    （n 很大�
 ```python
 # 多轮 Agent 的 Prefill 成本：不复用 vs 完美前缀复用
 # 记号：S = 系统提示 + 工具定义，D = 每轮新增 token，n = 轮数
-# 线性层每 token 约 2N FLOPs；注意力每个查询 token 对 T 个位置约 4·L·n_h·d_h·T FLOPs（inference/01 第 2.2 节）
+# 线性层每 token 约 2N FLOPs；注意力每个查询 token 对 T 个位置约 4·L·n_h·d_h·T FLOPs（《KV Cache 与显存估算》第 2.2 节）
 
 N = 8.2e9                     # Qwen3-8B 参数量（模型卡）
 L, n_h, d_h = 36, 32, 128     # Qwen3-8B config：层数、查询头数、head_dim
@@ -240,7 +240,7 @@ FLOPs 比：16.5%，token 比：15.3%
 - 100 轮时比值是 3.87 和 1.97，还没到 4 和 2，因为 S 那一项还占一部分。轮数越多越接近。
 - 10 轮的例子里，注意力占 Prefill FLOPs 的两成左右，token 数仍是成本的主体，所以用 token 估算误差不大。上下文到几万以上时注意力占比会继续上升。
 - 436 ms 是第 10 轮重算全部输入时的计算下界，假设 H100 的 BF16 稠密矩阵乘达到 990 TFLOPS。复用前缀后，计算下界相差约 10 倍。若还要排队或搬运 KV，实际 TTFT 的改善比例需单独测量。
-- 该会话最后占约 19,500 × 147,456 B ≈ 2.9 GB KV（每 token 144 KiB 的推导见 [01 章第 3.3 节](../kv-cache-memory/README.md#33-数值例子一张卡能放几条会话)）。
+- 该会话最后占约 19,500 × 147,456 B ≈ 2.9 GB KV（每 token 144 KiB 的推导见 [单卡 KV 缓存容量与并发会话数](../kv-cache-memory/README.md#33-单卡-kv-缓存容量与并发会话数)）。
 
 这个结论有两个前提：每一轮的前缀都和上一轮逐 token 一致；等工具的这段时间里，缓存没被淘汰。第 3、4 节讲引擎怎么找出重复前缀，第 5 节讲怎么让缓存留住，第 8 节把这些损耗放回同一个例子里算一遍。
 
@@ -248,7 +248,7 @@ FLOPs 比：16.5%，token 比：15.3%
 
 ![vLLM 链式块哈希与 SGLang 基数树两种前缀缓存的命中方式](assets/prefix-cache.svg)
 
-对同一模型、适配器和位置编码，前缀相同的请求可以复用对应的 KV，推导见 [01 章第 2.1 节](../kv-cache-memory/README.md#21-从注意力出发为什么缓存-kv不缓存-q)。引擎还要找到仍在内存中的最长有效前缀，并定位对应的物理块。
+对同一模型、适配器和位置编码，前缀相同的请求可以复用对应的 KV，推导见 [从注意力出发：为什么缓存 K、V，不缓存 Q](../kv-cache-memory/README.md#21-从注意力出发为什么缓存-kv不缓存-q)。引擎还要找到仍在内存中的最长有效前缀，并定位对应的物理块。
 
 ### 3.1 vLLM 的做法
 
@@ -665,7 +665,7 @@ balanced     命中率 86.9%  最忙副本 Prefill 量 / 平均 1.40
 # 等工具期间这段 KV 怎么办：留在显存、换出到 CPU、丢掉重算，三种做法的账
 # 会话取第 2 节的例子：第 10 轮输入的上下文 19,500 token，模型是 Qwen3-8B
 N, L, n_h, n_kv, d_h = 8.2e9, 36, 32, 8, 128
-kv_per_token = 2 * L * n_kv * d_h * 2            # BF16，147,456 B（inference/01 第 3.3 节）
+kv_per_token = 2 * L * n_kv * d_h * 2            # BF16，147,456 B（《KV Cache 与显存估算》第 3.3 节）
 T = 19_500
 kv = T * kv_per_token
 assert round(kv / 1e9, 1) == 2.9
@@ -686,7 +686,7 @@ assert t_recompute > 5 * t_swap_in               # 长上下文时换入比重�
 t_model, t_tool = 6.0, 30.0                       # 假设：每轮生成约 6 s，工具约 30 s
 idle = t_tool / (t_model + t_tool)
 assert abs(idle - 5 / 6) < 1e-9
-budget = 51.6e9                                   # 单卡留给 KV 的字节（inference/01 第 3.3 节的假设）
+budget = 51.6e9                                   # 单卡留给 KV 的字节（《KV Cache 与显存估算》第 3.3 节的假设）
 pinned_sessions = int(budget // kv)               # 全部钉住时最多容纳的会话数
 active = pinned_sessions * (1 - idle)             # 其中平均只有这么多在跑
 print(f"钉住 {pinned_sessions} 个会话，平均只有 {active:.1f} 个在用 GPU")
@@ -715,19 +715,19 @@ assert t_io2 < t_re2 < t_io2 + 0.030  # 加入假设的 30 ms 排队后，重算
 
 引擎侧的支持（文档 2026-11 查阅）：
 
-- vLLM：`--kv-offloading-size` 设置 KV 卸载到 CPU 的缓冲大小（GiB，TP 大于 1 时是各 rank 的总和），设了才启用；`--kv-offloading-backend` 可选 `native`（默认）和 `lmcache`。显存不足时的抢占默认用重算而不是换出（见 [01 章第 5.4 节](../kv-cache-memory/README.md#54-收益与代价)）。
+- vLLM：`--kv-offloading-size` 设置 KV 卸载到 CPU 的缓冲大小（GiB，TP 大于 1 时是各 rank 的总和），设了才启用；`--kv-offloading-backend` 可选 `native`（默认）和 `lmcache`。显存不足时的抢占默认用重算而不是换出（见 [收益与代价](../kv-cache-memory/README.md#54-收益与代价)）。
 - SGLang：`--enable-hierarchical-cache` 开启分层缓存，默认关闭；`--hicache-ratio` 是主机 KV 池和显存池的大小之比，默认 2.0；写策略默认 `write_through`；还可以再接一层存储后端。
 
 其他可以做的事：
 
 - 给工具设超时上限，长耗时工具接受一次重算；
-- 托管 API 也有同样的问题。以 Anthropic 的 Prompt Caching 为例，缓存默认 5 分钟有效、每次命中刷新，可选 1 小时；两种 TTL 的计价不同，工具耗时经常超过 5 分钟时要比较总成本，倍率见 [harness/02](../../context/context-compaction/README.md) 的缓存一节。
+- 托管 API 也有同样的问题。以 Anthropic 的 Prompt Caching 为例，缓存默认 5 分钟有效、每次命中刷新，可选 1 小时；两种 TTL 的计价不同，工具耗时经常超过 5 分钟时要比较总成本，倍率见 [上下文压缩与恢复](../../context/context-compaction/README.md) 的缓存一节。
 
 ### 5.4 Harness 怎么配合
 
 1. 稳定的内容放最前：系统提示、工具定义，按固定顺序序列化。
 2. 动态内容放后面：时间戳、请求 ID、检索结果不要插进系统提示里。
-3. 历史只追加，不改写。做上下文压缩时一次性重写，接受那一次失效（见 [harness/02 上下文压缩](../../context/context-compaction/README.md)）。
+3. 历史只追加，不改写。做上下文压缩时一次性重写，接受那一次失效（见 [上下文压缩](../../context/context-compaction/README.md)）。
 4. 注意聊天模板的隐式改写。例如 Qwen3 模型卡建议多轮时历史里不保留思考内容，官方模板用 `last_query_index` 定位最后一条真实的用户消息（不算工具结果）：在它之后的 assistant 消息保留 `reasoning_content`，在它之前的去掉思考。所以同一个工具循环内思考不会被去掉；新的用户消息一到，上一段工具循环里的思考全部被去掉，从上一段第一条带思考的 assistant 消息开始，后面的 KV 都要重算。第 8 节算了这笔账。
 5. 多副本时在请求里带稳定的会话 ID，让网关能做粘滞或至少有一个退路。
 
@@ -749,7 +749,7 @@ assert t_io2 < t_re2 < t_io2 + 0.030  # 加入假设的 30 ms 排队后，重算
 
 - **按调用分别聚合。** 对同一个回复选项，参数片段可能依次属于 `index = 0, 1, 0`。收到 1 时，第一个调用可能尚未闭合。多个回复选项并存时还要先按选项区分。
 - **区分语法完整和流正常结束。** JSON 对象闭合后仍可追加空白，异常流也可能追加非法字符。对这里的协议，收到 `finish_reason == "tool_calls"` 后再处理完整参数。若协议提供单次调用的完成事件，可以逐个处理。断流或因长度截断时不执行。
-- **执行前要校验**：到齐不等于正确。vLLM 文档写明，`auto` 模式下没有文法约束时，参数偶尔会不合法或不符合 schema；还提到 Llama 3.x 会把数组序列化成字符串。执行前按 schema 校验，失败时把错误作为工具结果返回模型重试，而不是直接崩溃（见 [harness/04 工具编排](../../tools/tool-orchestration/README.md)）。
+- **执行前要校验**：到齐不等于正确。vLLM 文档写明，`auto` 模式下没有文法约束时，参数偶尔会不合法或不符合 schema；还提到 Llama 3.x 会把数组序列化成字符串。执行前按 schema 校验，失败时把错误作为工具结果返回模型重试，而不是直接崩溃（见 [工具编排](../../tools/tool-orchestration/README.md)）。
 - **想提前展示**：用容错的增量 JSON 解析器展示半截参数，但执行一定等完整参数。
 
 ### 6.3 实现：任意切分都拼出相同结果
@@ -1173,9 +1173,9 @@ vLLM 的工具选择、调用格式和参数约束各自解决不同问题。下
 - 合法不等于正确。vLLM 文档的原话是，指定函数时得到的是“可解析的调用，不一定是高质量的调用”。
 - 首次编译语法有延迟，复杂 schema 的第一次请求可能明显变慢，需要缓存编译结果。SGLang 论文的消融也提到：状态机要预处理一次给一批请求复用，每个请求重做预处理吞吐反而更低。
 - 约束会改变模型本来的概率分布。schema 设计和模型训练时见过的格式差太多，质量会下降；可以让模型先在约束外思考，再在约束内输出结果。
-- 和投机解码、思考模式一起用时，要确认引擎在草稿验证和思考段上对约束的处理方式。草稿 token 也要过文法检查，验证失败回退时文法状态要同步回滚（投机解码见 [03 投机解码](../speculative-decoding/README.md)）。
+- 和投机解码、思考模式一起用时，要确认引擎在草稿验证和思考段上对约束的处理方式。草稿 token 也要过文法检查，验证失败回退时文法状态要同步回滚（投机解码见 [投机解码](../speculative-decoding/README.md)）。
 
-## 8 数值例子：一个 10 轮会话实际要 Prefill 多少
+## 8 十轮会话中实际需要预填的词元数
 
 把第 2 节的例子拆细：S = 6,000，每轮模型输出 o = 300、工具结果 r = 1,200（D = 1,500），10 轮，vLLM 式块缓存，B = 16。手算几个关键数：
 
@@ -1355,11 +1355,11 @@ print(f"相对不复用：基线 {sum(base) / no_reuse:.1%}，去思考 {sum(thi
 
 | 问题 | 在哪讲 |
 |---|---|
-| KV 为什么能复用、每 token 多大、PagedAttention | [01 KV Cache 与显存估算](../kv-cache-memory/README.md) |
-| 命中前缀后剩下的 Prefill 怎么和 Decode 混跑、要不要 PD 分离 | [02 批处理与 PD 分离](../batching-pd/README.md) |
-| 约束解码和投机解码一起用 | [03 投机解码](../speculative-decoding/README.md) |
-| 托管 API 的 prompt caching、压缩对缓存的影响 | [harness/02 上下文压缩](../../context/context-compaction/README.md) |
-| 工具参数校验、失败重试 | [harness/04 工具编排](../../tools/tool-orchestration/README.md) |
+| KV 为什么能复用、每 token 多大、PagedAttention | [KV Cache 与显存估算](../kv-cache-memory/README.md) |
+| 命中前缀后剩下的 Prefill 怎么和 Decode 混跑、要不要 PD 分离 | [批处理与 PD 分离](../batching-pd/README.md) |
+| 约束解码和投机解码一起用 | [投机解码](../speculative-decoding/README.md) |
+| 托管 API 的 prompt caching、压缩对缓存的影响 | [上下文压缩](../../context/context-compaction/README.md) |
+| 工具参数校验、失败重试 | [工具编排](../../tools/tool-orchestration/README.md) |
 | 整体服务怎么设计 | [设计题：多租户 Agent 推理服务](../../../design/05-agent-serving/README.md) |
 
 ## 资料

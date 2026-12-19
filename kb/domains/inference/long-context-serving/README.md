@@ -1,7 +1,7 @@
 # 长上下文推理
 
 > 预计 170 分钟 · [配套练习](questions.md)
-> 前置：[01 KV Cache 与显存估算](../kv-cache-memory/README.md)（每 token KV、Decode 的带宽账）、[02 批处理与 PD 分离](../batching-pd/README.md)（Chunked Prefill、算术强度）、[05 面向 Agent 的推理](../agent-serving/README.md)（前缀缓存、等工具时的 KV）
+> 前置：[KV Cache 与显存估算](../kv-cache-memory/README.md)（每 token KV、Decode 的带宽账）、[批处理与 PD 分离](../batching-pd/README.md)（Chunked Prefill、算术强度）、[面向 Agent 的推理](../agent-serving/README.md)（前缀缓存、等工具时的 KV）
 
 ## 1 输入越长，缓存命中后还剩多少工作
 
@@ -23,7 +23,7 @@ $$Pm+\frac{m(m+1)}{2}.$$
 | F、BW | 算力（FLOP/s）和显存带宽；H100 SXM 取 BF16 稠密约 990 TFLOPS、3.35 TB/s |
 | c | 分块大小（Chunked Prefill 的块，或上下文并行里每张卡的块） |
 
-本章的数字都用 Qwen3-8B（`num_hidden_layers` 36、`num_attention_heads` 32、`num_key_value_heads` 8、`head_dim` 128、8.2B 参数，见 [01 第 3.3 节](../kv-cache-memory/README.md#33-数值例子一张卡能放几条会话)）和一张 H100 SXM。所有时间都是按 100% 利用率算的下界，标“推导”。
+本章的数字都用 Qwen3-8B（`num_hidden_layers` 36、`num_attention_heads` 32、`num_key_value_heads` 8、`head_dim` 128、8.2B 参数，见 [单卡 KV 缓存容量与并发会话数](../kv-cache-memory/README.md#33-单卡-kv-缓存容量与并发会话数)）和一张 H100 SXM。所有时间都是按 100% 利用率算的下界，标“推导”。
 
 ## 2 长 Prefill：注意力的平方项什么时候占上风
 
@@ -60,7 +60,7 @@ TTFT 的下界 = (F_lin + F_attn) / F。短输入时它和 s 成正比，过了�
 
 ### 2.3 Chunked Prefill 在长输入下的作用
 
-Chunked Prefill 的做法和调度见 [02 第 6 节](../batching-pd/README.md#6-chunked-prefill)。长输入下它多了三件事：
+Chunked Prefill 的做法和调度见 [Chunked Prefill](../batching-pd/README.md#6-chunked-prefill)。长输入下它多了三件事：
 
 1. **限制激活显存。** 一次做完 128K，单层 MLP 的中间张量就是 131,072 × 12,288 × 2 B ≈ 3.2 GB；切成 2,048 的块只有约 50 MB。Mistral 7B 论文第 2 节也提到，长 prompt 可以按窗口大小切块预填，以限制显存。
 2. **后面的块更慢。** 第 k 块的每个查询都要看前面 k·c 个键。块大小固定为 2,048 时，第 1 块约 35 ms，第 64 块约 193 ms（推导）。按固定 token 预算调度，长 Prefill 越往后，同一步里 Decode 的停顿越长。预算如果要控制单步时间，就得按前缀长度缩小块，或者按 FLOPs 而不是 token 数定预算。
@@ -145,7 +145,7 @@ ok
 
 ### 3.1 一步读多少
 
-Decode 一步的读字节和算术强度在 [01 第 2.3 节](../kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)推过。只看长上下文时的形态：
+Decode 一步的读字节和算术强度在 [每步读写多少字节：为什么 Decode 受带宽限制](../kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)推过。只看长上下文时的形态：
 
 ```text
 一步的带宽下界  t_step(b, T) = (2N + b·T·E) / BW
@@ -156,13 +156,13 @@ Decode 一步的读字节和算术强度在 [01 第 2.3 节](../kv-cache-memory/
 - **权重项 2N / BW** 不随 T 和 b 变。Qwen3-8B 约 4.9 ms。
 - **KV 项 b·T·E / BW** 随上下文线性增长，也随并发线性增长。T = 128K 时每条会话每步多 5.77 ms。
 
-单条请求到约 11.1 万 token 时 KV 就等于全部权重（[01 第 6 节第 5 条](../kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)）。128K、batch = 1 时一步至少 10.7 ms，比短上下文慢一倍多，其中 KV 占 54%。
+单条请求到约 11.1 万 token 时 KV 就等于全部权重（[KV 读取量何时超过权重](../kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)）。128K、batch = 1 时一步至少 10.7 ms，比短上下文慢一倍多，其中 KV 占 54%。
 
 长上下文下注意力的 FLOPs 也不小：128K 时一个 token 的注意力 FLOPs 是线性层的 4.7 倍。但每读 1 字节 KV 只做 n_h/n_kv = 4 次运算，远低于 H100 的约 295 FLOP/B，所以单步时间仍由读 KV 决定，不由算力决定。
 
 ### 3.2 单步时间和并发会话数
 
-KV 显存把并发会话数钉死。单卡留给 KV 约 51.6 GB（01 第 3.3 节的假设）时：
+固定 KV 可用显存为 51.6 GB，假设各条会话等长、没有共享块、缓存都驻留在同一张卡上。若每条占用 `T·E` 字节，同时能够容纳的会话数为 `⌊51.6 × 10⁹ / (T·E)⌋`。表中将这个数量作为解码批量，不计新请求预填和其他流量。
 
 | 每条上下文 | 一条的 KV | 单卡会话数 | batch=1 一步 | 满载一步 | 整卡 token/s 上界 |
 |---|---|---|---|---|---|
@@ -170,9 +170,11 @@ KV 显存把并发会话数钉死。单卡留给 KV 约 51.6 GB（01 第 3.3 节
 | 32K | 4.83 GB | 10 | 6.3 ms | 19.3 ms | 518 |
 | 128K | 19.33 GB | 2 | 10.7 ms | 16.4 ms | 122 |
 
-满载时每步读的字节接近整卡容量，所以单步时间差不多。能放的会话数和 T 成反比，整卡吞吐也就和 T 成反比：8K 到 128K，长度 16 倍，吞吐少了 17 倍。单条会话的 TPOT 则随并发线性变慢，每多一条 128K 会话每步多 5.77 ms。
+按容量装满同长度会话时，批量和长度的乘积接近常数。权重每步只读一份，因此三种满载配置的单步时间接近。长度从 8K 增到 128K 时，整卡吞吐上界约降为原来的 1/17。这里已对会话数向下取整，实际调度还要给新生成的词元预留空间。
 
-1M token 的单条请求，KV 约 147 GB，一张 80 GB 卡连一条都放不下。这时只有改结构（第 4 节）、丢信息（第 5 节）、多卡切 KV（第 6.3 节的 DCP）或卸载（第 7 节）。
+**批量增加时，单条延迟与整卡吞吐可以同时上升。** 对 128K 会话，批量从 1 增到 2，单步时间下界从 10.7 ms 增到 16.4 ms。每步产出也从一个词元增到两个，因此整卡吞吐上界从约 94 增至 122 词元/秒。两条序列摊薄了权重读取的开销，各自的 KV 仍要分别读取。
+
+若单条输入达到 100 万词元，仅 KV 就约占 147 GB，超过一张 80 GB 卡的容量。可比较局部注意力、降低缓存精度、跨卡切分或卸载。它们分别影响可见范围、数值误差、通信量和数据搬运时间。
 
 ```python
 # 长 Decode：KV 读取随上下文线性涨；KV 显存的量级
@@ -182,7 +184,7 @@ PEAK, BW = 990e12, 3.35e12                       # H100 SXM BF16 稠密、显存
 N, L, n_h, n_kv, d_h = 8.2e9, 36, 32, 8, 128
 W_bytes = 2 * N
 E = 2 * L * n_kv * d_h * 2                       # 147,456 B/token
-budget = 80 * GB * 0.9 - W_bytes - 4 * GB        # 和 inference/01 第 3.3 节同样的假设：约 51.6 GB
+budget = 80 * GB * 0.9 - W_bytes - 4 * GB        # 和《KV Cache 与显存估算》第 3.3 节同样的假设：约 51.6 GB
 step = lambda b, T: (W_bytes + b * T * E) / BW   # Decode 一步的带宽下界
 for T in (8_192, 32_768, 131_072):
     b = int(budget // (T * E))
@@ -249,7 +251,7 @@ vLLM 没有用滚动缓冲。它的混合 KV 缓存管理器文档说，滚动�
 **StreamingLLM 的做法。** 缓存 = 开头 4 个 token（sink）+ 最近的窗口（论文默认 4 个 sink）。两个实现细节：
 
 - **位置按缓存内编号。** 论文第 3.2 节的例子：缓存里是原文位置 [0, 1, 2, 3, 6, 7, 8]，解码下一个 token 时用位置 [0, 1, …, 7]，不用原文的 [0, 1, 2, 3, 6, 7, 8, 9]。这样相对距离永远不超过缓存大小，不会超出训练时见过的范围。
-- **RoPE 下缓存旋转前的 K。** 缓存里位置会变，所以存未旋转的 K，每步按当前的缓存内位置重新旋转。这和普通 KV Cache 存旋转后的 K（[01 第 2.1 节](../kv-cache-memory/README.md#21-从注意力出发为什么缓存-kv不缓存-q)）不同，引擎要专门支持。
+- **RoPE 下缓存旋转前的 K。** 缓存里位置会变，所以存未旋转的 K，每步按当前的缓存内位置重新旋转。这和普通 KV Cache 存旋转后的 K（[从注意力出发：为什么缓存 K、V，不缓存 Q](../kv-cache-memory/README.md#21-从注意力出发为什么缓存-kv不缓存-q)）不同，引擎要专门支持。
 
 **它不是什么。** 论文的局限一节明确说，StreamingLLM 不扩展模型的上下文窗口，也不增强长期记忆，不适合需要长期记忆的任务。被挤出缓存的内容就是丢了。它解决的是“无限长的流式输入不崩”，例如长时间运行的对话，不是“记住 100 万 token”。论文报告：和带重算的滑动窗口相比最多快 22.2 倍；在 Llama-2、MPT、Falcon、Pythia 上稳定处理到 400 万 token。论文还建议预训练时在所有样本前加一个可学习的 sink token，这样推理时只需要留这一个。
 
@@ -308,7 +310,7 @@ for T in (32_768, 131_072):
     print(f"5:1 交替 T={T:,}: KV {kv_mix(T)/GB:5.2f} GB，是全注意力的 {kv_mix(T)/(T*E):.1%}")
 ratio = kv_mix(131_072) / (131_072 * E)
 assert 0.17 < ratio < 0.175 and abs(ratio - (1 / 6 + (5 / 6) * w / 131_072)) < 1e-12
-# 单卡（留给 KV 51.6 GB，inference/01 第 3.3 节的假设）能放的 128K 会话：全注意力 2 条，5:1 交替 15 条
+# 单卡（留给 KV 51.6 GB，《KV Cache 与显存估算》第 3.3 节的假设）能放的 128K 会话：全注意力 2 条，5:1 交替 15 条
 budget = 51.6 * GB
 assert int(budget // (131_072 * E)) == 2 and int(budget // kv_mix(131_072)) == 15
 # T → ∞ 时比例趋向全局层占比 1/6：长上下文的 KV 由全局层决定
@@ -395,7 +397,7 @@ ok 0.613 2.58
 
 ### 4.4 混合线性注意力：只有全注意力层的 KV 随长度增长
 
-Qwen3-Next、Kimi Linear、MiniMax-01 把大部分层换成线性注意力（Gated DeltaNet、KDA、lightning attention），每隔几层留一个全注意力层。结构和递推式见 [core/01 第 3.7、3.8 节](../../foundations/llm-foundations/README.md#37-线性注意力把-kv-压成一个固定大小的状态)。推理侧的账要分两部分记：
+Qwen3-Next、Kimi Linear、MiniMax-01 把大部分层换成线性注意力（Gated DeltaNet、KDA、lightning attention），每隔几层留一个全注意力层。结构和递推式见 [线性注意力：把 KV 压成一个固定大小的状态](../../foundations/llm-foundations/README.md#37-线性注意力把-kv-压成一个固定大小的状态)。推理侧的账要分两部分记：
 
 ```text
 每条会话的显存 = E_full · T + S_state
@@ -411,7 +413,7 @@ S_state = L_lin · n_heads · d_k · d_v · 字节数       线性层的递推�
 | 模型 | 全注意力层 | 每 token KV（BF16） | 线性层 | 每条会话的固定状态（BF16） |
 |---|---|---|---|---|
 | Qwen3-Next-80B-A3B | 48 层里 12 层，2 个 KV 头、head_dim 256 | 2 × 12 × 2 × 256 × 2 = 24 KiB | 36 层 Gated DeltaNet，32 个头、128 × 128 | 36 × 32 × 128 × 128 × 2 = 36 MiB |
-| Kimi-Linear-48B-A3B | 27 层里 7 层 MLA | 按 MLA 潜向量算，见 [01 第 4.3 节](../kv-cache-memory/README.md#43-mla缓存潜向量用吸收避免展开) | 20 层 KDA，32 个头、128 × 128 | 20 MiB |
+| Kimi-Linear-48B-A3B | 27 层里 7 层 MLA | 按 MLA 潜向量算，见 [MLA：缓存潜向量，用吸收避免展开](../kv-cache-memory/README.md#43-mla缓存潜向量用吸收避免展开) | 20 层 KDA，32 个头、128 × 128 | 20 MiB |
 | MiniMax-Text-01 | 80 层里 10 层，8 个 KV 头、head_dim 128 | 2 × 10 × 8 × 128 × 2 = 40 KiB | 70 层 lightning，64 个头、128 × 128 | 140 MiB |
 
 由此推出几条结论：
@@ -429,7 +431,7 @@ S_state = L_lin · n_heads · d_k · d_v · 字节数       线性层的递推�
 
 对 Agent 多轮的含义：前缀命中时，全注意力层的 KV 可以按块复用，线性层只能从“恰好缓存在某个块边界上的状态”接着算。命中位置不在边界上，就要从最近的边界重算一段。第 7 节换入和重算的盈亏点仍然适用，但只对 E_full 那部分成立。
 
-**DSA 不在这张表里。** DeepSeek-V3.2 的稀疏注意力（[core/01 第 3.8 节](../../foundations/llm-foundations/README.md#38-混合层与稀疏注意力线性层负责压缩全注意力层负责检索)）每个 token 的 MLA 潜向量照样全部缓存。它省的是每步主注意力只读 top-k（2,048）个位置的计算和读取，索引器自己仍要读全部历史的索引键。所以 DSA 改善的是长上下文的单步时间，不改善单卡能放几条会话。
+**DSA 不在这张表里。** DeepSeek-V3.2 的稀疏注意力（[混合层与稀疏注意力：线性层负责压缩，全注意力层负责检索](../../foundations/llm-foundations/README.md#38-混合层与稀疏注意力线性层负责压缩全注意力层负责检索)）每个 token 的 MLA 潜向量照样全部缓存。它省的是每步主注意力只读 top-k（2,048）个位置的计算和读取，索引器自己仍要读全部历史的索引键。所以 DSA 改善的是长上下文的单步时间，不改善单卡能放几条会话。
 
 ```python
 # 混合线性注意力的 KV 与状态账（config.json，2026-12 查阅；推导）
@@ -513,7 +515,7 @@ Qwen3-Next KV 24 KiB/token, state 36 MiB + conv 2.25 MiB, 128K ratio 0.253; Mini
 
 和第 4 节的区别：这里不改模型结构，推理时在已有的 KV 上决定丢哪些、压多少。好处是对现成模型直接可用，代价是丢的信息找不回来。
 
-先分清和 Harness 侧上下文压缩的区别：[harness/02](../../context/context-compaction/README.md#3-压缩策略清理摘要重置外置) 的清理、摘要、外置改的是送给模型的 token 序列，前缀变了，缓存失效，但每一步的输入对开发者可见、可以记日志；本章的 KV 压缩不改 token 序列，只改引擎内部存了哪些位置的 K、V，模型看到的上下文悄悄少了，日志里看不出来。
+先分清和 Harness 侧上下文压缩的区别：[压缩策略：清理、摘要、重置、外置](../../context/context-compaction/README.md#3-压缩策略清理摘要重置外置) 的清理、摘要、外置改的是送给模型的 token 序列，前缀变了，缓存失效，但每一步的输入对开发者可见、可以记日志；本章的 KV 压缩不改 token 序列，只改引擎内部存了哪些位置的 K、V，模型看到的上下文悄悄少了，日志里看不出来。
 
 ### 5.1 H2O：按累积注意力分数保留
 
@@ -581,7 +583,7 @@ ok 64 0.82 0.113
 
 ### 5.3 KV 量化：丢的是精度，不是位置
 
-KV 量化的方法（KIVI、KVQuant、FP8 KV）见 [04 第 7 节](../quantization/README.md#7-kv-cache-量化)。和淘汰比，它保留所有位置，只降低每个元素的精度，所以不会出现“某条信息整个没了”。长上下文下多出来的问题是：
+KV 量化的方法（KIVI、KVQuant、FP8 KV）见 [KV Cache 量化](../quantization/README.md#7-kv-cache-量化)。和淘汰比，它保留所有位置，只降低每个元素的精度，所以不会出现“某条信息整个没了”。长上下文下多出来的问题是：
 
 - 误差随长度累积。一个查询要和 T 个键点积，T 越大，量化误差进 softmax 的项越多，注意力分布越容易被噪声抹平。长上下文检索类任务要单独回归。
 - 省的是常数倍。FP8 省一半、INT4 省四分之三，KV 仍然随 T 线性增长，到 1M token 照样放不下。所以它常和第 4 节的结构、第 7 节的卸载叠加。
@@ -595,13 +597,13 @@ KV 量化的方法（KIVI、KVQuant、FP8 KV）见 [04 第 7 节](../quantizatio
 | SnapKV | 和当前 prompt 末尾无关的位置 | 不能（除非保留原 KV 重新压缩） | 换了问题后找不到上一轮没关注的细节 |
 | KV 量化 | 每个元素的精度 | 不适用（位置都在） | 长工具结果里的精确字符串（路径、ID、数字）复述出错 |
 
-还有一个结构性问题：淘汰类方法通常按请求做，和前缀缓存冲突。前缀缓存要求“同样的前缀得到同样的 KV”，按问题选位置之后，两个请求即使前缀相同，存下的 KV 也不同，不能共享（[05 第 3 节](../agent-serving/README.md#3-前缀缓存按块哈希)）。所以 Agent 场景下这类方法通常只用在单次长文档问答这类不复用前缀的请求上。
+还有一个结构性问题：淘汰类方法通常按请求做，和前缀缓存冲突。前缀缓存要求“同样的前缀得到同样的 KV”，按问题选位置之后，两个请求即使前缀相同，存下的 KV 也不同，不能共享（[前缀缓存：按块哈希](../agent-serving/README.md#3-前缀缓存按块哈希)）。所以 Agent 场景下这类方法通常只用在单次长文档问答这类不复用前缀的请求上。
 
 ## 6 长输入的上下文并行推理
 
 ### 6.1 做法
 
-单卡 128K Prefill 的估算下界约为 7.3 秒。上下文并行（CP）按序列位置分配查询，每张卡计算 s/P 个位置。Ring Attention 先把本地查询与本地 KV 配对，再从相邻卡依次接收其余 P−1 组 KV。因此每卡共计算 P 个块，得到全部块只需 P−1 次轮转。在线 softmax 的合并方法见 [core/15 第 5.2 节](../../foundations/gpu-performance/README.md#52-分块与在线-softmax)。
+单卡 128K Prefill 的估算下界约为 7.3 秒。上下文并行（CP）按序列位置分配查询，每张卡计算 s/P 个位置。Ring Attention 先把本地查询与本地 KV 配对，再从相邻卡依次接收其余 P−1 组 KV。因此每卡共计算 P 个块，得到全部块只需 P−1 次轮转。在线 softmax 的合并方法见 [分块与在线 softmax](../../foundations/gpu-performance/README.md#52-分块与在线-softmax)。
 
 线性层按序列切天然可并行，不需要通信；只有注意力要转 KV。
 
@@ -623,7 +625,7 @@ GQA 减少了要传输的 KV，门槛随 n_kv/n_h 降低。若因果掩码平均
 | NVLink 4，450 GB/s | 550 | 1,100 |
 | InfiniBand NDR，50 GB/s | 4,950 | 9,900 |
 
-链路带宽取 [core/15 第 4.3 节](../../foundations/gpu-performance/README.md#43-链路带宽的量级)的单方向值。论文 Table 2 的算例是 A100（312 TFLOPS）、NVLink 300 GB/s，c ≈ 1.0K。
+链路带宽取 [链路带宽的量级](../../foundations/gpu-performance/README.md#43-链路带宽的量级)的单方向值。论文 Table 2 的算例是 A100（312 TFLOPS）、NVLink 300 GB/s，c ≈ 1.0K。
 
 128K 切到 8 卡，每卡 16,384 个 token，超过表中两条链路的平均门槛。8K 切到 8 卡时，每卡只有 1,024 个 token，低于机内的 1,100，也远低于跨机的 9,900。
 
@@ -638,7 +640,7 @@ GQA 减少了要传输的 KV，门槛随 n_kv/n_h 降低。若因果掩码平均
 **引擎支持**（vLLM 文档 Context Parallel Deployment 和 Engine Arguments，2026-11 查阅）：
 
 - Prefill 上下文并行 `--prefill-context-parallel-size`（`-pcp`）：把请求切成 N 块，每张卡算一块的 Q、K、V。文档给了两种策略：中等长度时“部分 Q、完整 KV”，从所有卡收集 KV；更长时“部分 Q、部分 KV”，用 Ring Attention 一块块传。文档写明两种都在开发中，示例配置不支持前缀缓存、投机解码、KV 传输。PCP 和 TP 相乘：TP 2、PCP 2 要 4 张卡。
-- Decode 上下文并行 `--decode-context-parallel-size`（`-dcp`）：解决的是另一个问题。TP 大于 KV 头数时，每个 KV 头在整个 TP 组中有 tp_size / n_kv 份副本（[01 第 6 节第 3 条](../kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)）。DCP 在 TP 的卡里再沿 token 维交错切 KV，减少复制，不增加卡数，取值范围 [1, tp_size / n_kv]。文档的例子：DeepSeek-R1（MLA，相当于 1 个 KV 头）`-tp 8` 时 KV 复制 8 份，建议 `-dcp 8`。代价是每步多了跨卡合并注意力结果的通信。
+- Decode 上下文并行 `--decode-context-parallel-size`（`-dcp`）：解决的是另一个问题。TP 大于 KV 头数时，每个 KV 头在整个 TP 组中有 tp_size / n_kv 份副本（[张量并行与缓存容量估算](../kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)）。DCP 在 TP 的卡里再沿 token 维交错切 KV，减少复制，不增加卡数，取值范围 [1, tp_size / n_kv]。文档的例子：DeepSeek-R1（MLA，相当于 1 个 KV 头）`-tp 8` 时 KV 复制 8 份，建议 `-dcp 8`。代价是每步多了跨卡合并注意力结果的通信。
 
 ```python
 # Prefill 上下文并行（Ring Attention 式）：通信什么时候能藏在计算后面
@@ -690,13 +692,13 @@ ok
 
 ### 7.1 前缀缓存在长上下文下更值钱
 
-前缀缓存的机制见 [05 第 3、4 节](../agent-serving/README.md#3-前缀缓存按块哈希)。长上下文下它更重要，因为第 2 节的平方项：命中时只算新增部分，省掉的是“前缀那段的线性层 + 前缀那段的平方注意力”。
+前缀缓存的机制见 [前缀缓存：按块哈希](../agent-serving/README.md#3-前缀缓存按块哈希)。长上下文下它更重要，因为第 2 节的平方项：命中时只算新增部分，省掉的是“前缀那段的线性层 + 前缀那段的平方注意力”。
 
 但命中后新增部分也不便宜。新增 D 个 token 要对前缀的 P 个 token 做注意力，计算量 4A·D·P，和前缀长度成正比。第 9 节的例子里，124K 前缀上新增 4K，这一项占了新增部分计算的 81%。长会话后期，每轮的 TTFT 会随前缀变长继续涨，即使缓存全部命中。
 
 ### 7.2 换入还是重算：推导盈亏点
 
-KV 不在显存时（被淘汰、被抢占、Agent 等工具时被换出，见 [05 第 5.3 节](../agent-serving/README.md#53-等工具时缓存会不会丢)），有两个选择：从 CPU 内存或 SSD 换入，或者从 token 重新 Prefill。
+KV 不在显存时（被淘汰、被抢占、Agent 等工具时被换出，见 [等工具时缓存会不会丢](../agent-serving/README.md#53-等工具时缓存会不会丢)），有两个选择：从 CPU 内存或 SSD 换入，或者从 token 重新 Prefill。
 
 假设长度为 T 的整段前缀已存到外部设备，链路有效带宽为 bw，算力为 F。忽略排队和传输启动开销，只比较换入与重算的时间。这里已缓存的前缀不必再换出。
 
@@ -724,10 +726,10 @@ KV 不在显存时（被淘汰、被抢占、Agent 等工具时被换出，见 [
 有三点要注意：
 
 - **重算的实际利用率常常远低于 100%。** MFU 越低，重算越贵，换入越划算。上表按 100% 算，对换入是保守的。
-- **19.5K 的会话，PCIe 换入 45 ms，重算至少 436 ms**（和 05 第 5.3 节的结果一致）；128K 时换入 0.30 s，重算至少 7.29 s。长度越长，换入的优势越大，因为重算的每 token 成本随 T 线性涨。
+- **19.5K 的会话，PCIe 换入 45 ms，重算至少 436 ms**（和《Agent 推理服务》第 5.3 节的结果一致）；128K 时换入 0.30 s，重算至少 7.29 s。长度越长，换入的优势越大，因为重算的每 token 成本随 T 线性涨。
 - **换入不是免费的。** 它占 PCIe，和其他请求的换入换出、多卡通信争带宽；CPU 内存也有限，1 TB 主机内存只能放约 51 条 128K 的 Qwen3-8B 会话。SSD 能放更多，但带宽低一个数量级，长会话也才刚过盈亏点。
 
-引擎侧的开关见 [05 第 5.3 节](../agent-serving/README.md#53-等工具时缓存会不会丢)（vLLM `--kv-offloading-size`，SGLang `--enable-hierarchical-cache`），本章不重复。
+引擎侧的开关见 [等工具时缓存会不会丢](../agent-serving/README.md#53-等工具时缓存会不会丢)（vLLM `--kv-offloading-size`，SGLang `--enable-hierarchical-cache`），本章不重复。
 
 ```python
 # KV 换入 vs 重算的盈亏点；Prefill 上下文并行什么时候能把通信藏住
@@ -763,7 +765,7 @@ assert 190_000 < breakeven(2e9, 1.0) < 193_000 and 68_000 < breakeven(2e9, 0.5) 
 bw_star = E * PEAK / (2 * N)
 assert 8.8e9 < bw_star < 9.0e9
 assert breakeven(bw_star * 1.01, 1.0) == 0 and breakeven(bw_star * 0.99, 1.0) > 0
-# 一个具体会话：19,500 token（inference/05 第 5.3 节的例子），PCIe 换入比重算的下界快约 10 倍
+# 一个具体会话：19,500 token（《Agent 推理服务》第 5.3 节的例子），PCIe 换入比重算的下界快约 10 倍
 T = 19_500
 assert 9 < t_recompute(T, 1.0) / t_swap(T, 64e9) < 10
 print(f"19.5K：重算 {t_recompute(T,1.0)*1e3:.0f} ms，换入 {t_swap(T,64e9)*1e3:.0f} ms；128K：重算 {t_recompute(131_072,1.0):.2f} s，换入 {t_swap(131_072,64e9):.2f} s")
@@ -809,11 +811,11 @@ ok
 |---|---|---|
 | 模型本身（Lost in the Middle） | 全精度、全量 KV 下也错；错误率随位置呈 U 形 | 用全量 BF16 KV 复现；做位置扫描 |
 | 引擎压缩（第 4、5 节） | 关掉 KV 淘汰、窗口、量化后变好；错误集中在被丢的位置 | 对同一输入 A/B 开关压缩，比较逐 token 的 logits |
-| 训练外推不足（见 [training/09 长上下文训练](../../training/long-context-training/README.md)） | 超过原生训练长度后整体变差，和位置关系不大 | 在原生长度内外各测一次 |
+| 训练外推不足（见 [长上下文训练](../../training/long-context-training/README.md)） | 超过原生训练长度后整体变差，和位置关系不大 | 在原生长度内外各测一次 |
 
-工程上的对策在 Harness 侧：关键信息放开头或结尾，任务目标在末尾重复，长工具结果先摘要再进上下文。这些做法见 [core/03 第 2.4 节](../../context/prompt-context/README.md#24-位置效应)和 [harness/02](../../context/context-compaction/README.md)。
+工程上的对策在 Harness 侧：关键信息放开头或结尾，任务目标在末尾重复，长工具结果先摘要再进上下文。这些做法见 [位置效应](../../context/prompt-context/README.md#24-位置效应)和 [上下文压缩与恢复](../../context/context-compaction/README.md)。
 
-## 9 数值例子：一个 128K 的 Agent 会话
+## 9 128K 会话的计算量、缓存占用与延迟下界
 
 场景：Qwen3-8B，一张 H100 SXM。一个 Agent 会话已有 124K token 的历史（P = 126,976），这一轮工具返回加新指令共 4K（D = 4,096），然后生成回复。比较前缀的三种状态：
 
@@ -827,7 +829,7 @@ ok
 
 从这个例子能读出：
 
-- 命中前缀缓存把 TTFT 缩短 19 倍，是长会话里最有效的一步。保住它的条件是历史只追加不改写，见 [05 第 5.4 节](../agent-serving/README.md#54-harness-怎么配合)。
+- 命中前缀缓存把 TTFT 缩短 19 倍，是长会话里最有效的一步。保住它的条件是历史只追加不改写，见 [Harness 怎么配合](../agent-serving/README.md#54-harness-怎么配合)。
 - 换入比重算快一个数量级，但比命中慢不到一倍。工具耗时长时，宁可换出到 CPU，也不要让它被淘汰后重算。
 - 即使全部命中，长会话后期每轮仍要付对前缀的注意力，TTFT 会随轮数慢慢变长。要压下来只能缩短前缀（Harness 侧的压缩）或改结构。
 
@@ -879,7 +881,7 @@ ok
 
 - 现象：一条 100K 以上的请求进来后，其他会话的 TPOT 尖峰到几秒，P99 ITL 很差，但吞吐看起来正常。
 - 原因：没开 Chunked Prefill，或者 token 预算设得和 `max_model_len` 一样大，整段 Prefill 在一步里做完（第 2.2 节：128K 至少 7.3 s）。开了分块但按 token 数定预算时，后面的块因为要看整个前缀，一步也会比前面的块慢好几倍（第 2.3 节：35 ms 到 193 ms）。
-- 排查：看每步的 Prefill token 数和单步耗时随前缀长度的变化；对照 [02 第 6.2 节](../batching-pd/README.md#62-token-预算怎样同时影响-ttft-和-tpot)。
+- 排查：看每步的 Prefill token 数和单步耗时随前缀长度的变化；对照 [token 预算怎样同时影响 TTFT 和 TPOT](../batching-pd/README.md#62-token-预算怎样同时影响-ttft-和-tpot)。
 - 处理：开 Chunked Prefill、预算按 TPOT 目标定；长请求多时考虑 PD 分离，把长 Prefill 移到单独的实例。
 
 **2. 按 2N·s 估 TTFT，长输入时严重低估**
@@ -920,7 +922,7 @@ ok
 **7. TP 卡数超过 KV 头数，长上下文的 KV 容量没按卡数涨**
 
 - 现象：8 卡 TP 跑一个 4 个 KV 头的模型，整机 KV 容量只有预期的一半。
-- 原因：每张卡至少放 1 个 KV 头，多出的卡在复制 KV（[01 第 6 节第 3 条](../kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)）。长上下文下这部分浪费最显眼。
+- 原因：每张卡至少放 1 个 KV 头，多出的卡在复制 KV（[张量并行与缓存容量估算](../kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)）。长上下文下这部分浪费最显眼。
 - 排查：启动日志里的每卡 KV token 数 × 卡数，和单卡容量比较。
 - 处理：vLLM 用 `-dcp` 沿 token 维切 KV，取值不超过 tp_size / n_kv；或者降低 TP、改用数据并行。
 
@@ -968,13 +970,13 @@ ok
 
 | 问题 | 在哪讲 |
 |---|---|
-| 每 token KV 怎么算、GQA/MLA | [01](../kv-cache-memory/README.md) |
-| Chunked Prefill 的调度、PD 分离 | [02](../batching-pd/README.md) |
-| KV 量化方法 | [04](../quantization/README.md) |
-| 前缀缓存、等工具时的 KV | [05](../agent-serving/README.md) |
-| roofline、FlashAttention、通信模型 | [core/15](../../foundations/gpu-performance/README.md) |
-| 上下文压缩（改 token 序列） | [harness/02](../../context/context-compaction/README.md) |
-| RoPE 外推、训练侧上下文并行 | [training/09 长上下文训练](../../training/long-context-training/README.md) |
+| 每 token KV 怎么算、GQA/MLA | [KV Cache 与显存估算](../kv-cache-memory/README.md) |
+| Chunked Prefill 的调度、PD 分离 | [连续批处理与 Prefill / Decode 分离](../batching-pd/README.md) |
+| KV 量化方法 | [量化](../quantization/README.md) |
+| 前缀缓存、等工具时的 KV | [Agent 推理服务](../agent-serving/README.md) |
+| roofline、FlashAttention、通信模型 | [GPU 与性能基础](../../foundations/gpu-performance/README.md) |
+| 上下文压缩（改 token 序列） | [上下文压缩与恢复](../../context/context-compaction/README.md) |
+| RoPE 外推、训练侧上下文并行 | [长上下文训练](../../training/long-context-training/README.md) |
 
 ## 资料
 

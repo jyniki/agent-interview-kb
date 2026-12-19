@@ -1,7 +1,7 @@
 # 连续批处理与 Prefill / Decode 分离
 
 > 预计 150 分钟 · [配套练习](questions.md)
-> 前置：[01 KV Cache 与显存估算](../kv-cache-memory/README.md)（Prefill 与 Decode 两阶段、Decode 的带宽账、PagedAttention）
+> 前置：[KV Cache 与显存估算](../kv-cache-memory/README.md)（Prefill 与 Decode 两阶段、Decode 的带宽账、PagedAttention）
 
 | 服务现象 | 先比较的量 | 可能改变决策的条件 |
 |---|---|---|
@@ -192,7 +192,7 @@ Orca 的调度算法（论文 Algorithm 1）很简单。它保证“迭代级先
 - `max_bs`：一个 batch 最多几条请求。batch 越大吞吐越高但单步越慢，收益递减，所以要设上限，由运维按延迟目标调。
 - `n_slots`：KV 管理器预留的槽位数，一个槽存一个 token 的 K 和 V。请求第一次被调度时，Orca 按它的 `max_tokens` 一次性预留槽位，预留不下就不接。这样保证请求一旦开始就不会因为显存不够卡死。
 
-第二个约束就是 PagedAttention 要解决的问题：按最大长度预留，实际用不完的部分全浪费。vLLM 改成按块按需分配，代价是显存不够时要抢占（见[第 01 章第 5 节](../kv-cache-memory/README.md#5-pagedattention)）。
+第二个约束就是 PagedAttention 要解决的问题：按最大长度预留，实际用不完的部分全浪费。vLLM 改成按块按需分配，代价是显存不够时要抢占（见[PagedAttention](../kv-cache-memory/README.md#5-pagedattention)）。
 
 ### 3.3 selective batching：为什么不同长度的请求能拼进一步
 
@@ -318,7 +318,7 @@ H100 SXM 官方标称：BF16 1,979 TFLOPS（标注 with sparsity，稠密约一�
 硬件比值 F / BW ≈ 990e12 / 3.35e12 ≈ 295 FLOPs/字节
 ```
 
-一步的账只看线性层（注意力和 KV 的完整式子见[第 01 章第 2.3 节](../kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)）：
+一步的账只看线性层（注意力和 KV 的完整式子见[每步读写多少字节：为什么 Decode 受带宽限制](../kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)）：
 
 ```text
 稠密模型每个 token 过一遍线性层 ≈ 2N FLOPs（每个参数一次乘加）
@@ -344,7 +344,7 @@ Prefill 2,000 token：2 × 8.2e9 × 2,000 / 990e12 ≈ 33 ms（按 100% 利用�
 Decode 一步（batch=1）：16.4 GB / 3.35 TB/s ≈ 4.9 ms
 ```
 
-上表最后一行只在上下文很短时成立。第 01 章推过：每条序列都要读自己的 KV，batch 越大 KV 读取越多。b → ∞ 时权重被摊薄，强度趋向一个上限：
+上表最后一行只在上下文很短时成立。《KV Cache 与显存估算》推过：每条序列都要读自己的 KV，batch 越大 KV 读取越多。b → ∞ 时权重被摊薄，强度趋向一个上限：
 
 ```text
 I_max(T) = (2N + 4·L·n_h·d_h·T) / (T · E_kv)
@@ -377,7 +377,7 @@ b + c* ≈ (F / BW) · (W + E_kv·Σctx) / (2N) = 295 × (1 + E_kv·Σctx / W)
 下面的代码把这些式子都算一遍。场景：63 条序列在 Decode，上下文各 1,000；来一个 512 token 的块，或者一整段 8K。
 
 ```python
-# Qwen3-8B 的形状（inference/01 第 3.3 节），硬件取 H100 SXM 标称值
+# Qwen3-8B 的形状（《KV Cache 与显存估算》第 3.3 节），硬件取 H100 SXM 标称值
 N, L, n_h, n_kv, d_h, s = 8.2e9, 36, 32, 8, 128, 2
 PEAK, BW = 990e12, 3.35e12                 # 稠密 BF16 FLOP/s，显存带宽 B/s
 W = s * N                                  # 权重字节
@@ -386,7 +386,7 @@ RIDGE = PEAK / BW                          # 硬件比值，FLOP/B
 
 
 def decode_step(b, T):
-    """b 条序列各解码 1 个 token，每条上下文 T。返回 (FLOPs, 读字节)，式子同 inference/01 第 2.3 节。"""
+    """b 条序列各解码 1 个 token，每条上下文 T。返回 (FLOPs, 读字节)，式子同《KV Cache 与显存估算》第 2.3 节。"""
     return b * (2 * N + 4 * L * n_h * d_h * T), W + b * T * E_KV
 
 
@@ -594,7 +594,7 @@ Sarathi-Serve 的 SLO 怎么定：P99 TBT 等于“没有 Prefill 干扰时一�
 
 ### 6.5 实现：离散时间的调度模拟器
 
-下面的模拟器把前面的式子串起来。每一步的耗时用第 4.2 节的 roofline 式子算，加 0.5 ms 固定开销（假设值）。负载是泊松到达，20% 的请求带 8,192 token 的长 prompt，其余 512；输出 64 到 512 token。KV 容量取第 01 章算的单卡 35 万 token，按最终长度预留，不做抢占。
+下面的模拟器把前面的式子串起来。每一步的耗时用第 4.2 节的 roofline 式子算，加 0.5 ms 固定开销（假设值）。负载是泊松到达，20% 的请求带 8,192 token 的长 prompt，其余 512；输出 64 到 512 token。KV 容量取《KV Cache 与显存估算》算的单卡 35 万 token，按最终长度预留，不做抢占。
 
 三种策略：
 
@@ -607,13 +607,13 @@ Sarathi-Serve 的 SLO 怎么定：P99 TBT 等于“没有 Prefill 干扰时一�
 ```python
 import numpy as np
 
-# Qwen3-8B（BF16）在一张 H100 SXM 上的 roofline 近似；常数和 inference/01 第 3.3 节一致
+# Qwen3-8B（BF16）在一张 H100 SXM 上的 roofline 近似；常数和《KV Cache 与显存估算》第 3.3 节一致
 N = 8.2e9                       # 参数量
 W = 2 * N                       # 权重字节
 E_KV = 147_456                  # 每 token KV 字节
 PEAK, BW = 990e12, 3.35e12      # 稠密 BF16 FLOP/s，显存带宽 B/s
 T0 = 0.5e-3                     # 每步固定开销（调度、kernel 启动），假设值
-KV_CAP = 350_000                # 单卡能放的 KV token 数（inference/01 第 3.3 节）
+KV_CAP = 350_000                # 单卡能放的 KV token 数（《KV Cache 与显存估算》第 3.3 节）
 
 
 def step_time(n_tok, kv_read):
@@ -911,7 +911,7 @@ print(f"32K: {kv32k/1e9:.2f} GB, 100Gb/s {t100:.2f}s, 400Gb/s {t400:.2f}s; "
 | 负载结构 | 稳定，两边配比算好后不常变 | 长短 prompt 比例变化大，配比经常失衡 |
 | 前缀命中 | 命中低，每轮都要做大量 Prefill | 命中高（如多轮 Agent），每轮只 Prefill 新增的工具结果 |
 
-假设前一轮已有 30K 历史，本轮只追加 2K 工具结果。会话回到原副本且缓存仍在时，只需对新增的 2K 做 Prefill。若改成分离部署，先查清这 30K 历史留在哪端。仅 Decode 端有缓存时，Prefill 端要取回历史 KV 或重新计算。若使用共享 KV 池，还要测量读取延迟。比较方案时应同时记录实际新增的 token 数和跨实例传输的字节数，参见 [05 面向 Agent 的推理](../agent-serving/README.md)。
+假设前一轮已有 30K 历史，本轮只追加 2K 工具结果。会话回到原副本且缓存仍在时，只需对新增的 2K 做 Prefill。若改成分离部署，先查清这 30K 历史留在哪端。仅 Decode 端有缓存时，Prefill 端要取回历史 KV 或重新计算。若使用共享 KV 池，还要测量读取延迟。比较方案时应同时记录实际新增的 token 数和跨实例传输的字节数，参见 [面向 Agent 的推理](../agent-serving/README.md)。
 
 ### 7.5 代价
 
@@ -921,7 +921,7 @@ print(f"32K: {kv32k/1e9:.2f} GB, 100Gb/s {t100:.2f}s, 400Gb/s {t400:.2f}s; "
 - 负载低、prompt 短时，多出来的传输和调度可能比混合部署还慢。
 - 故障面变大：传输失败、一边实例挂掉，都要有重试和回退到混合模式的路径。Splitwise 保留了一个“混合池”，队列积压时把机器临时转成混合批处理。
 
-### 7.6 数值例子：同一条长请求的三种处理方式
+### 7.6 三种调度方式下长请求的执行时间
 
 把第 4 到 7 节串起来算一个具体场景。Qwen3-8B，BF16，一张 H100 SXM。63 条请求正在 Decode，每条上下文约 1,000。这时到达一条 8,192 token 的新请求。
 
@@ -1009,7 +1009,7 @@ assert E_KV * P / (100 * GBPS) > 0.09                           # 不做逐层�
 
 A 的新请求首次响应最快，但老请求需要等待 157 ms。B 只用一张卡，最长停顿缩短到 12 ms，新请求多等约 16 ms。C 的老请求间隔最短，新请求首字仍比 A 晚约 1 ms，还需额外的 Prefill 卡。若要比较资源效率，应在相同总卡数和请求轨迹下测量每卡 goodput。
 
-## 8 怎么选
+## 8 按延迟与吞吐目标选择调度方式
 
 这一节是对比与取舍。标题保留原名，因为其他章节链接到这里。
 
@@ -1078,7 +1078,7 @@ A 的新请求首次响应最快，但老请求需要等待 157 ms。B 只用一
 **5. 连续批处理下被抢占，延迟抖动**
 
 - 现象：没有 OOM，但 P99 延迟和吞吐周期性抖动。
-- 原因：KV 按需分配，并发涨上来后块不够，引擎抢占正在跑的请求，之后重算。vLLM V1 默认重算而不换出。见[第 01 章第 6 节](../kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)第 8 条。
+- 原因：KV 按需分配，并发涨上来后块不够，引擎抢占正在跑的请求，之后重算。vLLM V1 默认重算而不换出。见[缓存分配与并行切分的误差来源](../kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)第 8 条。
 - 排查：看 `vllm:num_preemptions` 计数，以及每个请求的 `vllm:request_num_preemptions` 分布。
 - 处理：调低 `max_num_seqs` 或 `max_num_batched_tokens`，或加卡。
 
