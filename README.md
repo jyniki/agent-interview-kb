@@ -2,7 +2,7 @@
 
 面向学习 Agent 技术、准备工程与算法面试的开发者。全库有 50 个知识章节和 9 道系统设计整题。题库共 632 道题，包括 530 道知识题、68 道设计追问和 34 道编程题。
 
-**[15 分钟面试自测](kb/first-practice.md) · [技术总览](kb/overview.md) · [学习路径](kb/00-roadmap.md) · [按岗位备考](kb/tracks/README.md) · [学习教练](skills/interview-coach/README.md)**
+**[15 分钟面试自测](kb/paths/self-test.md) · [技术总览](kb/overview.md) · [学习路径](kb/paths/README.md) · [项目解析与技术选型](kb/practice/README.md) · [学习教练](skills/interview-coach/README.md)**
 
 ## 选一个专题开始练习
 
@@ -16,13 +16,14 @@
 | RAG 引用了错误的段落，怎么定位原因？ | [检索、重排与生成](kb/domains/data/rag-search/README.md) | [RAG 评测](kb/domains/data/rag-search/questions.md#core-rag-007-怎么评测一个-rag-系统) |
 | 模型说任务完成了，系统还要检查什么？ | [执行循环与 Harness](kb/domains/runtime/loop-and-harness/README.md) | [终止条件](kb/domains/runtime/loop-and-harness/questions.md#harness-loop-003-agent-什么时候该停为什么不能只靠模型说完成) |
 
-[按技术领域找章节和题目](kb/overview.md#技术领域) · [基础课程与习题](kb/core/README.md) · [论文精读](kb/papers/README.md) · [基础模型配置与显存估算](https://github.com/jyniki/awesome-base-llm)
+[按技术领域找章节和题目](kb/overview.md#技术领域) · [按岗位备考](kb/paths/README.md#按岗位备考) · [基础课程与习题](kb/paths/core.md) · [论文精读](kb/papers/README.md) · [基础模型配置与显存估算](https://github.com/jyniki/awesome-base-llm)
 
 ## 按面试环节训练
 
 | 环节 | 练习方式 |
 |---|---|
-| 岗位专业题 | 选[运行时工程](kb/tracks/harness/README.md)、[后训练](kb/tracks/training/README.md)、[评测](kb/tracks/evaluation/README.md)或[推理部署](kb/tracks/inference/README.md)，按章节做题 |
+| 岗位专业题 | 选[运行时工程](kb/paths/harness.md)、[后训练](kb/paths/training.md)、[评测](kb/paths/evaluation.md)或[推理部署](kb/paths/inference.md)，按章节做题 |
+| 技术选型 | 从[项目索引](kb/practice/README.md)选一组方案，例如 [OpenClaw 与 Hermes Agent](kb/practice/personal-agents/README.md)。给出同一项需求，比较接入成本、状态归属和切换代价 |
 | 系统设计 | 从[九道设计题](kb/design/README.md)中选一道，先画架构再看评分表。也可以直接练 [Coding Agent 设计追问](kb/design/02-coding-agent/questions.md) |
 | 编程 | 从[题目清单](kb/coding/README.md)选择算法或工程题，独立实现后对照[解法和边界条件](kb/coding/questions.md) |
 | 项目深挖 | 用[项目介绍](kb/method/02-project-pitch.md)说明目标和个人决策，再按[连续追问](kb/method/project-chains.md)练习方案比较、指标和失败分析 |

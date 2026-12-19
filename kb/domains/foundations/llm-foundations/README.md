@@ -1146,6 +1146,22 @@ loss = −(1/T) Σ_t log p_θ(x_t | x_<t)
 
 因果 mask 让一次前向同时得到所有位置的预测，T 个位置的 loss 一起算。对话数据做 SFT 时，通常只在助手回复上算 loss，系统提示和用户输入被 mask 掉（Llama 3 技术报告 4.1.3 节：在目标 token 上用标准交叉熵，mask 掉 prompt token 的 loss）。细节见 [11 后训练入门第 3 节](../../training/post-training-basics/README.md#3-sftchat-templateloss-mask-与-packing)。
 
+#### 从损失到参数更新
+
+对一个有效位置，记输出分数为 $z$，正确类别为 $y$。交叉熵可以改写成 $L=\log\sum_j e^{z_j}-z_y$。对第 $i$ 个分数求导，第一项给出 softmax 概率 $p_i$，第二项只在 $i=y$ 时贡献 $-1$。因此梯度是 $p_i-\mathbf{1}[i=y]$。同一位置各类的梯度之和为零，这与所有分数同时平移不改变概率相符。
+
+若输出层为 $z=Wh$，第 $i$ 行权重的梯度就是 $(p_i-\mathbf{1}[i=y])h^T$。对 $N$ 个有效位置的平均损失，先把这些外积求和再除以 $N$。这里的分母决定了每个 token 的贡献。把两个微批次各自的平均梯度再平均，只有在有效位置数相同等条件下才与合批等价。
+
+```python
+# 两个微批次在同一个参数分量上的梯度，忽略填充位置。
+a, b = [1.0], [-1.0, -1.0, -1.0]
+naive = (sum(a) / len(a) + sum(b) / len(b)) / 2
+pooled = (sum(a) + sum(b)) / (len(a) + len(b))
+assert naive == 0.0 and pooled == -0.5
+```
+
+如果目标是让每条序列具有相同权重，先按序列求平均反而可能符合目标。复现时要写清掩码、归一化单位和并行归约方式。梯度确定后，优化器才根据学习率和历史状态计算参数更新；[训练系统](../../training/training-systems/README.md)进一步说明这些状态的显存开销。
+
 ### 8.2 Kaplan：loss 随规模呈幂律下降
 
 [Kaplan 等，2001.08361](https://arxiv.org/abs/2001.08361)，2020-01。主要结论（第 1.1 节）：

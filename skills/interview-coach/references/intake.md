@@ -12,7 +12,7 @@ python3 <skill目录>/scripts/coach.py diagnose -n 5 --json
 
 ## 生成个人计划
 
-需要目标方向和每天可用的分钟数。用户已经给出两项时可直接开始。方向不确定时，根据想解决的任务参考[岗位路径](../../../kb/tracks/README.md)。多个方向可用 `--primary` 指定主方向。
+需要目标方向和每天可用的分钟数。用户已经给出两项时可直接开始。方向不确定时，根据想解决的任务参考[岗位路径](../../../kb/paths/README.md#按岗位备考)。多个方向可用 `--primary` 指定主方向。
 
 ```bash
 python3 <skill目录>/scripts/coach.py init --tracks harness,evaluation --daily-minutes 60

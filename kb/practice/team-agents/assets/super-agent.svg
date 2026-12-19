@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="490" viewBox="0 0 960 490" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>Super Agent：从仓库事件到授权工单</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb923c"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker></defs>
+<rect x="1" y="1" width="958" height="488" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="488" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 257 146 L 365 146" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 595 146 L 703 146" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 202 192 L 202 236 L 754 236 L 754 192" fill="none" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ah2)"/>
+<path d="M 823 192 L 823 302" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 703 350 L 595 350" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 365 350 L 257 350" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<line x1="28" y1="431" x2="932" y2="431" stroke="#64748b" stroke-width="1"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">Super Agent：从仓库事件到授权工单</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">上方处理新请求；下方执行已授权工作。订阅线程里的后续消息可直接送回原工单。</text>
+<rect x="28" y="102" width="229" height="90" rx="8" fill="#0f172a"/>
+<rect x="28" y="102" width="229" height="90" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="142.5" y="131.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">GitHub / 飞书</text>
+<text x="142.5" y="153.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">事件来源 Source</text>
+<text x="142.5" y="174.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">按线程归集 Trigger</text>
+<rect x="365" y="102" width="230" height="90" rx="8" fill="#0f172a"/>
+<rect x="365" y="102" width="230" height="90" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="480.0" y="131.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">准入与主会话</text>
+<text x="480.0" y="153.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">按策略判断来源</text>
+<text x="480.0" y="174.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">路由或研判候选</text>
+<rect x="703" y="102" width="229" height="90" rx="8" fill="#0f172a"/>
+<rect x="703" y="102" width="229" height="90" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="817.5" y="131.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">Ticket 工单</text>
+<text x="817.5" y="153.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">Mandate 记录授权</text>
+<text x="817.5" y="174.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">订阅相关线程</text>
+<rect x="288.0" y="136.0" width="46.0" height="20" rx="4" fill="#020617"/>
+<text x="311" y="150" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">新请求</text>
+<rect x="632.0" y="136.0" width="34.0" height="20" rx="4" fill="#020617"/>
+<text x="649" y="150" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">接单</text>
+<rect x="349.0" y="226.0" width="262.0" height="20" rx="4" fill="#020617"/>
+<text x="480" y="240" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">已订阅的后续消息：作为输入，不扩大授权范围</text>
+<rect x="703" y="302" width="229" height="97" rx="8" fill="#0f172a"/>
+<rect x="703" y="302" width="229" height="97" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="817.5" y="334.6" fill="white" font-size="16" font-weight="600" text-anchor="middle">Executor 执行会话</text>
+<text x="817.5" y="356.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">独立目录、工具与作业</text>
+<text x="817.5" y="377.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">在 DSH 中运行</text>
+<rect x="788.0" y="245.0" width="70.0" height="20" rx="4" fill="#020617"/>
+<text x="823" y="259" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">派工与输入</text>
+<rect x="365" y="302" width="230" height="97" rx="8" fill="#0f172a"/>
+<rect x="365" y="302" width="230" height="97" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="480.0" y="334.6" fill="white" font-size="16" font-weight="600" text-anchor="middle">工单进度与待办</text>
+<text x="480.0" y="356.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">Report 记录状态</text>
+<text x="480.0" y="377.6" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">Attention 等待答复</text>
+<rect x="632.0" y="340.0" width="34.0" height="20" rx="4" fill="#020617"/>
+<text x="649" y="354" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">报告</text>
+<rect x="28" y="302" width="229" height="97" rx="8" fill="#0f172a"/>
+<rect x="28" y="302" width="229" height="97" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="142.5" y="334.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">协作入口</text>
+<text x="142.5" y="356.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">面板查看待办</text>
+<text x="142.5" y="377.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">原线程接收回复</text>
+<rect x="276.0" y="340.0" width="70.0" height="20" rx="4" fill="#020617"/>
+<text x="311" y="354" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">展示与交付</text>
+<text x="28" y="464" fill="#fb7185" font-size="14" font-weight="400" text-anchor="start">权限边界：接单策略确定工作范围；仓库与操作系统分别限制外部写入和本机权限。</text>
+</svg>

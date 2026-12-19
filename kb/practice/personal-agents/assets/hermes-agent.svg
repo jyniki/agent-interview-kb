@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="466" viewBox="0 0 940 466" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>Hermes Agent · 进入上下文的三条路径</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fbbf24"/></marker></defs>
+<rect x="1" y="1" width="938" height="464" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="938" height="464" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 160 178 L 160 222" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 160 298 L 160 348" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 470 178 L 470 222" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 470 298 L 470 348" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 780 178 L 780 222" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 780 298 L 780 348" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#ah2)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">Hermes Agent · 进入上下文的三条路径</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">内置记忆提供稳定背景，技能按需展开，旧会话在需要证据时检索。</text>
+<rect x="30" y="102" width="260" height="76" rx="8" fill="#0f172a"/>
+<rect x="30" y="102" width="260" height="76" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="160.0" y="134.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">内置记忆</text>
+<text x="160.0" y="156.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">MEMORY.md 和 USER.md</text>
+<rect x="30" y="222" width="260" height="76" rx="8" fill="#0f172a"/>
+<rect x="30" y="222" width="260" height="76" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="160.0" y="254.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">会话开始时读取</text>
+<text x="160.0" y="276.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">固定本次系统提示中的快照</text>
+<rect x="340" y="102" width="260" height="76" rx="8" fill="#0f172a"/>
+<rect x="340" y="102" width="260" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="470.0" y="134.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">技能目录</text>
+<text x="470.0" y="156.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">技能名、描述及配套文件</text>
+<rect x="340" y="222" width="260" height="76" rx="8" fill="#0f172a"/>
+<rect x="340" y="222" width="260" height="76" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="470.0" y="254.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">skill_view</text>
+<text x="470.0" y="276.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">按任务读取正文或指定附件</text>
+<rect x="650" y="102" width="260" height="76" rx="8" fill="#0f172a"/>
+<rect x="650" y="102" width="260" height="76" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="780.0" y="134.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">历史会话</text>
+<text x="780.0" y="156.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">过去的消息与工具记录</text>
+<rect x="650" y="222" width="260" height="76" rx="8" fill="#0f172a"/>
+<rect x="650" y="222" width="260" height="76" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="780.0" y="254.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">session_search</text>
+<text x="780.0" y="276.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">找回相关对话中的细节</text>
+<rect x="30" y="348" width="880" height="84" rx="8" fill="#0f172a"/>
+<rect x="30" y="348" width="880" height="84" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="470.0" y="384.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">当前回合 · 模型与工具</text>
+<text x="470.0" y="406.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">memory 工具可以更新持久条目；更新结果可供本轮参考，新的快照在下次加载时生效。</text>
+</svg>

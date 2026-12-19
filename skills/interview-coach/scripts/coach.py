@@ -159,7 +159,7 @@ def knowledge_roots(active: Path) -> set[Path]:
     """使用外部知识库时，仍保护安装脚本所在的知识库。"""
     roots = {active.resolve()}
     installed = Path(__file__).resolve().parents[3]
-    if (installed / "kb" / "core" / "core.json").is_file():
+    if (installed / "kb" / "paths" / "core.json").is_file():
         roots.add(installed)
     return roots
 
@@ -686,7 +686,7 @@ def chapter_sequence(profile: dict, kb: KB) -> list[str]:
 
 def priority_sequence(profile: dict, kb: KB) -> list[str]:
     """面试前排不完时用的顺序：方向前置的通用章节 → 各方向 weight 3 的章节（主方向在前）
-    → 其余通用章节 → 其余方向章节 → 设计题。weight 是 track.json 里的学习优先级。"""
+    → 其余通用章节 → 其余方向章节 → 设计题。weight 是 方向配置里的学习优先级。"""
     full = chapter_sequence(profile, kb)
     pos = {c: i for i, c in enumerate(full)}
     prereq = {c for t in profile["tracks"] for c in kb.tracks[t].get("prerequisites", [])}

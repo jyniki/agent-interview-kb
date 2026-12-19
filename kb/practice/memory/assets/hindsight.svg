@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="498" viewBox="0 0 940 498" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>Hindsight · 从事件到可检索的证据</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb923c"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker></defs>
+<rect x="1" y="1" width="938" height="496" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="938" height="496" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<rect x="30" y="96" width="880" height="215" rx="12" fill="rgba(76,29,149,0.06)" stroke="#a78bfa" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="44" y="118" fill="#a78bfa" font-size="13" font-weight="600" text-anchor="start">记忆库 · Bank</text>
+<path d="M 260 201 L 352 201" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 588 201 L 680 201" fill="none" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ah1)"/>
+<path d="M 470 254 L 470 368" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 784 254 L 784 333 L 552 333 L 552 368" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 352 416 L 260 416" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 588 416 L 680 416" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah3)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">Hindsight · 从事件到可检索的证据</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">bank_id 决定记忆范围。后台归纳具有独立的完成时间，查询可以直接利用已写入的事实。</text>
+<rect x="52" y="148" width="208" height="106" rx="8" fill="#0f172a"/>
+<rect x="52" y="148" width="208" height="106" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="156.0" y="185.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">Retain</text>
+<text x="156.0" y="207.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">抽取事件、实体和时间</text>
+<text x="156.0" y="228.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">归一化并建立索引</text>
+<rect x="352" y="148" width="236" height="106" rx="8" fill="#0f172a"/>
+<rect x="352" y="148" width="236" height="106" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="470.0" y="185.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">原始事实</text>
+<text x="470.0" y="207.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">World · 外部事实</text>
+<text x="470.0" y="228.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">Experience · 自身经历</text>
+<rect x="680" y="148" width="208" height="106" rx="8" fill="#0f172a"/>
+<rect x="680" y="148" width="208" height="106" rx="8" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1.5"/>
+<text x="784.0" y="185.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">Observation</text>
+<text x="784.0" y="207.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">归纳多条事实</text>
+<text x="784.0" y="228.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">保留支持证据</text>
+<text x="634" y="186" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">后台</text>
+<rect x="52" y="368" width="208" height="96" rx="8" fill="#0f172a"/>
+<rect x="52" y="368" width="208" height="96" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="156.0" y="400.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">Recall</text>
+<text x="156.0" y="422.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">返回检索结果</text>
+<text x="156.0" y="443.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">由调用方使用证据</text>
+<rect x="352" y="368" width="236" height="96" rx="8" fill="#0f172a"/>
+<rect x="352" y="368" width="236" height="96" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="470.0" y="400.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">检索与排序</text>
+<text x="470.0" y="422.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">语义、关键词、图和时间</text>
+<text x="470.0" y="443.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">融合、重排、预算裁剪</text>
+<rect x="680" y="368" width="208" height="96" rx="8" fill="#0f172a"/>
+<rect x="680" y="368" width="208" height="96" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="784.0" y="400.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">Reflect</text>
+<text x="784.0" y="422.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">结合证据进行推理</text>
+<text x="784.0" y="443.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">生成综合回答</text>
+</svg>

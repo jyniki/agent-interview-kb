@@ -175,7 +175,7 @@ class FlowTest(unittest.TestCase):
         self.assertTrue(any(row["chapter"].startswith("design/") for row in run_json("plan", "--list")))
 
     def test_web_and_terminal_diagnosis_cover_the_same_topics(self):
-        intro = (ROOT / "kb/first-practice.md").read_text(encoding="utf-8").split("## 专项练习")[0]
+        intro = (ROOT / "kb/paths/self-test.md").read_text(encoding="utf-8").split("## 专项练习")[0]
         questions = run_json("diagnose", "-n", "5")["questions"]
         self.assertEqual(len(questions), 5)
         for question in questions:

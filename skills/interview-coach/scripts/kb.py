@@ -415,10 +415,10 @@ class KB:
         return cid
 
     def _load(self):
-        core = load_json(self.root / "kb" / "core" / "core.json")
+        core = load_json(self.root / "kb" / "paths" / "core.json")
         self.core_order = [self._add_chapter(s) for s in core["chapters"]]
         for t in TRACKS:
-            tf = self.root / "kb" / "tracks" / t / "track.json"
+            tf = self.root / "kb" / "paths" / f"{t}.json"
             if not tf.exists():
                 self.errors.append(f"缺少方向定义 {tf}")
                 continue

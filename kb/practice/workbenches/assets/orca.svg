@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="564" viewBox="0 0 960 564" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>Orca  /  工作目录与会话如何对应</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb923c"/></marker></defs>
+<rect x="1" y="1" width="958" height="562" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="562" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 480 178 L 480 212 L 242 212 L 242 244" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 480 178 L 480 212 L 718 212 L 718 244" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#ah0)"/>
+<path d="M 242 324 L 242 370" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#ah1)"/>
+<path d="M 718 324 L 718 370" fill="none" stroke="#fb923c" stroke-width="2" marker-end="url(#ah2)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">Orca  /  工作目录与会话如何对应</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">一个工作区可以有多种交互入口。分开工作目录能隔离补丁，但不会自动隔离主机上的其他资源。</text>
+<rect x="28" y="100" width="904" height="78" rx="8" fill="#0f172a"/>
+<rect x="28" y="100" width="904" height="78" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="480.0" y="133.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">桌面工作台  ·  项目与工作区选择</text>
+<text x="480.0" y="155.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">创建或打开 worktree，查看编辑器、终端和 Git 差异</text>
+<rect x="28" y="246" width="428" height="78" rx="8" fill="#0f172a"/>
+<rect x="28" y="246" width="428" height="78" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="242.0" y="279.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">终端会话</text>
+<text x="242.0" y="301.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">后台守护进程持有 PTY，连接 Agent CLI</text>
+<rect x="504" y="246" width="428" height="78" rx="8" fill="#0f172a"/>
+<rect x="504" y="246" width="428" height="78" rx="8" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1.5"/>
+<text x="718.0" y="279.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">结构化聊天</text>
+<text x="718.0" y="301.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">直接连接支持的 Agent，管理对话和工具交互</text>
+<rect x="28" y="372" width="904" height="78" rx="8" fill="#0f172a"/>
+<rect x="28" y="372" width="904" height="78" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="480.0" y="405.9" fill="white" font-size="17" font-weight="600" text-anchor="middle">所选执行主机上的工作目录</text>
+<text x="480.0" y="427.9" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">本机或远端  ·  代码、未提交差异、构建与测试产物</text>
+<rect x="28" y="478" width="904" height="56" rx="8" fill="#0f172a"/>
+<rect x="28" y="478" width="904" height="56" rx="8" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+<text x="480.0" y="510.8" fill="white" font-size="15" font-weight="600" text-anchor="middle">共享资源仍需单独管理  ·  端口、数据库、共享路径和进程权限</text>
+</svg>

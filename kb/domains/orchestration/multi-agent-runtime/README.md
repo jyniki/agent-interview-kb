@@ -3,6 +3,8 @@
 > 预计 180 分钟 · [配套练习](questions.md)
 > 前置：[harness/01 Agent Loop 与 Harness 的边界](../../runtime/loop-and-harness/README.md)、[harness/02 上下文装配、压缩与断点续跑](../../context/context-compaction/README.md)、[harness/04 工具注册、路由、并发与错误恢复](../../tools/tool-orchestration/README.md)、[core/08 多 Agent 系统](../multi-agent/README.md)
 
+[团队应用：DeepSeek Super Agent 的工单与交付](../../../practice/team-agents/super-agent.md)
+
 ## 1 并行分派后的任务归属
 
 多 Agent 运行时要分别跟踪任务、执行尝试和业务操作。一次任务可以重试多次，每次尝试都可能产生费用。如果多次尝试对应同一笔业务写入，就要复用同一个操作键，避免重复生效。

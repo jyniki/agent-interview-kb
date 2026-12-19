@@ -1,5 +1,7 @@
 # Coding Agent 与 Computer-Use Agent
 
+[编程助手：Codex 与 Claude Code](../../../practice/coding-agents/README.md) · [工作台：Orca 与 T3 Code](../../../practice/workbenches/README.md)
+
 > 预计 210 分钟 · [配套练习](questions.md)
 > 前置：[harness/01 Agent Loop 与 Harness 的边界](../../runtime/loop-and-harness/README.md)、[harness/02 上下文装配、压缩与断点续跑](../../context/context-compaction/README.md)、[harness/03 权限、审批与沙箱隔离](../../tools/sandbox-permissions/README.md)
 

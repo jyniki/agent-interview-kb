@@ -1,6 +1,6 @@
 # 基础学习路径
 
-[系统总览](../overview.md) · [入门与进阶](../00-roadmap.md) · [岗位路径](../tracks/README.md)
+[系统总览](../overview.md) · [入门与进阶](README.md) · [岗位路径](README.md#按岗位备考)
 
 完整阅读顺序与学习教练使用的 [core.json](core.json) 一致。已熟悉某项内容时，可按“建议先读”补齐前置知识，或直接做配套题目。
 

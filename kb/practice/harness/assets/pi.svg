@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>pi：宿主、会话与执行循环</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb923c"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah4" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24"/></marker><marker id="ah4s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fbbf24"/></marker></defs>
+<rect x="1" y="1" width="958" height="468" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="468" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 238 133 L 347 133" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 347 175 L 238 175" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 613 133 L 722 133" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 722 175 L 613 175" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 238 348 L 347 348" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-start="url(#ah3s)" marker-end="url(#ah3)"/>
+<path d="M 409 200 L 409 299" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 551 299 L 551 200" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah3)"/>
+<path d="M 827 200 L 827 264" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-start="url(#ah4s)" marker-end="url(#ah4)"/>
+<path d="M 751 200 L 751 232 L 678 232 L 678 401 L 722 401" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-start="url(#ah4s)" marker-end="url(#ah4)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">pi：宿主、会话与执行循环</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">宿主提交指令并消费事件。会话管理器保存分支，循环只处理当前请求所需的上下文。</text>
+<rect x="28" y="106" width="210" height="94" rx="8" fill="#0f172a"/>
+<rect x="28" y="106" width="210" height="94" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="133.0" y="137.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">宿主入口</text>
+<text x="133.0" y="159.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">终端 / SDK / RPC</text>
+<text x="133.0" y="180.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">指令与取消请求</text>
+<rect x="347" y="106" width="266" height="94" rx="8" fill="#0f172a"/>
+<rect x="347" y="106" width="266" height="94" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="480.0" y="137.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">AgentSession</text>
+<text x="480.0" y="159.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">输入队列、扩展</text>
+<text x="480.0" y="180.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">重试与上下文压缩</text>
+<rect x="722" y="106" width="210" height="94" rx="8" fill="#0f172a"/>
+<rect x="722" y="106" width="210" height="94" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="827.0" y="137.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">Agent Loop</text>
+<text x="827.0" y="159.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">准备请求、收集结果</text>
+<text x="827.0" y="180.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">判断是否继续</text>
+<rect x="263.0" y="123.0" width="58.0" height="20" rx="4" fill="#020617"/>
+<text x="292" y="137" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">提交输入</text>
+<rect x="263.0" y="165.0" width="58.0" height="20" rx="4" fill="#020617"/>
+<text x="292" y="179" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">会话事件</text>
+<rect x="638.0" y="123.0" width="58.0" height="20" rx="4" fill="#020617"/>
+<text x="667" y="137" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">启动运行</text>
+<rect x="638.0" y="165.0" width="58.0" height="20" rx="4" fill="#020617"/>
+<text x="667" y="179" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">运行事件</text>
+<rect x="28" y="299" width="210" height="98" rx="8" fill="#0f172a"/>
+<rect x="28" y="299" width="210" height="98" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="133.0" y="332.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">条目树</text>
+<text x="133.0" y="354.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">JSONL 或内存</text>
+<text x="133.0" y="375.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">历史分支仍可保留</text>
+<rect x="347" y="299" width="266" height="98" rx="8" fill="#0f172a"/>
+<rect x="347" y="299" width="266" height="98" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="480.0" y="332.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">SessionManager</text>
+<text x="480.0" y="354.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">选择当前分支</text>
+<text x="480.0" y="375.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">应用摘要与上下文编辑</text>
+<rect x="263.0" y="338.0" width="58.0" height="20" rx="4" fill="#020617"/>
+<text x="292" y="352" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">读写条目</text>
+<rect x="380.0" y="240.0" width="58.0" height="20" rx="4" fill="#020617"/>
+<text x="409" y="254" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">追加记录</text>
+<rect x="516.0" y="240.0" width="70.0" height="20" rx="4" fill="#020617"/>
+<text x="551" y="254" fill="#94a3b8" font-size="12" font-weight="400" text-anchor="middle">重建上下文</text>
+<rect x="722" y="264" width="210" height="68" rx="8" fill="#0f172a"/>
+<rect x="722" y="264" width="210" height="68" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="827.0" y="293.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">模型适配器</text>
+<text x="827.0" y="314.1" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">生成消息与工具调用</text>
+<rect x="722" y="367" width="210" height="68" rx="8" fill="#0f172a"/>
+<rect x="722" y="367" width="210" height="68" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="827.0" y="396.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">工具执行器</text>
+<text x="827.0" y="417.1" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">校验、执行、回填</text>
+</svg>

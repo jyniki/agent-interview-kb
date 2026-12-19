@@ -5,7 +5,8 @@
 | 文件 | 用途 |
 |---|---|
 | `svgkit.py` | 画图用的小工具：组件框、分组框、胶囊条、折线箭头、标签。画图时顺带检查字号和文字是否超框 |
-| `build.py` | 全部配图的源文件，每张图一个函数。`--check` 比对仓库里的 SVG 和生成结果，并报出版面问题，CI 会跑 |
+| `build.py` | 配图入口及通用图源。`--check` 比对仓库里的 SVG 和生成结果，并报出版面问题，CI 会跑 |
+| `*_projects.py` | 各组项目图源，在 `register(fig)` 中按项目文件名注册，构建时自动加载 |
 | `render.sh` | 用本机的 Chrome 把 SVG 渲染成 2 倍 PNG，写到 `/tmp/kb-diagrams/`，用来肉眼检查版面 |
 
 仓库里所有 SVG 都由 `build.py` 生成。改图改函数再生成，不要手改 SVG，否则 `--check` 会报不一致。
@@ -52,7 +53,7 @@
 
 ## 加一张图
 
-1. 在 `build.py` 里加一个函数，用 `@fig("图名", "章节目录")` 注册，例如 `@fig("kv-ranges", "tracks/inference/08-long-context-serving")`；首页的图写 `@fig("图名", "/")`，输出到仓库根目录 `assets/`。
+1. 在 `build.py` 或对应的 `*_projects.py` 里加一个函数，用 `@fig("图名", "章节目录")` 注册，例如 `@fig("kv-ranges", "domains/inference/long-context-serving")`；首页的图写 `@fig("图名", "/")`，输出到仓库根目录 `assets/`。
 2. 运行 `python3 tools/diagrams/build.py 图名`，SVG 写到该目录的 `assets/图名.svg`。有版面问题会直接打出来。
 3. 运行 `tools/diagrams/render.sh 那个 SVG`，打开 PNG 看：文字压线、超框、箭头穿过文字、字太小。改到干净为止。
 4. 在正文里引用，替代文字写一句完整说明。核对图里的每个数字都在正文里出现过。

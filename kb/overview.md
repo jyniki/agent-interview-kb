@@ -29,7 +29,7 @@
 图中只画了一次工具调用。实际执行时，运行时可能多次请求模型，也可能直接返回已有结果。复盘一条轨迹时，按时间顺序核对下面三处记录。
 
 1. **模型实际收到了什么？** 对照原始请求与模型输入，检查指令、证据片段和可用工具。检索器找到了原文，重排或截断仍可能让模型看不到它。
-2. **工具实际执行了什么？** 检查调用标识、目标对象、参数和授权结果，再核对工具响应。遇到写入超时，需要区分调用方没有收到回执和服务端没有执行。可用[恢复实验](first-practice.md#写请求超时后能直接重试吗)比较不同重试策略。
+2. **工具实际执行了什么？** 检查调用标识、目标对象、参数和授权结果，再核对工具响应。遇到写入超时，需要区分调用方没有收到回执和服务端没有执行。可用[恢复实验](paths/self-test.md#写请求超时后能直接重试吗)比较不同重试策略。
 3. **哪些证据足以交付？** 例如，编程助手提交补丁后，需要确认测试针对当前提交运行，且覆盖了要求修复的行为。若只拿到一段成功执行的日志，还要核对实际运行的用例。失败时，依据权限和剩余预算决定补查或停止，并说明未完成项。
 
 [上下文练习](domains/context/prompt-context/questions.md) · [工具调用练习](domains/tools/tool-use-mcp/questions.md) · [执行循环与验收](domains/runtime/loop-and-harness/questions.md)
@@ -44,23 +44,25 @@
 
 发布前按题配对比较新旧版本。净增 3 道正确答案，可能是修复 3 道且没有退步，也可能是修复 20 道同时引入 17 道新错误。逐项复核高风险失败，再检查成本和延迟是否满足要求。
 
-[练习配对比较](first-practice.md#通过率涨了还要看什么) · [从评测到训练](domains/evaluation/eval-training-loop/README.md) · [按岗位深入学习](tracks/README.md)
+[练习配对比较](paths/self-test.md#通过率涨了还要看什么) · [从评测到训练](domains/evaluation/eval-training-loop/README.md) · [按岗位深入学习](paths/README.md#按岗位备考)
 
 ## 技术领域
 
+想看具体实现，可以从[项目索引](practice/README.md)进入，也可以直接比较 [pi 与 DeepSeek Harness](practice/harness/README.md)、[OpenClaw 与 Hermes Agent](practice/personal-agents/README.md)、[Codex 与 Claude Code](practice/coding-agents/README.md)、[Orca 与 T3 Code](practice/workbenches/README.md)、[Hindsight 与 Mem0](practice/memory/README.md)。
+
 | 领域 | 需要解释的机制 | 从这里继续 | 例题入口 |
 |---|---|---|---|
-| 执行 | 谁决定下一步，谁能终止任务 | [工作流与 Agent](domains/runtime/agent-architecture/README.md) · [执行循环](domains/runtime/loop-and-harness/README.md) · [pi](domains/runtime/loop-and-harness/README.md#pi) · [DeepSeek Harness](domains/runtime/loop-and-harness/README.md#deepseek-harness) · [Codex](domains/runtime/loop-and-harness/README.md#codex) · [Claude Code 与 SDK](domains/runtime/loop-and-harness/README.md#claude-code) | [架构选型](domains/runtime/agent-architecture/questions.md) |
+| 执行 | 谁决定下一步，谁能终止任务 | [工作流与 Agent](domains/runtime/agent-architecture/README.md) · [执行循环](domains/runtime/loop-and-harness/README.md) | [架构选型](domains/runtime/agent-architecture/questions.md) |
 | 上下文 | 一轮输入如何构造，哪些状态需要跨轮或跨会话保存 | [输入装配](domains/context/prompt-context/README.md) · [长会话与压缩](domains/context/context-compaction/README.md) · [Skills 渐进加载](domains/tools/tool-use-mcp/README.md#8-agent-skills-与渐进式加载) · [长期记忆](domains/context/memory/README.md) | [输入装配](domains/context/prompt-context/questions.md) |
 | 工具 | 模型的建议如何变成一次可验证的操作 | [函数调用](domains/tools/tool-use-mcp/README.md) · [MCP 服务](domains/tools/tool-use-mcp/README.md#6-mcp) · [代码执行与沙箱](domains/tools/sandbox-permissions/README.md) · [并发调度](domains/tools/tool-orchestration/README.md) | [工具调用](domains/tools/tool-use-mcp/questions.md) |
 | 数据 | 检索、解析和查询分别会丢失哪些信息 | [RAG 架构](domains/data/rag-search/README.md#21-检索架构与控制权) · [金融检索与历史快照](domains/data/rag-search/README.md#47-金融检索与历史快照) · [向量检索](domains/data/embedding-retrieval/README.md) · [版面与表格](domains/data/data-engineering/README.md#21-文档解析与版面理解) · [NL2SQL](domains/data/data-engineering/README.md#22-nl2sql-与数据分析) | [RAG](domains/data/rag-search/questions.md) |
 | 编排 | 任务如何分流、并行与交接 | [意图路由](domains/orchestration/planning-reasoning/README.md#11-意图路由与问题分流) · [任务依赖](domains/orchestration/planning-reasoning/README.md#31-编排与任务依赖) · [多 Agent 协作](domains/orchestration/multi-agent/README.md) · [A2A](domains/orchestration/multi-agent-runtime/README.md#91-a2a-跨服务任务) | [多 Agent](domains/orchestration/multi-agent/questions.md) |
 | 服务 | 哪些结果已经交付，失联后如何核实 | [网关与多供应商](domains/services/gateway-reliability/README.md#45-多供应商的共同故障) · [流式与结构化输出](domains/services/event-protocol/README.md#2-结构化输出何时生效) · [交互协议](domains/services/event-protocol/README.md#3-让界面可以重建) · [持久化任务](domains/services/durable-jobs/README.md) · [Trace](domains/services/tracing-replay/README.md) · [定时任务超时与写回](domains/services/durable-jobs/README.md#2-时间预算从哪里消耗) | [任务恢复](domains/services/durable-jobs/questions.md) |
 | 治理 | 谁能授权、谁能接管、什么时间还来得及暂停 | [指令与数据隔离](domains/governance/safety-reliability/README.md#3-prompt-注入与间接注入) · [身份与委托](domains/governance/safety-reliability/README.md#委托的主体对象与期限) · [人工监督](domains/governance/safety-reliability/README.md#44-人工监督的时间窗口) | [权限与安全](domains/governance/safety-reliability/questions.md) |
-| 评测 | 怎样区分真实改善与抽样波动 | [任务与指标](domains/evaluation/evaluation/README.md) · [评测设计](domains/evaluation/eval-design/README.md#从验收条件到发布判断) · [提示优化与版本选择](domains/evaluation/eval-training-loop/README.md#提示优化与候选版本选择) · [更多评测方法](tracks/evaluation/README.md) | [评测设计](domains/evaluation/eval-design/questions.md) |
+| 评测 | 怎样区分真实改善与抽样波动 | [任务与指标](domains/evaluation/evaluation/README.md) · [评测设计](domains/evaluation/eval-design/README.md#从验收条件到发布判断) · [提示优化与版本选择](domains/evaluation/eval-training-loop/README.md#提示优化与候选版本选择) · [更多评测方法](paths/evaluation.md) | [评测设计](domains/evaluation/eval-design/questions.md) |
 | 模型基础 | token 在哪里产生，计算和访存如何限制速度 | [Transformer](domains/foundations/llm-foundations/README.md) · [GPU 性能](domains/foundations/gpu-performance/README.md) | [Transformer](domains/foundations/llm-foundations/questions.md) |
-| 训练 | 怎样让行为反馈成为可学习的信号 | [监督与偏好](domains/training/post-training-basics/README.md) · [强化学习](domains/training/rl-basics/README.md) · [搜索策略的训练](domains/training/agentic-rl/README.md#搜索策略的训练与验证) · [环境重置](domains/training/environments/README.md#可重置的训练与评测环境) · [训练系统](tracks/training/README.md) | [Agentic RL](domains/training/agentic-rl/questions.md) |
-| 推理 | 模型吞吐怎样影响端到端成本 | [部署与成功成本](domains/inference/agent-serving/README.md#部署成本与每次成功的代价) · [显存与调度](tracks/inference/README.md) | [显存估算](domains/inference/kv-cache-memory/questions.md) |
+| 训练 | 怎样让行为反馈成为可学习的信号 | [监督与偏好](domains/training/post-training-basics/README.md) · [强化学习](domains/training/rl-basics/README.md) · [搜索策略的训练](domains/training/agentic-rl/README.md#搜索策略的训练与验证) · [环境重置](domains/training/environments/README.md#可重置的训练与评测环境) · [训练系统](paths/training.md) | [Agentic RL](domains/training/agentic-rl/questions.md) |
+| 推理 | 模型吞吐怎样影响端到端成本 | [部署与成功成本](domains/inference/agent-serving/README.md#部署成本与每次成功的代价) · [显存与调度](paths/inference.md) | [显存估算](domains/inference/kv-cache-memory/questions.md) |
 | 应用 | 不同工作负载如何选择状态模型和验收证据 | [设计方法](domains/applications/system-design/README.md) · [编程与界面操作](domains/applications/coding-agent/README.md) · [研究助手](design/03-deep-research/README.md) · [个人助理](design/06-on-device-assistant/README.md) · [团队主动型助手](design/09-team-assistant/README.md) | [编程助手](domains/applications/coding-agent/questions.md) |
 
 查论文方法和实验条件可读[论文精读](papers/README.md)。练习实现可以从[编程题](coding/README.md)开始。需要把自己的工程选择讲清楚时，按[项目追问](method/project-chains.md)逐项补齐可观察的证据。
