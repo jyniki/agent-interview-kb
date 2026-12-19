@@ -1,7 +1,7 @@
 # 设计题：Deep Research 研究助手
 
 > 设计题 · harness、evaluation · 限时 45 分钟 · 追问题：[questions.md](questions.md)
-> 前置：[检索增强生成与搜索](../../domains/data/rag-search/README.md)、[core/08 多 Agent 系统](../../domains/orchestration/multi-agent/README.md)、[harness/02 上下文装配、压缩与断点续跑](../../domains/context/context-compaction/README.md)、[core/13 系统设计方法](../../domains/applications/system-design/README.md)
+> 前置：[检索增强生成与搜索](../../domains/data/rag-search/README.md)、[多 Agent 系统](../../domains/orchestration/multi-agent/README.md)、[上下文装配、压缩与断点续跑](../../domains/context/context-compaction/README.md)、[系统设计方法](../../domains/applications/system-design/README.md)
 
 ## 1 题面
 
@@ -16,7 +16,7 @@
 | 单任务多长 | 决定在途数和排队 | 5 到 20 分钟，均值按 12 分钟算 |
 | 派几个子 Agent | 决定并发子 Agent 数和延迟上界 | 容量估算按每任务 5 个，延迟比较一批派出与两批串行派出（3 个 + 2 个） |
 | 能接受多久 | 决定同步还是异步 | 异步任务，20 分钟内交付已核实的结果。未完成时给出阶段报告、缺项与进度 |
-| 来源范围 | 决定检索工具 | 公开网页加内部文档库；内部文档按用户权限过滤，做法同 [01 企业知识库问答](../01-enterprise-kb-qa/README.md) |
+| 来源范围 | 决定检索工具 | 公开网页加内部文档库；内部文档按用户权限过滤，做法同 [企业知识库问答](../01-enterprise-kb-qa/README.md) |
 | 答错的代价 | 决定核查强度 | 报告会被拿去做决策引用；编造数字或引用对不上代价高 |
 | 交付形式 | 决定输出结构 | 结论、分节论证、每句话的引用、未解决的分歧、查不到的项 |
 | 预算 | 决定档位和截断 | 单任务成本上限按复杂度分档，最贵一档不超过均值的三倍 |
@@ -40,13 +40,23 @@ MAIN_CALLS, CITE_CALLS = 6, 10  # 主 Agent 各轮合计 6 次调用；引用阶
 
 lam_pk = TASKS * BUSY_SHARE / (BUSY_H * 3600) * PEAK    # 峰值到达率，任务/秒
 L = lam_pk * W                                          # Little 定律：在途任务数
-L99 = L + 2.33 * math.sqrt(L)                           # M/G/∞ 在途数的 p99
+# 在独立泊松到达、稳态且不受并发上限约束时，计算在途需求的整数分位数。
+def poisson_p99(mean):
+    mass = cdf = math.exp(-mean)
+    for k in range(1, 1000):
+        if cdf >= 0.99:
+            return k - 1
+        mass *= mean / k
+        cdf += mass
+    raise ValueError("本例只处理小规模并发")
+
+L99 = poisson_p99(L)
 calls = K * STEPS + MAIN_CALLS + CITE_CALLS             # 每任务调用次数
 rate = lam_pk * calls                                   # 峰值模型调用率
 sub_slots = lam_pk * K * STEPS * (CALL_S + TOOL_S)      # 平均并发子 Agent 数
 
 assert round(lam_pk, 4) == 0.1778 and round(lam_pk * 3600) == 640   # 峰值 640 任务/小时
-assert L == 128.0 and round(L99) == 154
+assert L == 128.0 and L99 == 155
 assert calls == 91 and round(rate, 2) == 16.18 and round(rate * 60) == 971
 assert round(rate * CALL_S) == 194          # 模型侧在途调用
 assert round(sub_slots) == 213              # 平均并发子 Agent
@@ -92,7 +102,7 @@ assert abs(0.8 * W / (2 * 0.2) - 1440) < 1e-9
 | 量 | 值 | 推出什么 |
 |---|---|---|
 | 峰值到达率 | 640 任务/小时（0.178/秒） | 一天 2,000 个任务的峰均比不是 1。按日均配容量，高峰时排队会爆 |
-| 在途任务 | 128（p99 约 154） | 按无限槽位模型近似在途数分布，初始设 160 个槽位 |
+| 在途任务 | 均值 128，P99 为 155 | 初始设 160 个槽位，用突发流量回放验证等待时间 |
 | 并发子 Agent | 均值 213，固定 128 个任务同时派满时为 640 | 子 Agent 池按 250 配，超出部分排队；另设总并发上限 |
 | 峰值模型调用 | 16.2 次/秒，约 970 RPM | 对上模型的 RPM 配额，这是硬上限 |
 | 模型侧在途调用 | 约 194 | 自建推理的并发槽位不能低于它；留出排队余量后按 250 配 |
@@ -108,7 +118,7 @@ Little 定律给出平均在途任务数 128。若恰好有 128 个任务同时�
 
 ### 3.2 成本：每任务 token 与金额
 
-单价用示例值：输入 $3、输出 $15 每百万 token（假设）。缓存写入按 1.25 倍、读取按多数模型的 0.1 倍（部分新模型更低，倍数和查阅日期见 [core/13 第 3.2 节](../../domains/applications/system-design/README.md#32-成本按调用拆缓存有盈亏点)）。token 数按假设值算；换用分词器不同的模型时，同样的文本 token 数会变（Anthropic 说 Claude 4.7 及以后的模型约多 30%），要重测后再代入。
+单价用示例值：输入 $3、输出 $15 每百万 token（假设）。缓存写入按 1.25 倍、读取按多数模型的 0.1 倍（部分新模型更低，倍数和查阅日期见 [成本：按调用拆，缓存有盈亏点](../../domains/applications/system-design/README.md#32-成本按调用拆缓存有盈亏点)）。token 数按假设值算；换用分词器不同的模型时，同样的文本 token 数会变（Anthropic 说 Claude 4.7 及以后的模型约多 30%），要重测后再代入。
 
 ```python
 TASKS = 2000
@@ -284,7 +294,7 @@ assert np.percentile(slow.sum(1), 90) > 1.2 * np.percentile(single, 90)
 | 一个慢的子 Agent 卡住整批 | 子任务设超时，到点用部分结果 | 部分结果要在报告里注明 |
 | 长尾任务吃预算 | 按复杂度分档的预算调度 | 要维护分档规则和评测拐点 |
 
-Anthropic 公开的研究系统是“主 Agent 规划、派并行子 Agent、最后由引用 Agent 配出处”的结构，按复杂度分配投入：简单事实查询 1 个 Agent、3 到 10 次工具调用；直接比较 2 到 4 个子 Agent、每个 10 到 15 次；复杂研究 10 个以上。它同时报告主 Agent 一次派 3 到 5 个子 Agent、每个子 Agent 并发调 3 个以上工具。见 [core/07 第 8 节](../../domains/data/rag-search/README.md#8-deep-research)。这说明“派几个子 Agent”本身就是计划的一部分，不是固定配置。
+Anthropic 公开的研究系统是“主 Agent 规划、派并行子 Agent、最后由引用 Agent 配出处”的结构，按复杂度分配投入：简单事实查询 1 个 Agent、3 到 10 次工具调用；直接比较 2 到 4 个子 Agent、每个 10 到 15 次；复杂研究 10 个以上。它同时报告主 Agent 一次派 3 到 5 个子 Agent、每个子 Agent 并发调 3 个以上工具。见 [Deep Research](../../domains/data/rag-search/README.md#8-deep-research)。这说明“派几个子 Agent”本身就是计划的一部分，不是固定配置。
 
 ## 5 深挖
 
@@ -523,9 +533,9 @@ assert assess(citations, 'delivered') == 1
 | 配额耗尽（429） | 上游 429 比例上升；retry-after 变长 | 所有任务一起变慢 | 网关层按模型组监控 429 和剩余配额 | 降级到备用模型组；低档任务排队；把引用核查延后到非高峰 |
 | 来源全部失效 | 抓取成功率低于阈值 | 覆盖表大面积为空 | 抓取失败率监控 | 换检索源；报告标“来源不可达”；不静默降级为参数知识 |
 | 状态不一致 | 任务重启后计划、笔记、覆盖表对不上 | 重复抓取、重复扣预算 | 每个阶段产物有版本号和任务 ID；启动时校验 | 以存储为准回滚到最近一致点；幂等键防重复计费 |
-| 提示注入 | 网页里出现“忽略以上指令”类文本 | 被诱导调用越权工具或编造结论 | 输入侧过滤 + 输出侧异常引用检测 | 研究 Agent 只给只读工具；外部内容一律当数据；见 [core/10](../../domains/governance/safety-reliability/README.md) |
+| 提示注入 | 网页里出现“忽略以上指令”类文本 | 被诱导调用越权工具或编造结论 | 输入侧过滤 + 输出侧异常引用检测 | 研究 Agent 只给只读工具；外部内容一律当数据；见 [安全与可靠性](../../domains/governance/safety-reliability/README.md) |
 
-失败里的依赖超时、级联失败、重试只放一层的通用做法见 [harness/05](../../domains/services/gateway-reliability/README.md)，多 Agent 的失败分类（MAST）见 [core/08 第 5.2 节](../../domains/orchestration/multi-agent/README.md#52-mast-失败分类)。
+失败里的依赖超时、级联失败、重试只放一层的通用做法见 [模型网关](../../domains/services/gateway-reliability/README.md)，多 Agent 的失败分类（MAST）见 [MAST 失败分类](../../domains/orchestration/multi-agent/README.md#52-mast-失败分类)。
 
 ## 7 演进路线 V0 → V1 → V2
 
@@ -543,7 +553,7 @@ assert assess(citations, 'delivered') == 1
 
 ## 8 评测与上线
 
-**离线评测集**（方法见 [evaluation/01](../../domains/evaluation/eval-design/README.md)）分两类：
+**离线评测集**（方法见 [评测设计](../../domains/evaluation/eval-design/README.md)）分两类：
 
 - **有短答案的题**：难找、好验证的事实题，用于测检索的坚持程度，判法类似 BrowseComp。
 - **开放报告题**：按真实请求分层采样，每题写一份要点清单（必须覆盖的论点和关键事实）。DeepResearch Bench 用 100 道博士级题、覆盖 22 个领域，按参考报告打分，是可借鉴的形状。
@@ -574,7 +584,7 @@ DeepResearch Bench 的两个框架值得借鉴：RACE 用参考报告 + 任务�
 
 ## 9 变更设计条件
 
-- **为什么不直接用一个长上下文模型把所有网页塞进去？** 网页数量不定，装不下；上下文越长，中间的信息利用越差；成本随步数近似平方增长。见 [core/07 第 9.1 节](../../domains/data/rag-search/README.md#91-上下文排布lost-in-the-middle)。
+- **为什么不直接用一个长上下文模型把所有网页塞进去？** 网页数量不定，装不下；上下文越长，中间的信息利用越差；成本随步数近似平方增长。见 [上下文排布：Lost in the Middle](../../domains/data/rag-search/README.md#91-上下文排布lost-in-the-middle)。
 - **子 Agent 搜到的结论互相矛盾怎么办？** 主 Agent 再派一次针对冲突点的查询，优先权威来源；还矛盾就按冲突阈值停，在报告里写出分歧和各自来源。
 - **估计排队时间。** 本例 140 个槽位、负载率约 0.914 时，M/M/c 的平均等待约 12.7 秒。增加到 150 个槽位后约 1.2 秒。即使共用一条队列，也应按实际服务槽位数建模。
 - **搜索结果里有注入指令怎么办？** 网页内容当数据不当指令；研究 Agent 只给只读工具，没有对外发送和写操作。

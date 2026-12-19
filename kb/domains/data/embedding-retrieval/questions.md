@@ -1,6 +1,6 @@
 # 题目：Embedding 与向量检索基础
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。
+> 对应知识章：[向量检索](README.md)。先闭卷作答，再看答案。
 
 ## core-emb-001 双塔检索模型为什么用 InfoNCE 训练，批内负例为什么几乎不花额外计算
 - level: 1

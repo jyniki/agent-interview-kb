@@ -1,6 +1,6 @@
 # 题目：后训练入门：SFT 与偏好优化
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。
+> 对应知识章：[后训练基础](README.md)。先闭卷作答，再看答案。
 
 ## core-post-001 SFT 的 loss 应该算在哪些 token 上
 - level: 1
@@ -141,11 +141,11 @@
 - DPO 不需要训练时采样，不需要奖励模型和价值模型。
 - 离线 DPO 的监督来自已有偏好对。未覆盖的回答缺少直接约束，需用当前策略的输出检查泛化。
 - 采用独立奖励模型和参考策略的 PPO 通常需维护四种模型角色。规则奖励可省去奖励模型，价值头也可共享主干。
-- 折中：用当前策略反复采样、打分、重组偏好对，再跑 DPO（在线或迭代 DPO），见 [training/02](../preference-optimization/README.md)。
+- 折中：用当前策略反复采样、打分、重组偏好对，再跑 DPO（在线或迭代 DPO），见 [DPO 及其变体](../preference-optimization/README.md)。
 - [正文 · PPO 式 RLHF 与 DPO](README.md#102-ppo-式-rlhf-与-dpo)
 
 **追问链**：
-1. 如果任务有可验证的奖励（如代码测试），倾向哪种？→ 倾向在线 RL：奖励可以实时算，不需要人工偏好对。GRPO 这类方法省掉价值模型，见 [training/03](../grpo-family/README.md)。
+1. 如果任务有可验证的奖励（如代码测试），倾向哪种？→ 倾向在线 RL：奖励可以实时算，不需要人工偏好对。GRPO 这类方法省掉价值模型，见 [GRPO 及其变体](../grpo-family/README.md)。
 2. DPO 训练时 chosen 的对数概率也在下降，正常吗？→ 常见现象。loss 只要求两者的差拉开，不保证 chosen 本身上升。Pal 等（arXiv 2402.13228，2024-02）从理论上说明了这一点，并观察到在 chosen 和 rejected 编辑距离小的数据上更明显，提出了 DPO-Positive。要监控，严重时会伤到生成质量。
 
 **易错点**：

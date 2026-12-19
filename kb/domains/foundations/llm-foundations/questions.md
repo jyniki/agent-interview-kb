@@ -1,6 +1,6 @@
 # 题目：LLM 与 Transformer 基础
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。
+> 对应知识章：[Transformer 基础](README.md)。先闭卷作答，再看答案。
 
 ## core-llm-001 BPE 分词是怎么工作的，词表大小怎么取舍
 - level: 1
@@ -239,7 +239,7 @@
 - 2N：每个参数每 token 一次乘加记 2 FLOPs；输入嵌入是查表不算，输出头要算。
 - 注意力打分和加权每 token 约 4·L·d·T，8K 位置上约 4.3 GFLOPs，占前向约 22%（推导）。
 - 训练约 6N 每 token（反向约前向 2 倍），总算力 C ≈ 6ND。
-- [正文 · Llama 3 8B 走一遍](README.md#9-数值例子llama-3-8b-走一遍)
+- [正文 · 从 Llama 3 8B 的配置推算参数量和计算量](README.md#9-从-llama-3-8b-的配置推算参数量和计算量)
 
 **追问链**：
 1. d_ff = 14336 怎么来的？→ 4d 取 2/3（三个矩阵和两矩阵 FFN 参数对齐），乘 ffn_dim_multiplier 1.3，再向上取整到 1024 的倍数。

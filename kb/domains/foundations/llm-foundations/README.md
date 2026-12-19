@@ -2,7 +2,7 @@
 
 > 预计 275 分钟 · [配套练习](questions.md)
 > 前置：无。这是通用层的第一章。
-> 后续：[11 后训练入门](../../training/post-training-basics/README.md)、[inference/01 KV Cache 与显存估算](../../inference/kv-cache-memory/README.md)
+> 后续：[后训练入门](../../training/post-training-basics/README.md)、[KV Cache 与显存估算](../../inference/kv-cache-memory/README.md)
 
 ## 1 从输入文本到下一个 token
 
@@ -195,7 +195,7 @@ assert len("attention".encode("utf-8")) == len("attention")
 ### 2.6 和 Agent 的关系
 
 - 计费、上下文预算、截断都按 token 算，不按字数算。同一段中文在不同模型上的 token 数可以差很多，预算要用目标模型的 tokenizer 实测。
-- 对话模板里的特殊 token（角色分隔、工具调用起止）是模型和推理框架之间的协议。模板拼错，模型会把工具结果当成用户输入，或者不停输出。SFT 的 chat template 和 loss mask 见 [11 后训练入门第 3 节](../../training/post-training-basics/README.md#3-sftchat-templateloss-mask-与-packing)。
+- 对话模板里的特殊 token（角色分隔、工具调用起止）是模型和推理框架之间的协议。模板拼错，模型会把工具结果当成用户输入，或者不停输出。SFT 的 chat template 和 loss mask 见 [对话模板、损失掩码和样本拼接](../../training/post-training-basics/README.md#3-sftchat-templateloss-mask-与-packing)。
 - 字符串拼接后再分词，和分别分词再拼接，结果可能不同（上面代码里 `low` 作为整词和作为 `lowest` 前缀切法不同）。按 token 截断工具结果再解码，可能在多字节字符中间截断，产生乱码。
 
 ## 3 Self-Attention 与 KV 头的演进
@@ -254,7 +254,7 @@ s_ij = q_i · k_j / √d_k    若 j ≤ i
 s_ij = −∞                   若 j > i          → exp(−∞) = 0，a_ij = 0
 ```
 
-这样训练时一次前向就能并行算出所有位置的预测，每个位置都不会偷看答案。推理时它带来一个重要性质：历史位置的 K、V 不会因为后面追加 token 而改变，所以能缓存。完整推导见 [inference/01 第 2.1 节](../../inference/kv-cache-memory/README.md#21-从注意力出发为什么缓存-kv不缓存-q)。
+这样训练时一次前向就能并行算出所有位置的预测，每个位置都不会偷看答案。推理时它带来一个重要性质：历史位置的 K、V 不会因为后面追加 token 而改变，所以能缓存。完整推导见 [从注意力出发：为什么缓存 K、V，不缓存 Q](../../inference/kv-cache-memory/README.md#21-从注意力出发为什么缓存-kv不缓存-q)。
 
 不带 mask、不带位置编码的注意力是置换等变的：打乱输入顺序，输出跟着同样打乱，每个位置的值不变。所以注意力本身不知道顺序，要另外注入位置信息（第 4 节）。
 
@@ -271,7 +271,7 @@ MultiHead(X) = Concat(head_1, ..., head_h) · W_O      (T, d)
 
 ### 3.5 MHA、MQA、GQA：参数和 KV 对比
 
-解码时每一步都要读出所有历史 token 的 K 和 V，瓶颈常常在显存带宽，而不是算力（推导见 [inference/01 第 2.3 节](../../inference/kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)）。于是出现了减少 KV 头数的方案：查询仍是 n_h 个头，K、V 只有 n_kv 个头，每 n_h/n_kv 个查询头共享一组 K、V。
+解码时每一步都要读出所有历史 token 的 K 和 V，瓶颈常常在显存带宽，而不是算力（推导见 [每步读写多少字节：为什么 Decode 受带宽限制](../../inference/kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)）。于是出现了减少 KV 头数的方案：查询仍是 n_h 个头，K、V 只有 n_kv 个头，每 n_h/n_kv 个查询头共享一组 K、V。
 
 每层的参数和每 token 每层缓存的元素数（d_h = d/n_h）：
 
@@ -292,7 +292,7 @@ Llama 3 8B 是 n_h = 32、n_kv = 8，每层注意力参数是 2.5d²，KV 是 MH
 
 两个可以核对的数字：GQA 论文提出可以用原预训练算力的 5% 把已有的 MHA 模型继续训练（uptraining）成 MQA 或 GQA；DeepSeek-V2 报告和 DeepSeek 67B 相比 KV Cache 减少 93.3%。Llama 3 的 8B、70B、405B 都用 GQA，KV 头数都是 8。
 
-MQA、GQA 减少的主要是 KV 的显存和读取带宽，注意力打分的计算量不变：每个查询头仍要和全部历史的 K 做点积。MLA 的吸收技巧、GQA 的 KV 头复制和上训练的均值池化，见 [inference/01 第 4 节](../../inference/kv-cache-memory/README.md#4-mqa--gqa--mla-对-kv-的影响)。
+MQA、GQA 减少的主要是 KV 的显存和读取带宽，注意力打分的计算量不变：每个查询头仍要和全部历史的 K 做点积。MLA 的吸收技巧、GQA 的 KV 头复制和上训练的均值池化，见 [MQA / GQA / MLA 对 KV 的影响](../../inference/kv-cache-memory/README.md#4-mqa--gqa--mla-对-kv-的影响)。
 
 ### 3.6 实现：缩放、因果 mask 和 GQA
 
@@ -427,7 +427,7 @@ Gated DeltaNet：     S_t = S_{t−1} · α_t (I − β_t k_t k_tᵀ) + β_t v_t
 
 - **为什么要留全注意力层。** MiniMax-01 第 2.2.2 节说纯 lightning attention 的检索能力有限，所以每 8 层换一个 softmax 层。Kimi Linear 第 5.2 节 Table 1 消融了比例：3:1 的验证困惑度最低，7:1 训练困惑度相当、验证更差。
 - **位置信息放在哪里。** Kimi Linear 的 MLA 层全部不用位置编码，论文第 4 节说 KDA 层是“主要的位置感知算子”。
-- **KV 只看全注意力层。** 线性层每层的状态大小固定，不随 T 增长；只有全注意力层的 KV 随 T 增长。长度足够长时，KV 约等于“全注意力层占比 × 同结构全注意力模型的 KV”。Kimi Linear 摘要报告 KV Cache 最多减少 75%，正好是 3:1 时去掉的那 3/4；1M 上下文的 Decode 吞吐最多是全 MLA 的 6 倍。推理侧的账见 [inference/08 第 4.4 节](../../inference/long-context-serving/README.md#44-混合线性注意力只有全注意力层的-kv-随长度增长)。
+- **KV 只看全注意力层。** 线性层每层的状态大小固定，不随 T 增长；只有全注意力层的 KV 随 T 增长。长度足够长时，KV 约等于“全注意力层占比 × 同结构全注意力模型的 KV”。Kimi Linear 摘要报告 KV Cache 最多减少 75%，正好是 3:1 时去掉的那 3/4；1M 上下文的 Decode 吞吐最多是全 MLA 的 6 倍。推理侧的账见 [混合线性注意力：只有全注意力层的 KV 随长度增长](../../inference/long-context-serving/README.md#44-混合线性注意力只有全注意力层的-kv-随长度增长)。
 
 **稀疏注意力：不改状态，只少算。** DeepSeek-V3.2（DeepSeek-AI，arXiv 2512.02556，2025-12）走的是另一条路。第 2.1 节的 DeepSeek Sparse Attention（DSA）由两部分组成：
 
@@ -634,7 +634,7 @@ ALiBi 走的是另一条路：不旋转，直接在打分上加 −m·(i − j)�
 
 ### 4.5 三个长度
 
-训练时使用的序列长度、位置编码外推后能接受的长度、完成某项任务时能有效利用的长度，各自回答不同的问题。假设模型支持 128K，先固定问题和证据，把同一段证据依次移到开头、中间和结尾，再改变总长度。比较各位置的答对率，才能判断上下文变长和证据位置各自影响了多少。多跳任务还要分别移动不同证据，见 [03 章的 Lost in the Middle](../../context/prompt-context/README.md)。
+训练时使用的序列长度、位置编码外推后能接受的长度、完成某项任务时能有效利用的长度，各自回答不同的问题。假设模型支持 128K，先固定问题和证据，把同一段证据依次移到开头、中间和结尾，再改变总长度。比较各位置的答对率，才能判断上下文变长和证据位置各自影响了多少。多跳任务还要分别移动不同证据，见 [的 Lost in the Middle](../../context/prompt-context/README.md)。
 
 ### 4.6 实现：RoPE、PI、NTK、YaRN、ALiBi
 
@@ -893,7 +893,7 @@ C ≈ 6 · N · D          D 是训练 token 数
 
 Kaplan 用 C ≈ 6NBS（B 是批大小，S 是步数，BS 就是 D）。Chinchilla 论文附录 F 按每个操作精确计数，和 6ND 的比值在 0.99 到 1.10 之间，论文结论是差别很小、不影响分析。
 
-**推理和训练的区别**：推理只有前向。Prefill T 个 token 约 2N·T 加注意力项；Decode 每步 2N 加注意力项，但每步要读一遍全部权重和 KV，瓶颈在带宽，见 [inference/01 第 2.2 节](../../inference/kv-cache-memory/README.md#22-每步的计算量有缓存和没缓存)。
+**推理和训练的区别**：推理只有前向。Prefill T 个 token 约 2N·T 加注意力项；Decode 每步 2N 加注意力项，但每步要读一遍全部权重和 KV，瓶颈在带宽，见 [每步的计算量：有缓存和没缓存](../../inference/kv-cache-memory/README.md#22-每步的计算量有缓存和没缓存)。
 
 ### 5.7 实现：从 config 数参数量，和官方数字对上
 
@@ -1144,7 +1144,23 @@ flowchart LR
 loss = −(1/T) Σ_t log p_θ(x_t | x_<t)
 ```
 
-因果 mask 让一次前向同时得到所有位置的预测，T 个位置的 loss 一起算。对话数据做 SFT 时，通常只在助手回复上算 loss，系统提示和用户输入被 mask 掉（Llama 3 技术报告 4.1.3 节：在目标 token 上用标准交叉熵，mask 掉 prompt token 的 loss）。细节见 [11 后训练入门第 3 节](../../training/post-training-basics/README.md#3-sftchat-templateloss-mask-与-packing)。
+因果 mask 让一次前向同时得到所有位置的预测，T 个位置的 loss 一起算。对话数据做 SFT 时，通常只在助手回复上算 loss，系统提示和用户输入被 mask 掉（Llama 3 技术报告 4.1.3 节：在目标 token 上用标准交叉熵，mask 掉 prompt token 的 loss）。细节见 [对话模板、损失掩码和样本拼接](../../training/post-training-basics/README.md#3-sftchat-templateloss-mask-与-packing)。
+
+#### 从损失到参数更新
+
+对一个有效位置，记输出分数为 $z$，正确类别为 $y$。交叉熵可以改写成 $L=\log\sum_j e^{z_j}-z_y$。对第 $i$ 个分数求导，第一项给出 softmax 概率 $p_i$，第二项只在 $i=y$ 时贡献 $-1$。因此梯度是 $p_i-\mathbf{1}[i=y]$。同一位置各类的梯度之和为零，这与所有分数同时平移不改变概率相符。
+
+若输出层为 $z=Wh$，第 $i$ 行权重的梯度就是 $(p_i-\mathbf{1}[i=y])h^T$。对 $N$ 个有效位置的平均损失，先把这些外积求和再除以 $N$。这里的分母决定了每个 token 的贡献。把两个微批次各自的平均梯度再平均，只有在有效位置数相同等条件下才与合批等价。
+
+```python
+# 两个微批次在同一个参数分量上的梯度，忽略填充位置。
+a, b = [1.0], [-1.0, -1.0, -1.0]
+naive = (sum(a) / len(a) + sum(b) / len(b)) / 2
+pooled = (sum(a) + sum(b)) / (len(a) + len(b))
+assert naive == 0.0 and pooled == -0.5
+```
+
+如果目标是让每条序列具有相同权重，先按序列求平均反而可能符合目标。复现时要写清掩码、归一化单位和并行归约方式。梯度确定后，优化器才根据学习率和历史状态计算参数更新；[训练系统](../../training/training-systems/README.md)进一步说明这些状态的显存开销。
 
 ### 8.2 Kaplan：loss 随规模呈幂律下降
 
@@ -1248,9 +1264,9 @@ r2 = optimum(1e25)[1] / optimum(1e25)[0]
 assert 1.4e12 / 70e9 == 20 and r2 > r1
 ```
 
-## 9 数值例子：Llama 3 8B 走一遍
+## 9 从 Llama 3 8B 的配置推算参数量和计算量
 
-用技术报告 Table 3 和 config.json 里的一组数字，把本章的公式全部代一遍。可以手算，也可以运行下面的代码核对。
+先用技术报告表 3 和 `config.json` 核对层数、隐藏维度和注意力头配置。参数量统计中，输入嵌入和输出投影是否共享权重会直接改变总数。
 
 | 量 | 值 | 来源 |
 |---|---|---|
@@ -1325,7 +1341,7 @@ assert round(6 * N * 20 * N / 1e21, 1) == 7.7
 print(f"前向 {f_linear/1e9:.1f} GFLOPs/token，Prefill 8K {prefill/1e12:.0f} TFLOPs，KV {kv//1024} KiB/token")
 ```
 
-## 10 工程细节与常见坑
+## 10 定位批量推理与单条推理的输出差异
 
 同一条输入单独生成和成批生成时，若输出不一致，可以沿着输入 ID、位置编号、注意力可见范围、输出分数和采样选择逐段比较。先找第一个分歧点，避免把模板错误归因于解码随机性。
 
@@ -1399,7 +1415,7 @@ print(f"前向 {f_linear/1e9:.1f} GFLOPs/token，Prefill 8K {prefill/1e12:.0f} T
 - 排查：同一请求在空闲时和高负载时各跑多次，比较第一次分叉的位置。
 - 处理：Agent 记录完整轨迹并回放工具结果；确实需要逐位确定时，用批不变的内核，接受性能代价。
 
-## 11 对比与取舍
+## 11 分词、网络结构与解码策略的选择
 
 ### 11.1 分词方案
 
@@ -1416,7 +1432,7 @@ print(f"前向 {f_linear/1e9:.1f} GFLOPs/token，Prefill 8K {prefill/1e12:.0f} T
 | MHA | 4d² | 2d | 老模型；新模型基本不选 |
 | GQA | (2 + 2n_kv/n_h)·d² | 2·n_kv·d_h | 默认选择，生态和 kernel 支持最好 |
 | MQA | ≈ 2d² | 2·d_h | 极端看重 Decode 速度，能接受质量风险 |
-| MLA | 见 [inference/01 第 4.3 节](../../inference/kv-cache-memory/README.md#43-mla缓存潜向量用吸收避免展开) | 潜向量 + 解耦 RoPE 键 | 长上下文、大并发，引擎要有 MLA kernel |
+| MLA | 见 [MLA：缓存潜向量，用吸收避免展开](../../inference/kv-cache-memory/README.md#43-mla缓存潜向量用吸收避免展开) | 潜向量 + 解耦 RoPE 键 | 长上下文、大并发，引擎要有 MLA kernel |
 | 线性注意力（单独用） | Q、K、V、O 投影，外加门控和 β 的小投影 | 0；每层一个固定大小的状态 d_v × d_k（每头） | 很少单独用：精确检索弱 |
 | 混合线性层（Qwen3-Next、Kimi Linear、MiniMax-01） | 按层混合，见第 3.8 节 | 只有全注意力层随 T 增长，长序列时约为占比 × 全注意力 | 超长上下文、高并发；引擎要支持状态缓存 |
 | 稀疏注意力（DSA） | 主注意力不变，另加小索引器 | 与底座相同（DSA 建在 MLA 上），不省显存 | 长上下文下省计算和读取量；需要专门训练索引器 |

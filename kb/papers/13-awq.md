@@ -3,7 +3,7 @@
 > 论文：AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration（v6 PDF 标题为 “…for On-Device LLM Compression and Acceleration”）
 > 作者：Ji Lin、Jiaming Tang（两人为算法共同负责人）、Haotian Tang、Shang Yang（系统共同负责人）、Wei-Ming Chen、Wei-Chen Wang、Guangxuan Xiao、Xingyu Dang、Chuang Gan、Song Han（MIT、上海交大、NVIDIA 等）
 > arXiv：[2306.00978](https://arxiv.org/abs/2306.00978)，v1 2023-06-01（采用 v6，2026-04-25，MLSys 2024 版）
-> 相关章节：[inference/04 量化](../domains/inference/quantization/README.md#5-ptqgptq-与-awq)、[inference/06 端侧推理](../domains/inference/on-device/README.md)
+> 相关章节：[量化](../domains/inference/quantization/README.md#5-ptqgptq-与-awq)、[端侧推理](../domains/inference/on-device/README.md)
 
 ## 1 低位量化如何保留关键通道的精度
 
@@ -124,7 +124,7 @@ E[(Σ_j e_j x_j / s_j)²] = Σ_组 (Δ'_组² / 12) · Σ_{j∈组} E[x_j²] / s
 
 ### 2.4 TinyChat：把省下的显存变成速度（第 4 节）
 
-**为什么只量化权重能加速端侧生成**（4.1 节、图 3，batch 为 1，FasterTransformer 的 FP16 实现）。4.1 节正文写的是 LLaMA-7B，图 3 标题写的是 Llama-2-7B，原文前后不一。推导在 [inference/04 第 4.2 节](../domains/inference/quantization/README.md#42-用算术强度推一遍) 和 [inference/06 第 2.2 节](../domains/inference/on-device/README.md#22-延迟decode-在端侧是带宽瓶颈)，这里只列原文的数：
+**为什么只量化权重能加速端侧生成**（4.1 节、图 3，batch 为 1，FasterTransformer 的 FP16 实现）。4.1 节正文写的是 LLaMA-7B，图 3 标题写的是 Llama-2-7B，原文前后不一。推导在 [用算术强度推一遍](../domains/inference/quantization/README.md#42-用算术强度推一遍) 和 [延迟：Decode 在端侧是带宽瓶颈](../domains/inference/on-device/README.md#22-延迟decode-在端侧是带宽瓶颈)，这里只列原文的数：
 
 - 生成阶段比上下文阶段慢得多：论文报告生成 20 个 token 要 310 ms，处理 200 token 的 prompt 只要 10 ms；
 - 4090 峰值算力 165 TFLOPS、带宽 1 TB/s，算术强度低于 165 就受访存限制；FP16 生成阶段的算术强度约为 1；
@@ -155,13 +155,13 @@ E[(Σ_j e_j x_j / s_j)²] = Σ_组 (Δ'_组² / 12) · Σ_{j∈组} E[x_j²] / s
 
 论文没有单独的局限一节。3.1 节的 “Limitations” 小标题说的是混合精度的硬件问题，是动机，不是 AWQ 的局限。从论文内容能看到的边界：
 
-- **只量化权重**。加速来自 batch 小、访存受限的生成阶段；Prefill 和大 batch 时更接近计算受限，W4A16 的收益会变小，见 [inference/04 第 4 节](../domains/inference/quantization/README.md#4-量化什么在哪个阶段加速)。要在计算受限时加速，需要 W8A8（如 SmoothQuant）或 FP8。论文对所有 LLM 的测速都是 batch 为 1。
-- **不处理 KV Cache**。长上下文时 KV 显存可能超过权重，需要 KV 量化，见 [inference/04 第 7 节](../domains/inference/quantization/README.md#7-kv-cache-量化)。
-- **评估以困惑度为主**。5.1 节的理由是困惑度能稳定反映模型性能；但困惑度接近不代表多步推理和工具调用能力不变。后续研究发现量化对推理和 Agent 能力的影响随任务难度变化，见 [inference/04 第 8 节](../domains/inference/quantization/README.md#8-量化对-agent-能力的影响)。
+- **只量化权重**。加速来自 batch 小、访存受限的生成阶段；Prefill 和大 batch 时更接近计算受限，W4A16 的收益会变小，见 [量化什么，在哪个阶段加速](../domains/inference/quantization/README.md#4-量化什么在哪个阶段加速)。要在计算受限时加速，需要 W8A8（如 SmoothQuant）或 FP8。论文对所有 LLM 的测速都是 batch 为 1。
+- **不处理 KV Cache**。长上下文时 KV 显存可能超过权重，需要 KV 量化，见 [KV Cache 量化](../domains/inference/quantization/README.md#7-kv-cache-量化)。
+- **评估以困惑度为主**。5.1 节的理由是困惑度能稳定反映模型性能；但困惑度接近不代表多步推理和工具调用能力不变。后续研究发现量化对推理和 Agent 能力的影响随任务难度变化，见 [量化对 Agent 能力的影响](../domains/inference/quantization/README.md#8-量化对-agent-能力的影响)。
 - **误差分析是近似的**：`Δ' ≈ Δ` 和 `RoundErr` 均匀分布都是经验假设，所以需要搜索 α，而不是直接给出最优缩放。
 - **搜索空间窄、逐模块贪心**：所有通道共用一个 α，只用一阶统计量 `s_X`，不看通道间相关性（GPTQ 用的 Hessian 非对角元），也不看误差在后面各层的传播。搜索空间窄是它不易过拟合的原因之一。能和 GPTQ 叠加是另一回事：AWQ 只做等价缩放、不改舍入方式，GPTQ 改的是缩放后权重的舍入和误差补偿，两步作用在不同环节，所以可以先缩放再用 GPTQ 量化（表 9）。
 
-相关工作的对比见 [inference/04 第 5.5 节](../domains/inference/quantization/README.md#55-gptq-和-awq-对比)。AWQ 的“用等价缩放把量化难度转移”和 SmoothQuant 思路相近：SmoothQuant 把激活的离群值难度搬到权重上，让两者都能用 INT8；AWQ 放大显著权重通道，让它们的相对量化误差变小。两者的 s 都写成激活统计量的 α 次方，但 SmoothQuant 的 α 是手调的迁移强度，AWQ 的 α 按输出误差逐层搜。
+相关工作的对比见 [GPTQ 和 AWQ 对比](../domains/inference/quantization/README.md#55-gptq-和-awq-对比)。AWQ 的“用等价缩放把量化难度转移”和 SmoothQuant 思路相近：SmoothQuant 把激活的离群值难度搬到权重上，让两者都能用 INT8；AWQ 放大显著权重通道，让它们的相对量化误差变小。两者的 s 都写成激活统计量的 α 次方，但 SmoothQuant 的 α 是手调的迁移强度，AWQ 的 α 按输出误差逐层搜。
 
 ## 5 显著通道误差更小，为何困惑度回升
 
@@ -171,7 +171,7 @@ E[(Σ_j e_j x_j / s_j)²] = Σ_组 (Δ'_组² / 12) · Σ_{j∈组} E[x_j²] / s
 
 ## 6 核验量化误差、缩放搜索与打包
 
-三段代码只用 numpy，固定随机种子，可独立运行，换种子 1 到 5 都通过。量化 kernel 和 [inference/04 第 5.4 节](../domains/inference/quantization/README.md#54-实现awq-式通道缩放) 的同类代码相互独立；那里用 INT4、手动放大显著通道，这里用论文表 1 到表 3 的 INT3-g128，重点放在式 3 的逐项验证和式 5 目标函数的形状。
+三段代码只用 numpy，固定随机种子，可独立运行，换种子 1 到 5 都通过。量化 kernel 和 [AWQ 式通道缩放](../domains/inference/quantization/README.md#54-实现awq-式通道缩放) 的同类代码相互独立；那里用 INT4、手动放大显著通道，这里用论文表 1 到表 3 的 INT3-g128，重点放在式 3 的逐项验证和式 5 目标函数的形状。
 
 **代码 1：式 3 的误差比和表 2 的三行统计量**。简化假设：权重 i.i.d. 标准正态；每组只有 1 个“显著”元素被放大（论文是 1% 的通道，一组 128 个里约 1 个）；`x` 是公共因子，取 1。用式 1 原样（不截断）。样本是 20 万个组，均值检查的容差取 5 倍标准误；“RoundErr 期望不随 s 变”本身是近似，容差按实测偏差取 3%。
 

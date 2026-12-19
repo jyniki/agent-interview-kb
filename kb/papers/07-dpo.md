@@ -3,7 +3,7 @@
 > 论文：Direct Preference Optimization: Your Language Model is Secretly a Reward Model
 > 作者：Rafael Rafailov、Archit Sharma、Eric Mitchell（三人为共同一作）、Stefano Ermon、Christopher D. Manning、Chelsea Finn（Stanford、CZ Biohub）
 > arXiv：[2305.18290](https://arxiv.org/abs/2305.18290)，v1 2023-05-29；采用 v3（2024-07-29，NeurIPS 2023 版）
-> 相关章节：[core/11 后训练入门](../domains/training/post-training-basics/README.md#6-dpo从-rlhf-目标推出分类-loss)、[training/02 DPO 及其变体](../domains/training/preference-optimization/README.md)
+> 相关章节：[后训练入门](../domains/training/post-training-basics/README.md#6-dpo从-rlhf-目标推出分类-loss)、[DPO 及其变体](../domains/training/preference-optimization/README.md)
 
 ## 1 从偏好数据直接优化策略
 
@@ -38,7 +38,7 @@ max_{π_θ}  E_{x~D, y~π_θ(y|x)} [ r_φ(x,y) ] − β · D_KL[ π_θ(y|x) ‖ 
 
 ### 2.2 第 4 节与附录 A.1、A.2：从式 3 到 DPO loss
 
-逐步的文字解释和数值检查在 [core/11 第 6.1 节](../domains/training/post-training-basics/README.md#61-推导每一步写出来)，这里按原文的式号把每一步列出来，方便对照原文。
+逐步的文字解释和数值检查在 [每一步写出来](../domains/training/post-training-basics/README.md#61-推导每一步写出来)，这里按原文的式号把每一步列出来，方便对照原文。
 
 **假设**：π 取遍所有分布（原文 “general non-parametric policy class”），对每个 x 单独优化；β > 0；π_ref(y|x) > 0（定理 1 需要）。
 
@@ -62,7 +62,7 @@ L_DPO(π_θ; π_ref) = − E_D [ log σ( β log(π_θ(y_w|x)/π_ref(y_w|x)) − 
 
 式 7 与式 2 形式相同，只是奖励换成了 r̂_θ。原文的说法是“用另一种参数化拟合一个隐式奖励，它的最优策略就是 π_θ 本身”；因为等价于一个重参数化的 BT 模型，它继承了 BT 最大似然在适当数据分布假设下的一致性（第 4 节，引文献 [4]）。
 
-**为什么不直接用式 4**：即使有了 r_φ，估计 Z(x) 仍然很贵（第 4 节）；而且式 4 要奖励，手里只有偏好对。见 [core/11 第 6.2 节](../domains/training/post-training-basics/README.md#62-为什么不直接用闭式解)。
+**为什么不直接用式 4**：即使有了 r_φ，估计 Z(x) 仍然很贵（第 4 节）；而且式 4 要奖励，手里只有偏好对。见 [为什么不直接用闭式解](../domains/training/post-training-basics/README.md#62-为什么不直接用闭式解)。
 
 ![DPO 和 RLHF 的对比：上部是 RLHF 的三步，SFT 之后在偏好对上按 Bradley-Terry 训练奖励模型，再用 PPO 在线采样最大化奖励减 KL；中部是 DPO 的推导，KL 约束奖励最大化的最优策略有闭式解 π_ref · exp(r/β) / Z(x)，取对数把奖励写成 β·log(π/π_ref) + β·log Z，代入 Bradley-Terry 后 Z(x) 约掉，得到式 7 的 DPO loss；下部是 DPO 的一步流程，在离线偏好数据上只用策略和冻结的参考模型最小化 L_DPO，β 默认 0.1、学习率 1e-6，梯度权重 σ(r̂(y_l) − r̂(y_w)) 按排错的程度推，去掉它会退化成重复输出；底部是论文报告的三个任务结果，IMDb 上所有 KL 水平奖励最高，TL;DR 摘要胜率约 61% 对 PPO 57%，Anthropic HH 上与 Best of 128 相当或更好](assets/dpo-vs-rlhf.svg)
 
@@ -85,7 +85,7 @@ K=2 时，排序模型退化为 Bradley-Terry 模型。若所有候选都来自�
 ∇_θ L_DPO = − β · E [ σ( r̂_θ(x,y_l) − r̂_θ(x,y_w) ) · ( ∇_θ log π(y_w|x) − ∇_θ log π(y_l|x) ) ]
 ```
 
-括号里是提高 y_w、降低 y_l 的似然；权重 σ(r̂(y_l) − r̂(y_w)) 是“隐式奖励把这对排错了多少”，并且已经乘了 β，体现 KL 约束的强度。权重的进一步解读（起点为 1/2、排对后趋于 0、chosen 概率为什么会一起下降）见 [core/11 第 6.3、6.4 节](../domains/training/post-training-basics/README.md#63-梯度与权重项)。
+括号里是提高 y_w、降低 y_l 的似然；权重 σ(r̂(y_l) − r̂(y_w)) 是“隐式奖励把这对排错了多少”，并且已经乘了 β，体现 KL 约束的强度。权重的进一步解读（起点为 1/2、排对后趋于 0、chosen 概率为什么会一起下降）见 [DPO 的梯度和权重](../domains/training/post-training-basics/README.md#63-梯度与权重项)。
 
 **附录 A.4 的符号不一致**（推导，第 6.2 段代码验证）。v3 的式 21 把 loss 写成 −log σ(r̂(y_l) − r̂(y_w))，σ 里的符号与式 7 相反；A.4 最后一行的权重写成 σ(r̂(y_w) − r̂(y_l))，与第 4 节正文的 σ(r̂(y_l) − r̂(y_w)) 也相反（HTML 版与 PDF 一致）。以式 7 为准，正确的是第 4 节正文的写法：数值梯度与它一致，与 A.4 末式不一致。
 
@@ -145,7 +145,7 @@ max_{π_θ} E_{π_θ(y|x)} [ r_φ(x,y) − β·log Σ_y π_ref(y|x)·exp(r_φ(x,
 - **摘要**（6.2 节、图 2 右）。论文报告温度 0 时 DPO 胜率约 61%，PPO 在其最佳温度 0 时为 57%；DPO 的最高胜率也高于 Best of N。DPO 对采样温度更稳健，PPO 在高温下会退化到基座 GPT-J 的水平；Preferred-FT 相对 SFT 没有明显提升。人工评测中，DPO（温度 0.25）的样本在 58% 的比较中胜过 PPO（温度 0）。
 - **对话**（6.2 节、图 3）。DPO 是唯一超过测试集 chosen 回答的计算高效方法，与 Best of 128 相当或更好；Best of N 在 N = 128 处饱和（附录 D.1、图 4）。作者试过一个公开的 PPO-HH 模型，找不到比基座 Pythia-2.8B 更好的 prompt 或温度，所以把 Best of 128 当作 PPO 水平的粗略代理。DPO 较快收敛到最佳性能，训练过程中提升比较稳定（图 3 右）。
 - **分布外泛化**（6.3 节、表 1）。TL;DR 上训练的策略在 CNN/DailyMail 上测，对参考摘要的 GPT-4 胜率：论文报告 DPO 0.36（温度 0）、0.31（温度 0.25），PPO 0.26、0.23；PPO 还额外用了无标注的 TL;DR prompt。
-- **GPT-4 评委与人类的一致性**（6.4 节、表 2）。GPT-4 (S) 只问哪个摘要更好，GPT-4 (C) 还要求简洁；作者发现 (S) 下 GPT-4 比人更偏好更长、更重复的摘要。三组比较（DPO 温度 0.25、SFT 温度 0.25、PPO 温度 1.0，都对 PPO 温度 0）中，GPT-4 与人的一致率和人与人之间相当（例如 DPO 组：GPT-4 (C) 与人 67%，人与人 65%），主实验采用 (C)。这是评委冗长偏差的早期实证，见 [evaluation/02 LLM-as-Judge](../domains/evaluation/llm-as-judge/README.md)。
+- **GPT-4 评委与人类的一致性**（6.4 节、表 2）。GPT-4 (S) 只问哪个摘要更好，GPT-4 (C) 还要求简洁；作者发现 (S) 下 GPT-4 比人更偏好更长、更重复的摘要。三组比较（DPO 温度 0.25、SFT 温度 0.25、PPO 温度 1.0，都对 PPO 温度 0）中，GPT-4 与人的一致率和人与人之间相当（例如 DPO 组：GPT-4 (C) 与人 67%，人与人 65%），主实验采用 (C)。这是评委冗长偏差的早期实证，见 [LLM-as-Judge](../domains/evaluation/llm-as-judge/README.md)。
 
 ## 4 偏好覆盖、评委与泛化
 
@@ -157,7 +157,7 @@ max_{π_θ} E_{π_θ(y|x)} [ r_φ(x,y) − β·log Σ_y π_ref(y|x)·exp(r_φ(x,
 
 从推导本身还能读出的限制（推导，配合本文第 6 节代码）：式 4 到式 7 只在“π 可以是任意分布、数据来自 π_ref、偏好服从 BT”下精确成立；数据只覆盖少数回答时，loss 对数据外回答的概率没有约束。偏好接近确定时，BT 要求奖励差趋于无穷，β 的约束失效。
 
-后续工作针对的问题（详见 [training/02 第 2 节](../domains/training/preference-optimization/README.md#2-先回顾dpo-的几个固有问题)）：
+后续工作针对的问题（详见 [先回顾：DPO 的几个固有问题](../domains/training/preference-optimization/README.md#2-先回顾dpo-的几个固有问题)）：
 
 | 问题 | 代表工作 |
 |---|---|
@@ -168,7 +168,7 @@ max_{π_θ} E_{π_θ(y|x)} [ r_φ(x,y) − β·log Σ_y π_ref(y|x)·exp(r_φ(x,
 | chosen 的对数概率也一起下降 | DPO-Positive（Smaug） |
 | 离线数据受采样分布限制 | 在线 DPO、迭代 DPO |
 
-DeepSeekMath 的统一范式把 DPO 看作离线、规则或人类偏好奖励、梯度系数由隐式奖励差决定的一种方法，见 [02 DeepSeekMath](02-deepseekmath-grpo.md)。什么时候该从 DPO 换到 RL，见 [training/02 第 6 节](../domains/training/preference-optimization/README.md#6-什么时候从-dpo-换到-rl)。
+DeepSeekMath 的统一范式把 DPO 看作离线、规则或人类偏好奖励、梯度系数由隐式奖励差决定的一种方法，见 [DeepSeekMath](02-deepseekmath-grpo.md)。什么时候该从 DPO 换到 RL，见 [什么时候从 DPO 换到 RL](../domains/training/preference-optimization/README.md#6-什么时候从-dpo-换到-rl)。
 
 ## 5 偏好对未覆盖的回答如何变化
 

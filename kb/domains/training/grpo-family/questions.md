@@ -1,6 +1,6 @@
 # 题目：GRPO 及其变体
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。
+> 对应知识章：[GRPO 及其变体](README.md)。先闭卷作答，再看答案。
 
 ## train-grpo-001 GRPO 和 PPO 的核心区别是什么
 - level: 1

@@ -58,10 +58,10 @@ class MiniKB(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.root = self.tmp / "repo"
         r = self.root
-        write(r, "kb/core/core.json", json.dumps({"chapters": [
+        write(r, "kb/paths/core.json", json.dumps({"chapters": [
             {"domain": "runtime", "id": "core/01-demo", "title": "演示", "minutes": 60}]}))
         for t in ("training", "harness", "evaluation", "inference"):
-            write(r, f"kb/tracks/{t}/track.json", json.dumps({"chapters": []}))
+            write(r, f"kb/paths/{t}.json", json.dumps({"chapters": []}))
         write(r, "kb/design/design.json", json.dumps({"chapters": []}))
         write(r, "kb/domains/runtime/demo/README.md", "# 演示\n\n> 预计 60 分钟 · [题目](questions.md)\n\n## 1 小节\n")
         self.qfile = write(r, "kb/domains/runtime/demo/questions.md", "# 题目\n\n" + GOOD_Q)
@@ -118,7 +118,7 @@ class QuestionTest(MiniKB):
         self.assertCaught("超过 100 字")
 
     def test_duplicate_chapter_id(self):
-        write(self.root, "kb/core/core.json", json.dumps({"chapters": [
+        write(self.root, "kb/paths/core.json", json.dumps({"chapters": [
             {"domain": "runtime", "id": "core/01-demo", "title": "演示", "minutes": 60},
             {"domain": "runtime", "id": "core/01-demo", "title": "又一次", "minutes": 60}]}))
         self.assertCaught("章节 id 重复登记：core/01-demo")
@@ -131,7 +131,7 @@ class QuestionTest(MiniKB):
         self.assertTrue(any("orphan/questions.md" in e and "tags 重复" in e for e in errs), errs)
 
     def test_kb_errors_are_relative(self):
-        write(self.root, "kb/core/core.json", json.dumps({"chapters": [
+        write(self.root, "kb/paths/core.json", json.dumps({"chapters": [
             {"domain": "runtime", "id": "core/01-demo", "title": "演示", "minutes": 60},
             {"domain": "runtime", "id": "core/09-missing", "title": "缺", "minutes": 60}]}))
         errs = self.errors()
@@ -230,10 +230,35 @@ class SvgTest(MiniKB):
 
 
 class DocsTest(MiniKB):
+    def test_project_index_and_peers(self):
+        folder = self.root / 'kb/practice'
+        index = write(folder, 'README.md', '[A](tools/a.md)')
+        def article(name):
+            return write(folder, f'tools/{name}.md',
+                         f'![任务流程](assets/{name}.svg) [原理](../../domains/runtime/demo/README.md) '
+                         '[配套题](../../domains/runtime/demo/questions.md#core-demo-001-一道正常的题) '
+                         '[文档](https://example.org/docs)')
+        article('a')
+        self.assertEqual(check_docs.check_projects(folder), [])
+        compare = write(folder, 'tools/README.md', '[A](a.md)')
+        self.assertIn('不足两个项目', ' '.join(check_docs.check_projects(folder)))
+        project = article('b')
+        index.write_text('[对比](tools/README.md) [A](tools/a.md)')
+        self.assertIn('对比页未链接 b.md', ' '.join(check_docs.check_projects(folder)))
+        compare.write_text('[A](a.md) [B](b.md)')
+        self.assertEqual(check_docs.check_projects(folder), ['项目索引未直接链接 tools/b.md'])
+        index.write_text(index.read_text() + ' [B](tools/b.md)')
+        self.assertEqual(check_docs.check_projects(folder), [])
+        project.write_text(project.read_text().replace('#core-demo-001-一道正常的题', ''))
+        self.assertIn('缺少直达具体知识题', ' '.join(check_docs.check_projects(folder)))
+        project = article('b')
+        project.write_text(project.read_text() + ' [源码](https://github.com/org/repo/blob/main/src.py)')
+        self.assertIn('未锁定完整提交', ' '.join(check_docs.check_projects(folder)))
+
     def test_navigation_requires_the_matching_exercises(self):
         chapter = '../domains/runtime/demo/'
         write(self.root, 'kb/overview.md', '[执行](domains/runtime/demo/README.md)')
-        index = write(self.root, 'kb/core/README.md', f'[演示]({chapter}README.md)')
+        index = write(self.root, 'kb/paths/core.md', f'[演示]({chapter}README.md)')
         kb = check_docs.load_kb(self.root)
         for dest, number, expected in [('other', 1, '缺少题目入口'), ('demo', 3, '应标明 1 题')]:
             with self.subTest(dest=dest, number=number):

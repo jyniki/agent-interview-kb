@@ -3,7 +3,7 @@
 > 论文：τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains
 > 作者：Shunyu Yao（第一作者）、Noah Shinn、Pedram Razavi、Karthik Narasimhan（Sierra）
 > arXiv：[2406.12045](https://arxiv.org/abs/2406.12045)，v1 2024-06-17（采用 v1）
-> 相关章节：[core/09 评测与 Benchmark](../domains/evaluation/evaluation/README.md#5-稳定性passk-与-passk)、[evaluation/04 主流 Benchmark](../domains/evaluation/benchmarks/README.md#41-τ-bench-到-τ²-bench)、[evaluation/03 轨迹与长程任务评测](../domains/evaluation/trajectory-eval/README.md)
+> 相关章节：[评测与 Benchmark](../domains/evaluation/evaluation/README.md#5-稳定性passk-与-passk)、[主流 Benchmark](../domains/evaluation/benchmarks/README.md#41-τ-bench-到-τ²-bench)、[轨迹与长程任务评测](../domains/evaluation/trajectory-eval/README.md)
 
 ## 1 改签成功需要哪些条件
 
@@ -58,7 +58,7 @@ r_output = 1  ⇔  Agent 给用户的回复里包含所有必需信息（子串�
 
 由此能推出几条性质（推导，本文第 6 节代码 2 验证）：读操作和被 API 拒绝的写尝试不影响终态；同一终态的不同写法（例如工具内部对 `item_ids` 排序）判为相同；只要有一个字段不同就是 0，没有部分得分；子串匹配先去掉逗号，`"$1,041.64"` 会命中 `"41.64"`；如果一道题标注里既没有写操作也没有必需输出，什么都不做也得 1。
 
-论文明确写道：r = 1 可能是成功的**必要而非充分**条件，例如 Agent 没有得到用户明确确认就办了退货，违反政策。作者的取舍是：规则奖励计算快、忠实，而且已经足够难。过程合规怎么补，见 [evaluation/03 第 3.2 节](../domains/evaluation/trajectory-eval/README.md#32-只看终态会漏掉什么)。
+论文明确写道：r = 1 可能是成功的**必要而非充分**条件，例如 Agent 没有得到用户明确确认就办了退货，违反政策。作者的取舍是：规则奖励计算快、忠实，而且已经足够难。过程合规怎么补，见 [只看终态会漏掉什么](../domains/evaluation/trajectory-eval/README.md#32-只看终态会漏掉什么)。
 
 ### 2.3 pass^k（第 3 节 Pass^k 段）
 
@@ -71,7 +71,7 @@ pass@k = 1 − E_task[ C(n − c, k) / C(n, k) ]
 
 （arXiv HTML 的 LaTeX 原式为 `\binom{c}{k}\middle/\binom{n}{k}` 与 `1-\mathbb{E}_{\text{task}}[\binom{n-c}{k}/\binom{n}{k}]`，已核对。）
 
-推导要点（完整推导见 [core/09 第 5.2 节](../domains/evaluation/evaluation/README.md#52-无偏估计为什么是组合数)）：
+推导要点（完整推导见 [无偏估计：为什么是组合数](../domains/evaluation/evaluation/README.md#52-无偏估计为什么是组合数)）：
 
 1. 第 i 题单次成功概率为 `p_i`，k 次独立试次全成功的概率是 `p_i^k`，所以目标量是 `pass^k = E_i[p_i^k]`。
 2. `C(c, k)/C(n, k)` 是从 n 个试次里无放回抽 k 个、全是成功的概率；随机抽出的 k 个试次本身就是 k 个独立的 Bernoulli(p_i)，所以 `E[C(c, k)/C(n, k)] = p_i^k`。pass@k 同理，`E[C(n − c, k)/C(n, k)] = (1 − p_i)^k`。
@@ -149,7 +149,7 @@ pass@k = 1 − E_task[ C(n − c, k) / C(n, k) ]
 
 | 盲区 | 原因 | 补法 |
 |---|---|---|
-| 过程违规判成功 | 终态比对不看轨迹，未确认就写库也得 1 | 轨迹规则：写操作前必须有确认轮次，见 [evaluation/03 第 3.4 节](../domains/evaluation/trajectory-eval/README.md#34-实现终态检查过程规则副作用检查) |
+| 过程违规判成功 | 终态比对不看轨迹，未确认就写库也得 1 | 轨迹规则：写操作前必须有确认轮次，见 [终态检查、过程规则、副作用检查](../domains/evaluation/trajectory-eval/README.md#34-实现终态检查过程规则副作用检查) |
 | 没有部分得分 | 哈希比对只有相等、不等 | 按字段 diff 给诊断信息，主指标仍用 0/1 |
 | 子串匹配过宽 | 去逗号后包含即可，`1,041.64` 命中 `41.64` | 数值按词边界或解析后比较 |
 | 空操作可能得分 | 无写操作、无必需输出的题，什么都不做也等于目标终态 | 空 Agent 基线必须为 0，见下 |
@@ -157,9 +157,9 @@ pass@k = 1 − E_task[ C(n − c, k) / C(n, k) ]
 
 后续工作：
 
-- **τ²-bench**（Barres 等，2025-06）：加入电信领域，用户也有工具、要操作模拟手机（双控）；校订了零售和航空的题目；加了 No-User 和 Oracle Plan 两种消融模式，把“不会推理”和“不会和用户配合”分开。详见 [evaluation/04 第 4.1 节](../domains/evaluation/benchmarks/README.md#41-τ-bench-到-τ²-bench)。
-- **判分逻辑也要审计**：Agentic Benchmark Checklist 指出 τ-bench 曾把空回复判为成功，见 [evaluation/04 第 7.3 节](../domains/evaluation/benchmarks/README.md#73-判分本身的可信度)。
-- **终态之外的过程检查**：见 [core/09 第 3 节](../domains/evaluation/evaluation/README.md#3-终态与轨迹) 和 [evaluation/03](../domains/evaluation/trajectory-eval/README.md)。
+- **τ²-bench**（Barres 等，2025-06）：加入电信领域，用户也有工具、要操作模拟手机（双控）；校订了零售和航空的题目；加了 No-User 和 Oracle Plan 两种消融模式，把“不会推理”和“不会和用户配合”分开。详见 [τ-bench 到 τ²-bench](../domains/evaluation/benchmarks/README.md#41-τ-bench-到-τ²-bench)。
+- **判分逻辑也要审计**：Agentic Benchmark Checklist 指出 τ-bench 曾把空回复判为成功，见 [判分本身的可信度](../domains/evaluation/benchmarks/README.md#73-判分本身的可信度)。
+- **终态之外的过程检查**：见 [终态与轨迹](../domains/evaluation/evaluation/README.md#3-终态与轨迹) 和 [轨迹与长程任务评测](../domains/evaluation/trajectory-eval/README.md)。
 
 ## 5 两段终态相同的对话如何判分
 

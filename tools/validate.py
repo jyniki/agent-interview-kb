@@ -153,8 +153,7 @@ def check_questions(kb: KB) -> list[str]:
 
 def registry(root: Path = ROOT) -> list[tuple[Path, str]]:
     """(json 文件, 章节 id)，按登记顺序，含重复。"""
-    files = [root / "kb" / "core" / "core.json",
-             *sorted((root / "kb" / "tracks").glob("*/track.json")),
+    files = [*sorted((root / "kb" / "paths").glob("*.json")),
              root / "kb" / "design" / "design.json"]
     out = []
     for f in files:
@@ -189,7 +188,7 @@ def check_registry(kb: KB) -> list[str]:
         qfile = d / "questions.md"
         if qfile.exists():
             group = rel(d, root).split("/")
-            cid = f"{group[1]}/{d.name}" if group[1] in ("core", "design") else f"{group[2]}/{d.name}"
+            cid = f"{group[1]}/{d.name}" if group[1] == "design" else f"{group[2]}/{d.name}"
             qs, perrs = parse_questions(qfile)
             errs += [relmsg(e, root) for e in perrs]
             for q in qs:

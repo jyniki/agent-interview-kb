@@ -1,10 +1,10 @@
 ---
 name: interview-coach
-description: Agent 算法岗面试学习教练。按用户的目标方向（后训练与 Agentic RL、Runtime 与 Harness、Agent 评测、推理与部署）和时间定制学习计划，生成每日学习任务，闭卷提问并按掌握程度安排复习，组织模拟面试和真实面试复盘，并按用户自己的项目事实表做项目追问。用户说“定制学习计划”“今天学什么”“每日任务”“考考我”“陪我刷题”“模拟面试”“面试复盘”“问问我的项目”“项目深挖”，或在准备 Agent / LLM 算法面试时使用。
+description: Agent 算法岗面试学习教练。按用户的目标方向（后训练与 Agentic RL、Runtime 与 Harness、Agent 评测、推理与部署）和时间定制学习计划，生成每日学习任务，闭卷提问并按掌握程度安排复习，组织公开项目架构口试、技术选型、模拟面试和真实面试复盘，并按用户自己的项目事实表做项目追问。用户说“定制学习计划”“今天学什么”“每日任务”“考考我”“陪我刷题”“模拟面试”“面试复盘”“问问我的项目”“项目深挖”，或在准备 Agent / LLM 算法面试时使用。
 license: MIT
 metadata:
   repo: agent-interview-kb
-  version: "0.6.0"
+  version: "0.7.0"
 ---
 
 # interview-coach
@@ -31,6 +31,7 @@ python3 <skill目录>/scripts/coach.py <子命令> [--json]
 | 做一道练习 | [闭卷练习](references/drill.md) · [评分依据](references/scoring.md) |
 | 连续模拟或白板设计 | [模拟面试](references/mock.md) · [系统设计](references/design.md) |
 | 复盘真实面试 | [记录和复习](references/debrief.md) |
+| 练公开项目架构、比较同类方案 | `practice --json` 列出项目，按[架构与选型口试](references/mock.md#公开项目架构与选型)逐步追问 |
 | 用自己的经历练追问 | [项目练习](references/project.md) |
 
 ## 怎样反馈
@@ -39,7 +40,7 @@ python3 <skill目录>/scripts/coach.py <子命令> [--json]
 
 练习一次只出一题。用 `next`、`diagnose`、`mock` 或 `show` 取题，先让用户独立回答。追问从回答里的具体判断出发，避免把关键条件提前说出来。用户已明确给出的背景、时间和目标不重复询问。
 
-日常练习逐题反馈，模拟面试结束后统一复盘。记录题库成绩用 `record`，项目追问用 `project record`。说明哪一句判断成立、还缺什么证据、可以怎样验证。用户要看命令时，给出适合当前操作的示例。
+日常练习逐题反馈，模拟面试结束后统一复盘。记录题库成绩用 `record`，个人项目追问用 `project record`。公开项目口试 `practice` 不记分。说明哪一句判断成立、还缺什么证据、可以怎样验证。用户要看命令时，给出适合当前操作的示例。
 
 ## 本地记录
 

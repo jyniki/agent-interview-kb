@@ -29,6 +29,7 @@
   stats        掌握情况与薄弱章节
   export       导出 Markdown 周报，或用 --all 导出全部数据的 JSON 备份
   doctor       检查 events.jsonl、profile.json、plan.json、projects/，列出全部问题
+  practice     按公开项目练架构和同类选型，无须画像
   project      项目模式：事实表（add/list/show/set/scan/check/rm）和项目追问（drill/record）
 
 """
@@ -159,7 +160,7 @@ def knowledge_roots(active: Path) -> set[Path]:
     """使用外部知识库时，仍保护安装脚本所在的知识库。"""
     roots = {active.resolve()}
     installed = Path(__file__).resolve().parents[3]
-    if (installed / "kb" / "core" / "core.json").is_file():
+    if (installed / "kb" / "paths" / "core.json").is_file():
         roots.add(installed)
     return roots
 
@@ -686,7 +687,7 @@ def chapter_sequence(profile: dict, kb: KB) -> list[str]:
 
 def priority_sequence(profile: dict, kb: KB) -> list[str]:
     """面试前排不完时用的顺序：方向前置的通用章节 → 各方向 weight 3 的章节（主方向在前）
-    → 其余通用章节 → 其余方向章节 → 设计题。weight 是 track.json 里的学习优先级。"""
+    → 其余通用章节 → 其余方向章节 → 设计题。weight 是 方向配置里的学习优先级。"""
     full = chapter_sequence(profile, kb)
     pos = {c: i for i, c in enumerate(full)}
     prereq = {c for t in profile["tracks"] for c in kb.tracks[t].get("prerequisites", [])}
@@ -817,6 +818,84 @@ def cmd_topics(a, kb: KB):
         for row in rows:
             print(f"{row['domain']}  {row['chapter']}  {row['title']}  {len(row['questions'])} 题")
             print(f"  {row['readme']}")
+
+
+def cmd_practice(a, kb: KB):
+    """从公开项目页组口试，不进入个人项目事实表或写入复习记录。"""
+    groups = kb.practice_groups()
+    if not groups:
+        die("知识库中未找到项目解析。")
+    if not a.target:
+        if a.compare or a.score is not None:
+            die("请指定要练习的项目或分类。")
+        rows = {group: list(members) for group, members in groups.items()}
+        return out(rows, a.json, lambda d: "\n".join(f"{g}：{', '.join(ids)}" for g, ids in d.items()))
+
+    def lookup(name):
+        matches = [p for g, members in groups.items() for slug, p in members.items()
+                   if name in (slug, f"{g}/{slug}")]
+        if len(matches) != 1:
+            die(f"无法唯一定位 {name}，请用 practice 查看分类，再指定 分类/项目。")
+        return matches[0]
+
+    if a.target in groups:
+        if a.compare:
+            die("比较两个具体项目时请指定两个项目名，例如 practice pi --compare deepseek-harness。")
+        pages = list(groups[a.target].values())
+    else:
+        pages = [lookup(a.target)]
+        if a.compare:
+            other = lookup(a.compare)
+            if other == pages[0] or other.parent != pages[0].parent:
+                die("请选择同一分类下两个不同的项目。")
+            pages.append(other)
+    comparison = len(pages) > 1
+    source = pages[0].with_name('README.md') if comparison else pages[0]
+    if not source.is_file():
+        die(f"该分类缺少对比页：{kb.rel(source)}")
+    text = source.read_text(encoding='utf-8')
+    titles = [page.read_text(encoding='utf-8').splitlines()[0].removeprefix('# ') for page in pages]
+    labels = [re.split(r'：|: | · | — ', title, 1)[0] for title in titles]
+    names = '、'.join(labels)
+    if comparison:
+        # 只取以项目为列的对比表，跳过列出项目名和版本号的导读表。
+        tables = re.finditer(r'(?m)^(\|.*)\n\|[ :|-]+\| *\n((?:\|.*(?:\n|$))+)', text)
+        rows = next((m[2] for m in tables if all(label in m[1] for label in labels)), '')
+        focus = '、'.join(line.split('|')[1].strip() for line in rows.splitlines()[:3])
+        prompt = f"从 {names} 中选择一个方案。给出同一项任务及其约束，比较实现路径和维护成本，再解释你的选择。"
+        if focus:
+            prompt += f"可以围绕这几点展开：{focus}。"
+    else:
+        prompt = f"{titles[0]}。选一项典型任务，说明请求从哪里进入，哪些组件执行操作，任务状态和最终结果由谁保存。"
+    data = dict(mode='compare' if comparison else 'architecture', category=pages[0].parent.name,
+                projects=[p.stem for p in pages], prompt=prompt, readme=kb.abspath(source))
+    if a.score is not None:
+        q = kb.practice_question(([source] if comparison else []) + pages)
+        if not q:
+            die("项目没有关联到可练习的知识章或设计题，请检查正文链接。")
+        review = q.review() or dict(title=kb.chapters[q.chapter].title,
+                                    where=kb.abspath(q.file.with_name('README.md')))
+        if a.score == 0:
+            followup = "先读主讲小节，合上材料后回答配套练习。"
+        elif a.score == 1:
+            asks = re.findall(r'^(?:## |\*\*)(?:(?:系统设计|面试)追问：)?([^*\n]+？)(?:\*\*|$)', text, re.M)
+            followup = asks[-1] if asks else (
+                "保留同一项任务，换成另一个方案后，哪些接口和数据需要迁移？" if comparison else
+                "任务已经执行，结果却还没送达。恢复后凭什么判断能否重试？")
+        else:
+            followup = ("改变哪一项约束会让你改选其他方案？设计一次能验证这个判断的对照。" if comparison else
+                        f"假设 {names} 已经完成操作，但客户端收不到响应。你会检查哪些证据，怎样验证恢复方案？")
+        data.update(score=a.score, followup=followup, review=review,
+                    exercise=dict(id=q.id, title=q.title, where=f"{kb.abspath(q.file)}:{q.line}"))
+
+    def render(d):
+        if 'exercise' not in d:
+            return d['prompt']
+        exercise, review = d['exercise'], d['review']
+        return (f"{d['followup']}\n配套练习：{exercise['id']} {exercise['title']}\n  {exercise['where']}"
+                f"\n复习：{review['title']}\n  {review['where']}\n项目解析：{d['readme']}")
+
+    out(data, a.json, render)
 
 
 def cmd_plan(a, kb: KB):
@@ -2791,6 +2870,11 @@ def main(argv=None):
 
     sp = add("topics", cmd_topics, "按技术领域查阅正文和练习，不需要初始化")
     sp.add_argument("--domain", help="领域目录名，例如 services、context、data")
+
+    sp = add("practice", cmd_practice, "公开项目架构与选型口试，不读写学习记录")
+    sp.add_argument("target", nargs="?", help="项目名或分类名；省略时列出全部项目")
+    sp.add_argument("--compare", metavar="项目", help="对比同类项目，例如 practice pi --compare deepseek-harness")
+    sp.add_argument("--score", type=int, choices=(0, 1, 2), help="作答后按自评选择复习、追问或反例")
 
     sp = add("init", cmd_init, "写入学习画像")
     add_profile_fields(sp, init=True)

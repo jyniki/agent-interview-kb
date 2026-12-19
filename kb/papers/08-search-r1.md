@@ -3,7 +3,7 @@
 > 论文：Search-R1: Training LLMs to Reason and Leverage Search Engines with Reinforcement Learning
 > 作者：Bowen Jin（第一作者）、Hansi Zeng、Zhenrui Yue、Jinsung Yoon、Sercan Ö. Arık、Dong Wang、Hamed Zamani、Jiawei Han（UIUC、UMass Amherst、Google Cloud AI Research）
 > arXiv：[2503.09516](https://arxiv.org/abs/2503.09516)，v1 2025-03-12；采用 v5（2025-08-05，COLM 2025 版）
-> 相关章节：[training/04 Agentic RL](../domains/training/agentic-rl/README.md#6-search-agent-的-rl以-search-r1-为例)、[core/07 RAG 与搜索](../domains/data/rag-search/README.md)
+> 相关章节：[Agentic RL](../domains/training/agentic-rl/README.md#6-search-agent-的-rl以-search-r1-为例)、[RAG 与搜索](../domains/data/rag-search/README.md)
 
 ## 1 把检索结果写入训练轨迹
 
@@ -46,7 +46,7 @@ log P_θ(y|x;R) − log P_ref(y|x;R) = Σ_{t: I(y_t)=1} [ log π_θ(y_t|x,y_<t) 
 D_KL[P_θ ‖ P_ref] = E_{y~P_θ} Σ_{t: I(y_t)=1} log( π_θ(y_t|·) / π_ref(y_t|·) )
 ```
 
-所以“KL 也屏蔽检索 token”不是额外的工程选择，而是式 1 里那个轨迹级 KL 本来的样子。对 θ 求梯度时，第二类因子同样整项消失，得到的就是只在 I = 1 位置求和的策略梯度，推导过程见 [training/04 3.1 节](../domains/training/agentic-rl/README.md#31-从轨迹概率推出-mask)。
+所以“KL 也屏蔽检索 token”不是额外的工程选择，而是式 1 里那个轨迹级 KL 本来的样子。对 θ 求梯度时，第二类因子同样整项消失，得到的就是只在 I = 1 位置求和的策略梯度，推导过程见 [从轨迹概率推导掩码](../domains/training/agentic-rl/README.md#31-从轨迹概率推出-mask)。
 
 ### 2.2 检索 token 的 loss mask（3.1 节式 2、式 3）
 
@@ -66,10 +66,10 @@ J_GRPO(θ) = E_{x~D, {y_i}_{i=1}^G ~ π_old(·|x; R)} [ (1/G) Σ_{i=1}^G (1 / Σ
 
 式 3 后面一句：计算 KL 损失 D_KL 时同样屏蔽检索 token。
 
-- **分母**。式 2、式 3 的分母都是“每条轨迹各自的有效 token 数”，再在轨迹间平均。按 [05 Dr. GRPO](05-dr-grpo.md) 的分析，这带来长度偏差。章节推荐 DAPO 式按整组 token 数聚合，见 [training/04 第 3 节](../domains/training/agentic-rl/README.md#3-工具返回的-loss-mask)，一组数字的对比见该章第 9 节。
+- **分母**。式 2、式 3 的分母都是“每条轨迹各自的有效 token 数”，再在轨迹间平均。按 [Dr. GRPO](05-dr-grpo.md) 的分析，这带来长度偏差。章节推荐 DAPO 式按整组 token 数聚合，见 [工具返回的 loss mask](../domains/training/agentic-rl/README.md#3-工具返回的-loss-mask)，一组数字的对比见该章第 9 节。
 - **原文与官方代码的聚合方式不同**。官方仓库（2025-11-13 的 main）的 `compute_policy_loss` 用 `masked_mean(·, loss_mask)`，`masked_mean` 是 `(values * mask).sum() / mask.sum()`，不指定维度，即对 micro-batch 内所有有效 token 一起平均，属于 token 级聚合，和式 2、式 3 的写法不一样。比较复现结果时应同时报告实现版本和损失的分母。
-- **mask 的来源**。代码里每轮拼接时同时维护两份序列：真实的 `responses` 和把检索段换成 pad 的 `responses_with_info_mask`，后者转成 `info_mask` 再取 response 部分作为 `loss_mask`（`state_masking=true` 时生效）。也就是 mask 在拼接时按段生成，不是事后对文本做匹配，原因见 [training/04 2.3、2.4 节](../domains/training/agentic-rl/README.md#23-mask-的构造在-token-上做按段拼)。
-- **不 mask 时多出什么**。多出的是 E[(R − b) Σ_{t: I=0} ∇log π_θ(y_t)]。检索 token 服从 q 而不是 π_θ，得分函数恒等式不成立，这一项期望不为 0，把策略往“自己写出检索文本”推。推导见 [training/04 3.2 节](../domains/training/agentic-rl/README.md#32-不-mask-时梯度落在哪里)，6.2 节用一个可完整枚举的玩具问题验证。
+- **mask 的来源**。代码里每轮拼接时同时维护两份序列：真实的 `responses` 和把检索段换成 pad 的 `responses_with_info_mask`，后者转成 `info_mask` 再取 response 部分作为 `loss_mask`（`state_masking=true` 时生效）。也就是 mask 在拼接时按段生成，不是事后对文本做匹配，原因见 [2.3、2.4 节](../domains/training/agentic-rl/README.md#23-mask-的构造在-token-上做按段拼)。
+- **不 mask 时多出什么**。多出的是 E[(R − b) Σ_{t: I=0} ∇log π_θ(y_t)]。检索 token 服从 q 而不是 π_θ，得分函数恒等式不成立，这一项期望不为 0，把策略往“自己写出检索文本”推。推导见 [工具结果参与损失时的梯度](../domains/training/agentic-rl/README.md#32-不-mask-时梯度落在哪里)，6.2 节用一个可完整枚举的玩具问题验证。
 
 ### 2.3 多轮 rollout（3.2 节，算法 1）
 
@@ -104,7 +104,7 @@ return y
 
 ### 2.5 GAE 取 λ = 1、γ = 1 意味着什么（附录 B.2）
 
-GAE 的定义见 [core/12 第 4 节](../domains/training/rl-basics/README.md#4-actor-critic-与-gae)。取 λ = γ = 1 时，δ_t = r_t + V_{t+1} − V_t 的求和望远镜相消（推导）：
+GAE 的定义见 [Actor-Critic 与 GAE](../domains/training/rl-basics/README.md#4-actor-critic-与-gae)。取 λ = γ = 1 时，δ_t = r_t + V_{t+1} − V_t 的求和望远镜相消（推导）：
 
 ```text
 A_t = Σ_{l≥0} δ_{t+l} = Σ_{s≥t} r_s − V_t            （序列末 V = 0）
@@ -113,7 +113,7 @@ A_t = Σ_{l≥0} δ_{t+l} = Σ_{s≥t} r_s − V_t            （序列末 V = 0
 若轨迹正常终止、只给末端 EM 且无逐步惩罚，Σ_{s≥t} r_s 就是 EM，于是 A_t = EM − V_t：末端奖励原样传到每个 token，减去该位置的价值基线。两个推论（6.3 节代码验证）：
 
 - 检索位置的价值估计对策略 token 的优势**没有任何影响**，因为 A_t 只用到 V_t 自己。删掉检索位置再算 GAE，结果也一样。
-- λ < 1 时这个性质不再成立，检索位置的 V 会漏进前面策略 token 的优势。这时检索位置要怎么处理（跳过、置零、还是照常计算），必须和价值损失的 mask 一致，见 [training/04 3.5 节](../domains/training/agentic-rl/README.md#35-要用同一个-mask-的地方)。
+- λ < 1 时这个性质不再成立，检索位置的 V 会漏进前面策略 token 的优势。这时检索位置要怎么处理（跳过、置零、还是照常计算），必须和价值损失的 mask 一致，见 [策略损失与统计量的掩码范围](../domains/training/agentic-rl/README.md#35-要用同一个-mask-的地方)。
 
 PPO 的 KL 怎么进目标，原文只给了系数 β = 0.001。官方代码里有 `apply_kl_penalty`：逐 token 的 KL 乘 `info_mask` 后从奖励里减掉，属于 KL 进奖励、再经 GAE 传播的写法（各启动脚本走哪条路径未逐一核对）；GRPO 按式 3 把 KL 放在损失里。
 
@@ -178,13 +178,13 @@ assert round(100 * (0.431 - 0.348), 1) == 8.3  # 百分点
 
 从论文设置可以看出的局限：
 
-- **奖励**：EM 只适合短答案的事实问答；只有结果奖励，多余的检索和必要的检索拿到同样的信号，信用分配粗（见 [training/04 第 4 节](../domains/training/agentic-rl/README.md#4-多轮信用分配)）。
+- **奖励**：EM 只适合短答案的事实问答；只有结果奖励，多余的检索和必要的检索拿到同样的信号，信用分配粗（见 [多轮信用分配](../domains/training/agentic-rl/README.md#4-多轮信用分配)）。
 - **环境**：检索是静态的维基百科，真实搜索引擎有时效、噪声和费用；B = 4 意味着答题前最多搜 3 次，做不了长链路研究任务。
 - **目标**：式 2、式 3 按每条轨迹的有效 token 数归一化，带长度偏差；官方代码实际用的是 token 级平均，论文数字对应的是代码而不是式子。
 - **稳定性**：附录 B.2 的“发散时取最近的稳定检查点”说明崩溃是常规情况，评测数字依赖这个人工选择。
 - **未说明的细节**：rethink 句的 mask、PPO 中 KL 进奖励还是进损失，原文都没写，只能从代码确认。
 
-同类工作 R1-Searcher 用两阶段奖励先引导模型学会调用检索，对比见 [training/04 第 6 节](../domains/training/agentic-rl/README.md#6-search-agent-的-rl以-search-r1-为例)。多轮训练的长尾和异步 rollout 见 [training/04 第 5 节](../domains/training/agentic-rl/README.md#5-异步-rollout-与长尾)；多轮场景下 token 级比率噪声累积，GSPO 给出了序列级的改法，见 [06 GSPO](06-gspo.md)。
+同类工作 R1-Searcher 用两阶段奖励先引导模型学会调用检索，对比见 [Search Agent 的 RL：以 Search-R1 为例](../domains/training/agentic-rl/README.md#6-search-agent-的-rl以-search-r1-为例)。多轮训练的长尾和异步 rollout 见 [异步 rollout 与长尾](../domains/training/agentic-rl/README.md#5-异步-rollout-与长尾)；多轮场景下 token 级比率噪声累积，GSPO 给出了序列级的改法，见 [GSPO](06-gspo.md)。
 
 ## 5 第四次搜索的机会成本
 

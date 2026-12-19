@@ -1,6 +1,6 @@
 # 题目：评测与 Benchmark
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。
+> 对应知识章：[评测与 Benchmark](README.md)。先闭卷作答，再看答案。
 
 ## core-eval-001 为什么 Agent 评测比单轮模型评测难
 - level: 1

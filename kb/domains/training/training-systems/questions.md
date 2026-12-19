@@ -1,6 +1,6 @@
 # 题目：RL 训练框架、并行与显存估算
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。“训练为什么比推理多 8 倍显存”的入门题见 [inference/01 的 infer-kv-006](../../inference/kv-cache-memory/questions.md#infer-kv-006-推理显存和训练显存差在哪)，这里往下问。
+> 对应知识章：[训练框架与资源估算](README.md)。先闭卷作答，再看答案。“训练为什么比推理多 8 倍显存”的入门题见 [的 infer-kv-006](../../inference/kv-cache-memory/questions.md#infer-kv-006-推理显存和训练显存差在哪)，这里往下问。
 
 ## train-sys-001 现场估算：14B 模型（40 层、hidden 5120、40 头、词表 10 万）在 16 张 80 GB 卡上纯数据并行、混合精度 Adam 全参训练，序列 8192、micro-batch 1，每层激活按 sbh(34 + 5as/h) 字节算，显存够不够
 - level: 3

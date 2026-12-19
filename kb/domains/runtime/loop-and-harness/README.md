@@ -1,14 +1,16 @@
 # Agent Loop 与 Harness 的边界
 
+[执行框架选型：pi 与 DeepSeek Harness](../../../practice/harness/README.md)
+
 > 预计 185 分钟 · [配套练习](questions.md)
-> 前置：[core/02 Agent 架构与设计模式](../agent-architecture/README.md)（模型、工具与状态）
-> 相关：[02 上下文压缩](../../context/context-compaction/README.md)（Event Log、Checkpoint、崩溃恢复）、[03 沙箱与权限](../../tools/sandbox-permissions/README.md)（审批策略）、[04 工具编排](../../tools/tool-orchestration/README.md)（并发、幂等、工具层的死循环）
+> 前置：[Agent 架构与设计模式](../agent-architecture/README.md)（模型、工具与状态）
+> 相关：[上下文压缩](../../context/context-compaction/README.md)（Event Log、Checkpoint、崩溃恢复）、[沙箱与权限](../../tools/sandbox-permissions/README.md)（审批策略）、[工具编排](../../tools/tool-orchestration/README.md)（并发、幂等、工具层的死循环）
 
 ## 1 执行循环与任务验收
 
 [Agent Loop](../agent-architecture/README.md) 将工具结果写回上下文，驱动模型继续决策。Harness 管理这个循环的执行条件，包括哪些工具可用、还能消耗多少预算、失败后如何恢复，以及什么证据足以判定任务完成。
 
-接入编程助手时，要区分四类完成信号。命令回执说明运行时接收了请求，工具返回说明一次调用结束，模型交稿说明本轮有了候选结果。任务是否完成，还要根据用户的要求检验交付物。前三类信号都无法替代这一步。
+接入编程助手时，客户端可能先收到命令回执，再收到工具结果，最后收到模型回复。它们分别说明输入已经处理或排队、某次调用已经返回、模型给出了候选答案。只有核对交付物，才能判断用户要求是否满足。
 
 例如，用户要求汇总三个测试套件的执行结果。统计程序只从成功记录出发，生成的 CSV 格式正确，却漏掉了没有通过用例的套件。以下时序展示了运行时如何把验收失败的原因交还模型，在预算允许时修正统计逻辑。
 
@@ -40,7 +42,7 @@ sequenceDiagram
 
 这里的验收目标是报告准确。全部用例失败的套件应显示 0%，没有执行任何用例的套件应标为“未运行”。两者的通过数都是零，只有保留执行总数才能区分。若任务还要求修复所有失败用例，报告通过验收也只能说明统计工作已经完成。
 
-要比较现成实现，可直接读 [pi 的会话树](#pi)、[DeepSeek Harness 的插件与日志](#deepseek-harness)、[Codex 的事件流](#codex)和 [Claude Code 的 SDK 结果](#claude-code)。后续状态机和预算计算使用以下记号。
+后续状态机和预算计算使用以下记号。
 
 | 符号 | 含义 |
 |---|---|
@@ -58,12 +60,12 @@ sequenceDiagram
 | 约束 | 缺少约束的后果 | 负责模块 |
 |---|---|---|
 | 步数、token、金额、时间上限 | 模型一直调工具，成本和延迟没有上限 | Harness：预算与终止 |
-| 工具异常处理 | 一次超时让整个任务崩掉；或者错误被吞掉，模型以为成功了 | Loop：错误写回 |
-| 权限检查 | 模型写什么就执行什么，包括删文件、发消息 | Harness：权限，见 [03](../../tools/sandbox-permissions/README.md) |
-| 上下文增长控制 | 工具结果越堆越长，撞上窗口上限 | Harness：压缩，见 [02](../../context/context-compaction/README.md) |
-| 持久化 | 进程一崩，所有进度丢失，也查不到模型当时看到了什么 | Harness：Event Log 与 Checkpoint |
+| 工具异常处理 | 超时可能中断整个任务，也可能被错误地解释成查询结果为空 | Loop：错误写回 |
+| 权限检查 | 模型写什么就执行什么，包括删文件、发消息 | Harness：权限，见 [沙箱与权限](../../tools/sandbox-permissions/README.md) |
+| 上下文增长控制 | 历史工具输出挤占后续证据的空间 | Harness：压缩，见 [上下文压缩与断点续跑](../../context/context-compaction/README.md) |
+| 持久化 | 进程退出后无法恢复到最近已确认的步骤 | Harness：Event Log 与 Checkpoint |
 | 取消与暂停 | 取消不能及时生效，等待审批期间仍占用资源 | Harness：人在回路 |
-| 结果校验 | 模型说“完成了”，其实没完成 | Harness：完成判定 |
+| 结果校验 | 未通过检查的产物被当作最终结果 | Harness：完成判定 |
 
 同一 SDK 可以同时实现循环和部分控制机制。以工具超时为例，循环需要把超时信息关联到原调用，重试策略还需判断这次操作是否可重放、剩余预算是否足够。
 
@@ -73,7 +75,7 @@ sequenceDiagram
 
 ### 3.1 三个粒度
 
-讨论预算、日志和恢复之前，先说清在哪个粒度上。
+从一次用户请求到完成任务，模型可能被调用多次，一次模型响应也可能包含多个工具调用。这里分别统计业务目标、交互轮次和循环步骤。
 
 | 粒度 | 定义 | 编程助手里的例子 | 典型控制 |
 |---|---|---|---|
@@ -81,25 +83,25 @@ sequenceDiagram
 | Turn | 用户发一条消息，到系统给出回复 | 用户追问“顺便把注释补上” | 单轮时延、单轮 token 上限 |
 | Step | Loop 里的一次“调模型 → 执行动作 → 写回” | 一次跑测试，或一次读文件 | 单步超时、重试次数、权限检查 |
 
-外面通常还有一层 Session（会话），管鉴权、超时和保留期。一个长 Task 可以跨多个 Turn，甚至跨多个 Session。
+会话（Session）保存交互历史，任务记录保存目标和验收状态。任务可以跨会话继续，同一会话也可能包含多个互不相关的任务。若要在重连后继续审批，应按任务标识找回待批准操作，不能把当前打开的会话当成任务本身。
 
-**术语要先对齐**。不同 SDK 里 “turn” 的含义不同：
+接入 SDK 时，先把它的计数单位映射到应用层：
 
 | SDK | 叫法 | 含义 | 对应本章 |
 |---|---|---|---|
 | OpenAI Agents SDK | `max_turns` 里的 turn | 一次 LLM 调用（文档原文 “agent-loop turns (LLM calls)”）。一次 `Runner.run` 是聊天里的一个逻辑 turn | Step；`Runner.run` 对应 Turn |
 | Claude Agent SDK | turn | 模型输出一次，SDK 执行其中的工具调用，结果送回模型。最后那次只有文字的回复也算一个 turn | Step |
-| LangGraph | super-step | 图执行的一个离散步；并行的节点共用一个 super-step，串行的节点各占一个 | 取决于你怎么画图，一个 Step 可能占两三个 super-step |
+| LangGraph | super-step | 图执行的一个离散步；并行的节点共用一个 super-step，串行的节点各占一个 | 一个图节点可调用模型多次，也可以完全不调用模型 |
 
-例如，两次模型回复分别要求调用工具，第三次才给出答案。按模型调用计数时，限制为两步会截断最终回复。
+例如，两次模型回复分别要求调用工具，第三次才给出答案。按模型调用计数时，限制为两步会截断最终回复。把两次独立的读取放进同一次模型响应，可能只需两步。参见[编程助手怎样统计轮次](../../../practice/coding-agents/README.md)。
 
-**为什么要分层**：每层出问题的处理方式不同。
+失败后的处理也取决于统计粒度：
 
 - Step 失败时，可恢复的只读调用可以在预算内重试。写入结果不明时先对账。
 - Turn 超时后返回已有结果和实际状态，只有后台任务仍在运行时才承诺继续处理。
 - Task 超预算：停下来，请用户决定是否追加，或者交付已有结论。
 
-预算至少要在 Task 和 Step 两层同时设。只按 Turn 设，用户多追问几轮，Task 总花费就没有上限；只按 Step 设，又拦不住总量。
+预算至少要在 Task 和 Step 两层同时设。限制一次调用的时长可以避免单步无限等待；限制任务总费用才能约束跨轮次、跨子任务的累计开销。
 
 ### 3.2 Step 状态机
 
@@ -136,13 +138,13 @@ stateDiagram-v2
 
 | 从 | 到 | 守卫 | 写什么 |
 |---|---|---|---|
-| 装配上下文 | 调用模型 | 取消、步数、token、金额、墙钟、连续被拒、校验失败次数、循环检测都未触发 | 日志：本步开始 |
+| 装配上下文 | 调用模型 | 取消、步数、token、金额、墙钟、累计被拒、校验失败次数、循环检测都未触发 | 日志：本步开始 |
 | 装配上下文 | 终止 | 上面任一条件触发 | 结束原因、已完成部分 |
 | 调用模型 | 解析输出 | 响应返回 | 步数 +1，token 和金额累加 |
 | 调用模型 | 调用模型 | 超时或限流，且已重试次数 < 上限 | 重试计数 +1 |
 | 调用模型 | 终止 | 重试用完 | 结束原因 `model_error` |
 | 解析输出 | 权限检查 / 校验 / 装配上下文 | 有工具调用 / 只有文字 / 都不是 | 无法解析时写回提示 |
-| 权限检查 | 执行工具 / 等待审批 / 装配上下文 | 全部放行 / 有 ask / 有 deny | 被拒时每个调用都写回“拒绝 + 原因”，被拒计数 +1 |
+| 权限检查 | 装配上下文 / 等待审批 / 执行工具 | 有拒绝或未知决策 / 其余情况下有待审批项 / 全部放行 | 整批拒绝时，对每个调用分别写回原因，累计一次拒绝 |
 | 等待审批 | 执行工具 / 装配上下文 | 同意 / 拒绝或超时 | 审批结果进日志 |
 | 执行工具 | 装配上下文 | 所有调用都有了结果 | 每个调用一条结果，异常也写成结果 |
 | 校验 | 完成 / 装配上下文 | 完成标准满足 / 不满足 | 不满足时写回缺什么，校验失败计数 +1 |
@@ -195,7 +197,7 @@ Turn 的状态最简单：收到消息，处理中，已回复。它的作用是
 下面的代码把第 3.3 节的转移表写成一个 Loop，用假的“模型”函数驱动。假模型可以按脚本返回回复，也可以永远不收尾。代码做三件事：
 
 1. 每次状态转移都记下来，结束时 assert 每一条都在允许的转移表里，并且第 3.4 节的转移数上界成立；
-2. assert “每个工具调用都有结果”这个不变量；
+2. 用“响应序号、批内序号”区分本轮各次调用，逐项检查回执。真实协议应使用原始调用 ID；
 3. 用假模型逐个触发 11 种结束方式：正常完成、步数、token、金额、墙钟、循环检测、策略拒绝、审批拒绝、校验不通过、模型重试用完、用户取消。最后一例确认超时重试、工具异常、无法解析的输出都不会终止任务。
 
 ```python
@@ -265,8 +267,10 @@ def run(model, tools, *, policy=lambda c: "allow", approver=lambda c: True,
                 else:
                     go(CALL)                     # 有上限的重试
         elif state == PARSE:
-            msgs.append({"role": "assistant", **reply})
-            if "tool_calls" in reply:
+            calls = [{**item, "id": (c["steps"], i)}
+                     for i, item in enumerate(reply.get("tool_calls", []))]
+            msgs.append({**reply, "role": "assistant", "tool_calls": calls})
+            if calls:
                 go(PERMIT)
             elif "text" in reply:
                 go(VALIDATE)
@@ -274,31 +278,31 @@ def run(model, tools, *, policy=lambda c: "allow", approver=lambda c: True,
                 msgs.append({"role": "system", "content": "输出无法解析，请重新给出"})
                 go(ASSEMBLE)
         elif state == PERMIT:
-            verdicts = [policy(call) for call in reply["tool_calls"]]
-            if "deny" in verdicts:
+            verdicts = [policy(call) for call in calls]
+            if any(v not in ("allow", "ask") for v in verdicts):
                 c["denials"] += 1
-                for call in reply["tool_calls"]:   # 简化：一个被拒，整批不执行；每个调用都写回结果
-                    msgs.append({"role": "tool", "content": "拒绝：该操作不允许，原因已记录"})
+                for call in calls:   # 简化：一个被拒，整批不执行；每个调用都写回结果
+                    msgs.append({"role": "tool", "id": call["id"], "content": "拒绝：本批未获授权"})
                 go(ASSEMBLE)
             else:
                 go(AWAIT if "ask" in verdicts else EXEC)
         elif state == AWAIT:
-            if all(approver(call) for call in reply["tool_calls"]):
+            if all(approver(call) is True for call, v in zip(calls, verdicts) if v == "ask"):
                 go(EXEC)
             else:
                 c["denials"] += 1
-                for call in reply["tool_calls"]:
-                    msgs.append({"role": "tool", "content": "审批人拒绝了这次调用"})
+                for call in calls:
+                    msgs.append({"role": "tool", "id": call["id"], "content": "审批人拒绝了这次调用"})
                 go(ASSEMBLE)
         elif state == EXEC:
-            for call in reply["tool_calls"]:     # 每个调用都要有结果，失败也写回
+            for call in calls:     # 每个调用都要有结果，失败也写回
                 try:
                     out = tools[call["name"]](**call["args"])
                 except Exception as e:
                     out = f"error: {type(e).__name__}: {e}"
                 key = h([call["name"], call["args"], out])
                 seen[key] = seen.get(key, 0) + 1
-                msgs.append({"role": "tool", "content": out})
+                msgs.append({"role": "tool", "id": call["id"], "content": out})
             go(ASSEMBLE)
         elif state == VALIDATE:
             if validator(reply["text"], msgs):
@@ -309,8 +313,9 @@ def run(model, tools, *, policy=lambda c: "allow", approver=lambda c: True,
                 go(ASSEMBLE)
 
     assert all(t in ALLOWED for t in trans), set(trans) - ALLOWED
-    n_calls = sum(len(m.get("tool_calls", [])) for m in msgs if m["role"] == "assistant")
-    assert n_calls == sum(m["role"] == "tool" for m in msgs)   # 不变量：每个调用都有结果
+    issued = [x["id"] for m in msgs if m["role"] == "assistant" for x in m["tool_calls"]]
+    returned = [m["id"] for m in msgs if m["role"] == "tool"]
+    assert sorted(issued) == sorted(returned)  # 允许结果乱序，不能重复或漏回
     progress = [m["content"] for m in msgs if m["role"] == "tool"]
     return dict(reason=reason or "success", **c, progress=progress, transitions=len(trans),
                 answer=reply.get("text") if state == DONE else None)
@@ -343,6 +348,15 @@ fresh = lambda i: call("read", path=f"f{i}.py")          # 每次读不同文件
 
 r = run(script(call("read", path="a.py"), final("ok")), tools)
 assert r["reason"] == "success" and r["steps"] == 2 and r["answer"] == "ok"
+
+# 两个调用只有第二个需要审批。策略缺少返回值时，两项都不执行。
+batch = {"tool_calls": [fresh(i)["tool_calls"][0] for i in (1, 2)]}
+r = run(script(batch, final("ok")), tools,
+        policy=lambda item: "ask" if item["id"][1] else "allow",
+        approver=lambda item: item["args"]["path"] == "f2.py")
+assert r["progress"] == ["content of f1.py", "content of f2.py"]
+r = run(script(batch), tools, policy=lambda item: None, max_denials=1)
+assert r["reason"] == "too_many_denials" and r["progress"] == ["拒绝：本批未获授权"] * 2
 
 r = run(forever(fresh), tools)
 assert r["reason"] == "max_steps" and r["steps"] == 20 and len(r["progress"]) == 20  # 进度不为空
@@ -381,11 +395,9 @@ r = run(script(TimeoutError(), call("fail"), {"tokens": 5}, final("修好了")),
 assert r["reason"] == "success" and r["progress"][0].startswith("error: ZeroDivisionError")
 ```
 
-几个结果值得看一眼，它们后面会用到：
+这个状态机把工具批次作为授权单位：任一项未获许可，整批都不执行，但仍按调用标识逐条返回结果。只比较数量会漏掉一种错误：同一个调用收到两次回执，另一个没有回执，两边总数仍然相等。这里的批内编号只在单次运行有效，跨进程恢复还要保留调用方给出的操作标识。
 
-- token 上限 100 万，每步 40 万 token，第 3 步结束时累计 120 万才停。上限在调用前检查、调用后记账，所以会超。第 6 节推出超多少。
-- 金额上限 100 美元，结束时花了 120 美元，原因相同。
-- 循环检测数的是“同一调用加同一结果”出现的次数，不是单看参数。第 7.1 节解释为什么要带上结果。
+计费示例在调用返回后才累加用量。每步 40 万 token 时，100 万的上限在第 3 步后才触发，累计已达 120 万；金额预算同样可能超支。未返回用量的超时请求在这个模拟中视为零成本，真实结算要另查提供方账单。
 
 ## 4 Harness 的职责清单
 
@@ -401,16 +413,16 @@ assert r["reason"] == "success" and r["progress"][0].startswith("error: ZeroDivi
 
 ![Harness 的职责挂在 Loop 的哪一步：中间一行是 Step 状态机，装配上下文、调用模型、解析输出、权限检查、执行工具；上下文装配和终止守卫挂在装配上下文，预算在装配前检查、调用返回后累加，权限按工具加参数定级，人在回路在等审批时暂停；解析出最终答案后进入校验，不通过就把缺什么写回上下文，工具结果成功或失败也都写回；日志在每次状态转移时追加，恢复靠 Checkpoint 加后续日志；底部是第 9 节的例子，100 万 token 预算在第 28 到 29 步之间触发，调用后记账最多花到接近 1.60 美元](assets/harness-layers.svg)
 
-日志按 Step 记，并带上 Task ID 和 Turn ID。只记到 Turn 粒度，出问题时只知道“哪一轮错了”，不知道是哪一步的工具结果导致的。Trace 的字段设计和回放见 [06 Trace 与回放](../../services/tracing-replay/README.md)。
+日志按 Step 记，并带上 Task ID 和 Turn ID。只记到 Turn 粒度，出问题时只知道“哪一轮错了”，不知道是哪一步的工具结果导致的。Trace 的字段设计和回放见 [Trace 与回放](../../services/tracing-replay/README.md)。
 
-**另一种分法：引导与感知**。上表按 Loop 的位置分职责。Birgitta Böckeler 在 martinfowler.com 的文章 *Harness engineering for coding agent users*（2026-04-02）按“控制作用在动作前还是动作后”分。引导（guides）是前馈控制，在 Agent 动手之前预判它的行为、把它往对的方向引，目的是提高第一次就做对的概率。感知（sensors）是反馈控制，在 Agent 动手之后观察结果，帮它自我纠正；信号越适合模型读，效果越好。两类各自再分计算型和推断型：计算型是确定性的、在 CPU 上跑，毫秒到秒级，结果可靠，例如测试、linter、类型检查、结构分析；推断型靠模型做语义判断，例如 AI 代码审查、评委（LLM-as-Judge），更慢、更贵、结果不确定。文章没有画一张标好的 2×2 表，但总览图和示例表就是按这两个维度交叉的。把本章的机制放进去：
+设计质量检查时，可以进一步区分动作前的引导和动作后的反馈。以下根据 Birgitta Böckeler 的[分类](https://martinfowler.com/articles/harness-engineering.html)整理，例子来自编程助手：
 
-| | 计算型 | 推断型 |
+| 检查时机 | 可执行规则 | 语义判断 |
 |---|---|---|
-| 引导（动作前） | 文章举的是语言服务器、CLI、脚本、codemod，本章没有专门讲 | system prompt、规则和参考文档；文章的例子是 `AGENTS.md` 和 Skills；本章第 5 节的完成清单和“删改测试不可接受”的提示词 |
-| 感知（动作后） | 第 7.2 节的循环检测器、“最后一次修改之后必须有通过的测试”这条规则、按工具事件做的完成清单校验 | 独立的评分器 Agent（第 5 节，生成与评估分离）、文章里的审查 Agent |
+| 修改前 | 读取项目的语言版本、构建入口与可用命令 | 根据任务选择适用的项目约定和技能 |
+| 修改后 | 检查最后一次修改后是否执行了指定测试，核对退出状态 | 由独立审查者判断改动是否满足需求、是否遗漏边界条件 |
 
-文章的判断是两类都要：只有反馈，Agent 会一直重复同样的错误；只有前馈，规则写了却永远不知道有没有生效。文章还指出计算型感知便宜，可以每次改动都跑。推断型感知更慢更贵，要挑地方用：文章的流程图里，代码审查放在 Agent 自己改代码的循环里，更重的架构审查放在合入之后的流水线里。注意这套分法讲的是“产出质量怎么管”，本章的预算、终止、权限、暂停恢复不在其中，它们管的是 Loop 能做到哪、做多少，两种分法是互补的。
+例如，项目指令可以说明测试命令，执行记录才能证明命令实际运行过。受测版本、匹配用例数和结果可由程序核对；需求是否覆盖完整，则要回到用户约束与修改内容。引导、验收和权限检查解决不同的问题，不能用一条提示同时替代三者。
 
 ## 5 终止条件
 
@@ -427,28 +439,22 @@ assert r["reason"] == "success" and r["progress"][0].startswith("error: ZeroDivi
 | token 或金额预算 | 服务端计量 | 成本失控 | `max_tokens`、`max_cost` |
 | 墙钟时间 | 服务端计时 | 用户等不起 | `wall_time` |
 | 循环检测 | 规则：相同调用加相同结果重复、来回打转、连续多步没有新信息 | 来回打转 | `loop_detected` |
-| 连续被拒 | 权限层计数 | 模型反复尝试被禁止的动作 | `too_many_denials` |
-| 校验连续不通过 | 校验器计数 | 模型反复宣布完成 | `invalid_final` |
+| 累计被拒 | 权限层计数 | 模型反复尝试被禁止的动作 | `too_many_denials` |
+| 校验累计不通过 | 校验器计数 | 模型反复宣布完成 | `invalid_final` |
 | 模型调用重试用完 | 网关 | 下游故障 | `model_error` |
 | 用户取消 | 用户 | 用户不要了 | `cancelled` |
 
 步数和费用由执行器计量，超时由时钟判断，取消来自用户，任务验收读取交付物或外部状态。若这些信号都由模型自行报告，一次错误判断就可能使多个检查同时失效。
 
-上限首先受可用费用、服务超时和用户等待时间约束。在这些约束内，用评测集比较不同上限下的成功率和额外成本。只统计已完成任务会遗漏被现有上限截断的慢任务，需要单独检查这些任务继续执行能否获益。切换模型或工具后，应重新测量调用分布。下表中的框架参数采用不同的计数单位。
+上限首先受可用费用、服务超时和用户等待时间约束。在这些约束内，用评测集比较不同上限下的成功率和额外成本。只统计已完成任务会遗漏被现有上限截断的慢任务，需要单独检查这些任务继续执行能否获益。切换模型或工具后，应重新测量调用分布。若要跨框架比较上限，先按[计数单位](#31-三个粒度)还原实际模型调用和工具执行，再看[终止信号](#111-三个框架的循环结构)。
 
-| 框架 | 上限 | 默认值 | 超限时 |
-|---|---|---|---|
-| OpenAI Agents SDK | `max_turns` | 源码里 `DEFAULT_MAX_TURNS = 10`（`src/agents/run_config.py`，main 分支）；传 `None` 关闭 | 抛 `MaxTurnsExceeded` |
-| Claude Agent SDK | `max_turns`、`max_budget_usd` | 都是不限 | 结果消息的 `subtype` 为 `error_max_turns` 或 `error_max_budget_usd` |
-| LangGraph | `recursion_limit`，按 super-step 计 | 1.1.4 起是 10,007；1.0.6 到 1.1.3 是 10,000 | 抛 `GraphRecursionError` |
+终止记录至少应包含任务标识、结束原因、已验证的产物版本、尚未完成的步骤和结果未知的外部写入。只给调用方一条错误消息，无法判断是可以重试、需要对账，还是已有可交付的部分结果。
 
-10 对于一个编程任务太小，10,007 对于一个只有三个节点的图又太大。默认值反映的是框架的定位，不是你的任务需要多少步。
+还要区分协议结束、调用成功和交付通过。以 [Claude Agent SDK](../../../practice/coding-agents/claude-code.md) 为例，`subtype` 为 `success` 时仍要检查 `is_error`。若流先返回错误结果再抛异常，两者可能对应同一次尝试。应按尝试标识合并记录，再判断能否重试。
 
-**终止时返回什么**：已完成的部分、当前进度、停下的原因。调用方据此决定追加预算重跑、转人工，还是交付部分结果。Claude Agent SDK 的结果消息有五种 `subtype`：`success`、`error_max_turns`、`error_max_budget_usd`、`error_during_execution`、`error_max_structured_output_retries`。只有 `success` 带 `result` 字段；所有种类都带 `total_cost_usd`、`usage`、`num_turns`、`session_id`，超限后可以按 `session_id` 恢复会话继续。OpenAI Agents SDK 用异常表达超限，但所有 `Runner` 入口都接受 `error_handlers`，支持的键是 `"max_turns"`、`"model_refusal"`、`"invalid_final_output"`，处理函数可以返回一个受控的兜底输出，而不是让运行以错误结束。
+Anthropic 的[长任务实践](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)用功能清单记录各项验收状态。若测试只覆盖单个接口，不能据此勾选整个端到端流程。对无法完全自动判定的质量要求，可以让独立评估者对照原始需求检查候选结果，保留判断依据。
 
-**完成判定不能只靠模型**。Anthropic 的长任务文章观察到，模型会在只做了单元测试或 `curl` 检查后就把功能标成完成，实际端到端跑不通；有的会话看到已有进展就宣布整个项目完成。他们的做法是一份 JSON 功能清单（例子里有 200 多项），每项初始为 `"passes": false`，Agent 只能改这个字段，提示词写明删改测试是不可接受的。另一篇 Harness 设计文章补充：让 Agent 给自己的产出打分，它倾向于自信地夸奖，即使人看来质量平平；把干活的 Agent 和打分的 Agent 分开，并把单独的评估者调得更挑剔，比让生成者自我批评容易得多。所以完成标准要写成可检查的清单，由系统或独立的评分器检查。检测规则见第 7.1 节。
-
-**提前收工**：有的模型接近上下文上限时会提前收尾（context anxiety），应对办法见 [02 上下文压缩](../../context/context-compaction/README.md)。
+**提前收工**：有的模型接近上下文上限时会提前收尾（context anxiety），应对办法见 [上下文压缩](../../context/context-compaction/README.md)。
 
 ## 6 预算：怎么计、什么时候查、会超多少
 
@@ -464,7 +470,7 @@ T_in(S) = Σ_{i=0}^{S-1} (P + i·g) = S·P + g·S·(S−1)/2
 
 1. **步数和 token 不是一回事**。步数翻倍，累计输入接近 4 倍。只设步数上限，管不住 token。
 2. **反过来能解出 token 预算允许的最大步数**。解 T_in(S) ≤ B 即可。
-3. **压缩的收益也在这里**。把 g 压小，或者每隔几步把上下文缩回接近 P，二次项就变成分段的小二次项。压缩策略见 [02](../../context/context-compaction/README.md)。前缀缓存降的是单价，不降 token 数，见 [inference/05](../../inference/agent-serving/README.md)。
+3. **压缩的收益也在这里**。把 g 压小，或者每隔几步把上下文缩回接近 P，二次项就变成分段的小二次项。压缩策略见 [上下文压缩与断点续跑](../../context/context-compaction/README.md)。前缀缓存降的是单价，不降 token 数，见 [Agent 推理服务](../../inference/agent-serving/README.md)。
 
 预留金额前，要确定单次费用上限 c_max。若已知输入长度上限、最大输出、最高适用费率和额外收费项，可按缓存未命中估算输入费用，再加上输出和其他费用上限。若服务端会自动追加无法估量的内容，或工具还能派生未计费的子请求，这个估算无法保证总额不超支。
 
@@ -629,7 +635,7 @@ assert round(4 * C / B, 2) == 0.48                  # 代价：4 路并发时要
 
 模拟里随机花费的超支（k = 4 时 0.436 美元）低于上界 0.48 美元，因为随机情况下 k 个调用很难同时在最坏时刻发出、又都花满。设余量要按上界，不能按观察到的平均值。
 
-**并发从哪来**。Claude Agent SDK 文档写明，同一个 turn 里的多个工具调用，只读工具（`Read`、`Glob`、`Grep` 和标了只读的 MCP 工具）可以并发，修改状态的工具（`Edit`、`Write`、`Bash`）串行；自定义工具默认串行，设了 `readOnlyHint` 才并行。工具本身不花模型 token，但如果一个工具会调用付费 API，或者派生子 Agent，它就是预算里的一路并发。并发执行器的设计见 [04 工具编排](../../tools/tool-orchestration/README.md)。
+**并发从哪来**。Claude Agent SDK 文档写明，同一个 turn 里的多个工具调用，只读工具（`Read`、`Glob`、`Grep` 和标了只读的 MCP 工具）可以并发，修改状态的工具（`Edit`、`Write`、`Bash`）串行；自定义工具默认串行，设了 `readOnlyHint` 才并行。工具本身不花模型 token，但如果一个工具会调用付费 API，或者派生子 Agent，它就是预算里的一路并发。并发执行器的设计见 [工具编排](../../tools/tool-orchestration/README.md)。
 
 ### 6.4 预算用完时还有调用在途
 
@@ -801,7 +807,7 @@ assert not premature_done([("edit", "ok"), ("run_tests", "fail"), ("edit", "ok")
 | 中断 | 用户中途叫停，或补充一条约束 | 用户发现方向错了 | 要处理执行到一半的工具调用 |
 | 接管 | Agent 卡住或终止后，人从断点接手 | 长尾难题 | 交接信息要足够完整 |
 
-哪些动作要确认、审批弹窗太多怎么办，见 [03 沙箱与权限](../../tools/sandbox-permissions/README.md)。这一节只讲 Loop 这一侧：暂停、存盘、恢复。
+哪些动作要确认、审批弹窗太多怎么办，见 [沙箱与权限](../../tools/sandbox-permissions/README.md)。这一节只讲 Loop 这一侧：暂停、存盘、恢复。
 
 ### 8.2 暂停与恢复的状态机
 
@@ -845,7 +851,7 @@ stateDiagram-v2
 
 - **事件日志是唯一的状态来源**。只追加，任务进度只从持久化记录重建。外部写操作是否已经生效，仍需查询下游。
 - **每个副作用拆成两个事件**：发出前写 `intent`（带幂等键），拿到结果后写 `result`。有 `intent` 没 `result` 的步骤就是“结果未知”。
-- **幂等键标识一次逻辑操作**。本例每个步骤只执行一次，键可用 Task ID 加步骤名。一般情况下，恢复前要核对审批对象、参数和去重期限，按 [02 的恢复流程](../../context/context-compaction/README.md#44-恢复流程) 处理未决调用。
+- **幂等键标识一次逻辑操作**。本例每个步骤只执行一次，键可用 Task ID 加步骤名。一般情况下，恢复前要核对审批对象、参数和去重期限，按 [断点恢复流程](../../context/context-compaction/README.md#44-恢复流程) 处理未决调用。
 - **审批也是事件**。只接受“当前确实在等的那一步”的审批，已经审批过的再提交就拒绝。
 
 ### 8.4 实现：审批暂停后从磁盘恢复
@@ -1049,9 +1055,9 @@ OpenAI Agents SDK 有一个对应的开关，在 `RunConfig(tool_execution=ToolE
 
 正在执行的工具调用，要么等它结束，要么取消并把“已取消”写回上下文，不能留下一个没有结果的调用。Claude Agent SDK 的流式输入模式下，一个 turn 因 `max_turns` 结束时还在排队的消息，不会塞进这个 turn 的最后一次模型调用，而是开一个新 turn 处理，并且 `max_turns` 计数从头开始。
 
-**拒绝要写回原因**。模型不知道自己被拒，会换个参数再调同一个工具。Claude Agent SDK 的做法是把拒绝消息作为工具结果交给模型；OpenAI Agents SDK 可以给 `state.reject(...)` 传 `rejection_message`。审批界面展示的内容要由执行器从真实参数生成，不能用模型写的说明，见 [03](../../tools/sandbox-permissions/README.md)。
+**拒绝要写回原因**。模型不知道自己被拒，会换个参数再调同一个工具。Claude Agent SDK 的做法是把拒绝消息作为工具结果交给模型；OpenAI Agents SDK 可以给 `state.reject(...)` 传 `rejection_message`。审批界面展示的内容要由执行器从真实参数生成，不能用模型写的说明，见 [沙箱与权限](../../tools/sandbox-permissions/README.md)。
 
-## 9 数值例子：给一个任务配预算
+## 9 如何为单个任务分配调用预算
 
 把第 6 节的数字串起来，给一个虚构的编程任务配一套预算。条件：
 
@@ -1077,13 +1083,11 @@ OpenAI Agents SDK 有一个对应的开关，在 `RunConfig(tool_execution=ToolE
 
 ## 10 把编程助手接入报告系统
 
-接入编程助手时，宿主需要记录哪条命令启动了工作、从哪个分支继续，以及哪份测试报告通过了验收。以下对照的接口来自 pi 的 `e8cc12f`、DeepSeek Harness 的 `5cbf6b8` 和 2026 年 12 月 16 日查阅的 Codex、Claude Agent SDK 文档。示例中的表名、任务号和验收规则为教学设定。
+一份自动生成的测试报告可能格式正确，却引用了另一轮执行的数据。要判断报告是否可交付，宿主必须能回答四个问题：当前任务从哪里继续，哪些尝试被采纳，哪些事件属于本轮，以及预算是否足够。以下实验用简化记录分别验证这些条件。
 
-### pi
+### 恢复时沿父指针找分支
 
-极简运行时可以把对话、工具调用和分支选择留在同一份会话记录里。pi 的[会话格式](https://github.com/earendil-works/pi/blob/e8cc12fd145f27bbe57b333354f35e44aef4c85e/packages/coding-agent/docs/session-format.md)使用逐行 JSON。首行记录会话元数据，后续条目通过 `id` 和 `parentId` 组成树。文件按追加顺序排列，当前分支由父子关系决定。
-
-开发者先要求按失败用例数排序，又希望查看各套件的失败率。若两次分析共用同一份清洗结果，可以回到清洗完成的位置创建分支。直接读取“最后三行”会把先前排序结果混入新任务。下面只模拟父指针，不涉及完整的消息转换。
+开发者先按失败数排序，又想按失败率查看各套件。两次分析可以从同一份清洗结果分叉。如果日志按时间追加，直接取最后三行，会把旧图混入新分支。[pi 的会话记录](../../../practice/harness/pi.md)展示了这个区别。这里仅保留父子关系。
 
 ```python
 parent = {"清洗": None, "按失败数": "清洗", "旧图": "按失败数",
@@ -1100,41 +1104,11 @@ assert branch("新图") == ["清洗", "按失败率", "新图"]
 assert "旧图" in list(parent)[-3:] and "旧图" not in branch("新图")
 ```
 
-#### 分支选择与模型输入
+切换分支只改变本次读取的记录。若两次绘图都写入同一路径，切回旧分支也无法找回被覆盖的图片。需要复现时，给输出文件单独保存版本。
 
-在活动路径上找到最近一条压缩记录。`firstKeptEntryId` 指出压缩前的保留起点。它指向压缩条目本身时，更早的原始消息都不进入这次上下文。重建时先恢复该处的系统提示与工具声明，写入摘要，再加入保留区间的非系统条目以及压缩后的新条目。旧系统消息已折叠进检查点，若重复追加就会让过时的工具声明重新出现。
+### 区分尝试记录与模型历史
 
-还要区分原始记录和模型实际读到的内容。pi 的 `context_edit` 可以在当前分支上改写某条消息未来的呈现，原始记录仍保留。若发现一条工具结果在日志里存在而模型没有用到，先定位叶节点，再核对压缩边界和该分支上最后一次上下文编辑。切换分支也不会恢复磁盘上的旧图。需要同时查看两份分析时，分别给输出分配文件版本。
-
-[RPC 客户端](https://github.com/earendil-works/pi/blob/e8cc12fd145f27bbe57b333354f35e44aef4c85e/packages/coding-agent/docs/rpc.md)应先订阅事件，再发送 `prompt`。收到成功响应后，按 [命令处置结果](https://github.com/earendil-works/pi/blob/e8cc12fd145f27bbe57b333354f35e44aef4c85e/packages/coding-agent/docs/rpc-commands.md#prompt)决定下一步。
-
-| `data.disposition` | 这条命令发生了什么 | 宿主要核对什么 |
-|---|---|---|
-| `handled` | 扩展或输入处理器已处理本次输入 | 由该处理器说明结果。若它另起任务，使用该任务的标识跟进 |
-| `queued` | 输入进入正在运行的会话队列 | 保存业务请求和队列项之间的关系，不能把眼前一轮的输出交给新请求 |
-| `started` | 接受输入并启动运行 | 观察运行事件，检查最终的产物和失败原因 |
-
-一次底层运行发出 `agent_end` 后，仍可能发生重试或压缩。`agent_settled` 表示不会继续自动执行。若子进程提前退出或宿主超时，就转入结果核对，避免永远等待一个已经无法发送的事件。
-
-### DeepSeek Harness
-
-不同项目的测试框架、结果解析器与导出格式各异。共用一套执行服务时，可以把这些差异放在插件与配置中。DeepSeek Harness 的[架构说明](https://github.com/deepseek-ai/deepseek-harness/blob/5cbf6b8d614020bb10f4c1343b0f26c61a40767f/docs/architecture.md)把模型适配、工具注册、执行循环和会话日志都组织成 Cordis 插件。`profile` 描述要启动的组合，`bundle` 分发配置条目和相应代码，补丁按顺序调整这些条目。相同的插件清单可以得到不同的实际配置。排查一份报告时需要保存运行时版本、合成配置的摘要和测试数据版本。
-
-测试插件显示“跳过 2 条用例”，模型却把这两条也计入已执行总数。排查时先确认跳过记录是否进入了模型读到的会话。仅凭一段流式文字，很难判断模型下一次请求会看到什么。下图聚焦一次模型请求的尝试，省略了插件回调和工具执行。
-
-```mermaid
-flowchart TB
-    A[本步装配模型与工具视图] --> B[发起尝试]
-    B --> C[进程内增量 agent/assistant-stream]
-    C -->|提交回复| D[assistant/message]
-    C -->|记录未采用的尝试| E[assistant/attempt]
-    C -->|提交前进程退出| F[本次流可能没有持久记录]
-    E -->|若决定重试| B
-    D --> G[从会话日志投影模型历史]
-    E -.-> H[核对尝试次数和失败耗时]
-```
-
-`assistant/message` 和 `assistant/attempt` 都可持久化。前者能进入模型历史，后者让审计程序知道曾有一次尝试。`deriveMessages()` 跳过未采用的尝试。下面只投影助手侧的记录，用一条半途失败的候选回复展示差别。
+测试套件有 30 条用例，其中 2 条跳过。第一次生成尚未完成就失败，重试后才提交正确统计。审计时需要两次尝试，下一步推理只应读到被采纳的回复。下面借用 [DeepSeek Harness 的日志类型](../../../practice/harness/deepseek-harness.md)演示筛选规则。
 
 ```python
 log = [('assistant/attempt', '实际执行 30 条用例'),
@@ -1150,24 +1124,11 @@ assert assistant_history(log) == ['实际执行 28 条用例']
 assert len(log) == 2
 ```
 
-同一步重试时会保留装配结果和 `ToolStep`。运行时事实可以重新读取，这不保证两次请求逐字相同。若工具声明在两次尝试间升级，下一次装配才会纳入新的声明。同一工具还可能读到重新运行的测试结果。要复现一次统计，需要分别保存工具定义、测试运行标识和输入快照。
+日志只能说明采纳了哪次回复。若重试期间测试又运行了一遍，还要检查两次读取的数据版本是否相同。
 
-### Codex
+### 用任务标识过滤迟到事件
 
-每天定时生成报告时，调度器通常只需提交任务、保存结果、核验文件。[非交互执行](https://developers.openai.com/codex/noninteractive/)适合这种有限生命周期的作业。需要让开发者在生成期间补充说明、批准操作或切换会话时，[App Server](https://developers.openai.com/codex/app-server/)提供更细的通信接口。
-
-| 观察点 | `codex exec --json` | App Server |
-|---|---|---|
-| 消费方式 | 解析标准输出的 JSON Lines，另查进程退出状态 | 连接初始化后，用请求与通知跟踪指定线程中的轮次 |
-| 单项结束 | `item.completed` | `item/completed` |
-| 一轮终止 | `turn.completed` 或 `turn.failed` | `turn/completed`，再读 `turn.status` |
-| 程序中断 | 末条事件不完整时保留已知信息，核对实际文件 | 连接断开时按线程与轮次核查状态，不能把断开当成取消成功 |
-
-CLI 的 `-o` 可另存最后一条消息。写入这份消息与完成报告文件的验收是两个独立动作。App Server 的 `turn.status` 可为 `completed`、`interrupted` 或 `failed`。界面上的“停止”按钮发出 `turn/interrupt` 后，应等待终态再决定是否继续这个任务。
-
-App Server 的线程保留对话，一轮交互属于一个线程，一轮又可能包含多条消息、工具调用或文件变化。完成初始化之后，用 `thread/start` 建立线程，随后以线程标识发出 `turn/start`。启动响应可以用来建立关联。界面收到增量时更新显示，收到 `item/completed` 时收齐一项工作，等 `turn/completed` 再检查本轮状态。取消和失败也可能使一轮结束。仅凭方法名包含 `completed` 无法判定成功。
-
-同一线程里，开发者先请求“预览”，再请求“生成正式表”。旧预览的迟到事件不能改写正式任务。适配层可按线程、轮次、条目标识保存局部结果，再把已完成的文件版本交给独立验收程序。下面的实验只保留判断所需字段，模拟重复通知和迟到通知，不需要启动 Codex。
+同一线程先生成预览，再生成正式表。若旧预览的一行在正式表生成期间才到达，按套件名合并会错误地补齐缺项。参考 [Codex 的线程与轮次](../../../practice/coding-agents/codex.md)，以下先按线程和轮次筛选，再核对终态和套件集合。
 
 ```python
 def evaluate(events, active, required):
@@ -1193,15 +1154,11 @@ assert evaluate(rows + [old, rows[0], end], ("t", 2), expected) == "套件集合
 assert evaluate(rows + [("t", 2, "candidate", "C", None), end], ("t", 2), expected) == "通过"
 ```
 
-这里 `candidate` 是应用解析候选表后生成的内部记录。此检查只回答套件是否齐全，C 的 `None` 表示未运行。还要在解析原文件时拒绝同一套件的重复行，按原始执行记录重新计算分子与分母。
+`candidate` 是应用解析候选表后生成的内部记录。这里的“通过”只表示套件齐全，C 的 `None` 表示未运行。相同通知可以重复送达，原文件里的重复行却应单独检查。最终仍需按执行记录复算分子和分母。
 
-### Claude Code
+### 按模型响应统计轮数
 
-[Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/agent-loop)将 Claude Code 的执行循环提供给宿主程序。应用消费消息流，通过工具控制和回调执行策略。例如，统计程序先读取测试套件清单，再读取用例执行结果，最后写出 CSV。假设模型每次只调用一个工具，这里有三次带工具调用的输出。如果还需要一次纯文本答复，`max_turns` 至少要容纳四次。若两份输入同轮并行读取，所需轮数又会改变。
-
-一次模型输出可能拆成多条 `AssistantMessage`，同一次响应中的内容块共享消息标识。`UserMessage` 可能携带工具结果，也可能是运行中收到的用户补充。要复原调用关系，先按响应标识归并内容块，再按调用标识匹配结果。不能简单地把每一条 `UserMessage` 算成一次用户提问。
-
-假设两次读取互不依赖，模型在同一轮提出两次调用，随后另起一轮写文件，最后生成纯文本答复。以下按 SDK 的消息语义构造简化记录，假设各次请求均未重试，只有一个主会话。可以在两种调度顺序下核对轮数。
+一次模型响应可能包含多次工具调用，也可能拆成多段消息。参考 [Claude Agent SDK 的执行循环](../../../practice/coding-agents/claude-code.md)，假设每个响应有唯一标识，没有重试和子任务。读取清单和读取记录互不依赖，能否并行提出两次调用，会直接影响轮数预算。
 
 ```python
 def count_turns(blocks):
@@ -1214,45 +1171,24 @@ assert len(parallel) == len(serial) == 4
 assert count_turns(parallel) == 3 and count_turns(serial) == 4
 ```
 
-实际接入时检查 `ResultMessage.subtype`、用量与终止原因，并处理异常退出。结果消息之后还可能收到系统事件，应继续消费到流结束。把流里最后一条消息直接当作最终答复，会偶发地把状态通知当成报告。
+若预算仅允许三轮，串行方案完成写表后就无法再生成答复。此时文件可能完整，交互却没有正常结束。恢复前先校验已有文件和交付记录，避免重发报告。反过来，交互正常结束也不能证明统计没有漏项。
 
-假设第三轮已经写完 CSV，随后收到 `error_max_turns`。对用户而言，当前运行未正常返回最终答复，文件则可能完整。调度器先核对 CSV 的版本、列、套件集合和实际执行数，再决定能否交付已验证的部分。若计划继续执行，先恢复已有会话与文件记录，避免将同一份报告重复发送。若 SDK 给出成功结果但文件漏掉一个测试套件，仍需回到任务验收。
-
-### 选择接入位置
-
-| 需求 | 值得保留的记录 | 一项验收实验 |
-|---|---|---|
-| 切换分析分支 | pi 当前叶节点和对应产物版本 | 在旧分支改排序，检查新图是否仍可复现 |
-| 为不同测试框架装配插件 | DeepSeek Harness 的配置摘要和会话输入 | 重启后重建同一次请求，核对解析规则和数据版本 |
-| 交互式预览 | Codex 的线程、轮次与条目标识 | 让旧预览晚到，核对正式表不受影响 |
-| 托管多轮工具执行 | Claude Agent SDK 的会话、终止原因与候选结果 | 将轮数限制在最后一次写入，分开检查任务状态和文件状态 |
-
-这些能力在多个实现中都可以找到。选型时可用同一份输入、同一套验收规则运行上述实验，再比较宿主必须自行保存哪些状态。
-
-## 11 对比与取舍
+## 11 执行循环、预算控制与恢复粒度
 
 ### 11.1 三个框架的循环结构
 
-以下只写官方文档或源码里写明的部分，2026-11 查阅。版本变化快，用之前以当时的文档为准。
+用同一个任务比较三种控制方式：读取两个文件、生成差异并等待确认，获批后写入目标目录。表中列出宿主需要观察的信号，具体接口见项目解析。
 
-| | OpenAI Agents SDK | Claude Agent SDK | LangGraph |
+| 决策 | [OpenAI Agents SDK](../../../practice/frameworks/openai-agents-sdk.md) | [Claude Agent SDK](../../../practice/coding-agents/claude-code.md) | [LangGraph](../../../practice/frameworks/langgraph.md) |
 |---|---|---|---|
-| 循环由谁写 | SDK 的 `Runner`：调模型；最终输出就返回，Handoff 就换 Agent 重跑，工具调用就执行、追加结果、重跑 | SDK 内置 Claude Code 的循环 | 你用节点和边画出来 |
-| 何时算结束 | 输出了期望类型的文本，且没有工具调用；`tool_use_behavior` 还可以设成第一个工具的结果就是最终输出（`stop_on_first_tool`）或调到指定工具就停（`StopAtTools`） | 模型给出不含工具调用的回复 | 所有节点都不再活跃、没有消息在途 |
-| 步数上限 | `max_turns`，按 LLM 调用计，默认 10；超限抛 `MaxTurnsExceeded` | `max_turns`，按 turn 计（含最后的纯文字 turn），默认不限 | `recursion_limit`，按 super-step 计，1.1.4 起默认 10,007；超限抛 `GraphRecursionError` |
-| 金额上限 | 文档未提供内置项 | `max_budget_usd`，调用后记账，覆盖子 Agent | 自己在状态里计 |
-| 并行工具 | 本章查阅的页面未写明执行方式 | 只读工具并发，改状态的工具串行；自定义工具默认串行 | 并行分支在同一个 super-step |
-| 超限时 | 异常；`error_handlers` 可给兜底输出 | 结果消息的 `subtype` 区分，带 `session_id` | 异常 |
-| 多 Agent | Handoff：切换当前 Agent，继续同一个循环 | Subagent：子 Agent 只把最终回复交回主 Agent | 子图 |
-| 审批 | 工具设 `needs_approval`，暂停后从 `result.interruptions` 取待审项 | 权限模式、allow/deny 规则、hooks、`canUseTool` 回调 | `interrupt()` 加 checkpointer |
-| 持久化与恢复 | `RunState` 序列化为 JSON 或字符串，`Runner.run(agent, state)` 恢复 | 按 `session_id` 恢复或分叉会话，可配 `session_store` | checkpointer 按 thread 存快照，`Command(resume=...)` 恢复 |
-| 恢复粒度 | 从停下的地方继续，但不保证工具只执行一次 | 恢复完整的会话上下文 | 整个节点从头重跑 |
+| 下一步由谁推进 | `Runner` 根据模型响应处理工具、交接或最终输出 | 内置编程循环执行工具并回传结果 | 应用定义节点与边，节点内可再运行模型循环 |
+| 限制的是什么 | `max_turns` 限制模型调用轮次 | `max_turns` 包括最后的纯文本响应，`max_budget_usd` 限制费用 | `recursion_limit` 约束图的执行步，不能直接限制节点内的模型调用 |
+| 到达上限如何识别 | 未配置兜底处理时，轮数超限抛 `MaxTurnsExceeded` | 结果子类型可区分 `error_max_turns` 和 `error_max_budget_usd` | 捕获 `GraphRecursionError`，另查未完成节点 |
+| 怎样批准写入 | 从 `result.interruptions` 取待审操作，保存 `RunState` | 通过工具规则、Hooks 或授权回调处理 | 用 `interrupt()` 暂停，按原线程与检查点恢复 |
 
-OpenAI Agents SDK 原语少，编排用普通代码写。Claude Agent SDK 直接给一个现成 Agent 的 Harness，包括工具、压缩、权限和花费上限。LangGraph 不规定 Agent 长什么样，只管流程和状态持久化，步数上限的默认值很大，因为它的“步”是图的执行步，不是模型调用。
+若两个文件在一次模型响应中同时请求读取，工具执行次数是两次。若把两个读取节点放在图的同一步，两次读取只占一个图执行步。若把整个模型循环放进一个节点，即使图只前进了一步，节点内部也可能花掉全部任务预算。跨框架对比应记录真实调用数、外部写入次数、时间和费用。
 
-**它们都不替你做的**：业务的完成标准、工具参数的业务校验、按风险分级的审批策略、跨子 Agent 的硬预算、有副作用工具的幂等键、评测门禁。这些是 Harness 里和业务绑定的部分。
-
-例如，编程助手可以复用内置文件工具。审批流程若需要按节点恢复，应先验证断点粒度与副作用顺序。业务工具、费用结算和验收规则可以独立测试，替换 SDK 时只需重写调用适配部分。
+最后验证一项与框架无关的条件：用户批准的是哪一版差异？若等待期间目标文件已更新，需要重新计算差异并核对原批准是否仍适用。仅凭会话已恢复或审批标志为真无法回答这个问题。
 
 ### 11.2 预算的三种执行方式
 
@@ -1274,7 +1210,7 @@ OpenAI Agents SDK 原语少，编排用普通代码写。Claude Agent SDK 直接
 
 粒度越细，重做得越少，但每一步都要写盘，下游也要配合。多数系统的选择是：只读步骤按节点粒度，接受重做；有副作用的步骤用两段式记录加幂等键。
 
-**Harness 组件要随模型重测**。Anthropic 的 Harness 设计文章提出：每个 Harness 组件都编码了一个“模型自己做不到什么”的假设；这些假设可能本来就不对，模型变强后也会很快过时。作者建议一次只去掉一个组件做对比，因为一次去掉很多，就说不清是哪个在起作用。他的结论是，有用的 Harness 组合不会随模型变强而缩小，而是会移动。本章的循环检测阈值、校验失败上限、审批范围都属于这类假设，换模型后要在评测集上重测。
+[Harness 设计实践](https://www.anthropic.com/engineering/harness-design-long-running-apps)建议更换模型时逐项验证辅助机制。可以固定任务、工具和模型，一次只调整循环检测阈值或修正次数上限，比较成功率、误停率和额外费用。业务授权、数据隔离和强制评审属于外部约束，模型能力提升不改变这些要求。
 
 ## 12 一次失败的验收
 
@@ -1311,7 +1247,7 @@ assert sum(passed.get(k, 0) for k in suites) / sum(executed.get(k, 0) for k in s
 - OpenAI，[Running agents](https://openai.github.io/openai-agents-python/running_agents/)，OpenAI Agents SDK 文档，2026-11 查阅（循环、`max_turns`、`error_handlers`、`ToolExecutionConfig.pre_approval_tool_input_guardrails`）
 - OpenAI，[Agents](https://openai.github.io/openai-agents-python/agents/)，OpenAI Agents SDK 文档，2026-11 查阅（`tool_use_behavior`、`reset_tool_choice`）
 - OpenAI，[Human-in-the-loop](https://openai.github.io/openai-agents-python/human_in_the_loop/)，OpenAI Agents SDK 文档，2026-11 查阅（`needs_approval`、`RunState` 序列化与恢复、不保证只执行一次）
-- OpenAI，[`src/agents/run_config.py`](https://github.com/openai/openai-agents-python/blob/main/src/agents/run_config.py)，openai-agents-python 源码，main 分支，2026-11 查阅（`DEFAULT_MAX_TURNS = 10`、`pre_approval_tool_input_guardrails: bool = False`）
+- OpenAI，[`src/agents/run_config.py`](https://github.com/openai/openai-agents-python/blob/main/src/agents/run_config.py)，openai-agents-python 源码，main 分支，2026-11 查阅（`pre_approval_tool_input_guardrails` 的默认值）
 - LangChain，[Interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts)，LangGraph 文档，2026-11 查阅（checkpointer 与 thread ID、节点重跑、按下标匹配恢复值、不要用裸 `try/except`）
-- LangChain，[Graph API](https://docs.langchain.com/oss/python/langgraph/graph-api)，LangGraph 文档，2026-11 查阅（super-step、`recursion_limit` 默认值、`GraphRecursionError`）
+- LangChain，[Graph API](https://docs.langchain.com/oss/python/langgraph/graph-api)，LangGraph 文档，2026-11 查阅（super-step、`recursion_limit` 计数方式、`GraphRecursionError`）
 - Liuliming，[2025–2026 国内大厂 Agent 面经：从 RAG 到 Harness Engineering](https://keepkeen.github.io/blog/china-agent-interview-guide-2025-2026/)，2026-08

@@ -18,7 +18,13 @@ CI 跑的是同一个脚本，另外在 Python 3.10、3.12、3.13 上跑单元�
 
 技术正文存放在 `kb/domains/<领域>/<主题>/README.md`，配套练习在同目录的 `questions.md`。同一问题只在一处推导，其他章节说明当前场景有什么不同，并链接到主讲小节。新增领域时补入[系统总览](kb/overview.md)。结构图标清依赖，时序图区分在线处理与离线改进。
 
-基础路径在 `kb/core/core.json`，专项路径在 `kb/tracks/<方向>/track.json`。每章只登记一次，填写 `domain`、`id`、`title`、`minutes`，专项加学习优先级 `weight`。例如 `harness/09-event-protocol` 的 `domain` 是 `services`，正文目录名为 `event-protocol`。同步更新对应路径索引，分别链接到本章 `README.md` 和 `questions.md`，题数与实际题目一致。个人日程由教练生成。
+基础路径在 `kb/paths/core.json`，专项路径在 `kb/paths/<方向>.json`。每章只登记一次，填写 `domain`、`id`、`title`、`minutes`，专项加学习优先级 `weight`。例如 `harness/09-event-protocol` 的 `domain` 是 `services`，正文目录名为 `event-protocol`。同步更新对应路径索引，分别链接到本章 `README.md` 和 `questions.md`，题数与实际题目一致。个人日程由教练生成。
+
+[项目解析与技术选型](kb/practice/README.md)以项目为入口。每个项目有一篇主文，首页直接链接。先说明项目服务谁、承担什么职责、怎样部署和接入，再沿任务路径说明核心模块、状态归属和关键取舍。具体故障用于说明设计边界。源码引用固定提交；只有公开文档时写明观察范围，不推测内部实现。技术原理链接回主讲章。每篇解析至少链接一道能检验该项目关键取舍的知识题，直接指向 `questions.md` 中的题目标题。学习教练会用它安排项目口试后的练习。
+
+正文放在 `kb/practice/<类别>/<项目>.md`。从项目索引直接链接每篇正文和每组对比。项目图存放在同目录 `assets/<项目>.svg`，通过[配图工具](tools/diagrams/README.md)生成。引用 GitHub 源文件时使用完整提交哈希，引用持续更新的文档时注明查阅日期。
+
+同一类别有两个及以上项目时，在同目录 `README.md` 按相同需求和条件比较，说明各自的实现、集成成本和选择依据。上下层项目说明接口和责任分工，不能互列为替代品。比较结论链接到对应项目的证据，未经验证的能力标明未知。
 
 [系统设计题](kb/design/README.md)以场景为单位，在 `design.json` 登记方向与限时。题面应给出可检验的约束，参考解答应有估算、失败模式、演进选择与评分依据。
 

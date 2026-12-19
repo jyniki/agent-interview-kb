@@ -1,8 +1,8 @@
 # 强化学习入门：从策略梯度到 PPO
 
 > 预计 200 分钟 · [配套练习](questions.md)
-> 前置：[11 后训练入门](../post-training-basics/README.md)（RLHF 流程、KL 约束的奖励最大化）
-> 后续：[training/03 GRPO 及其变体](../grpo-family/README.md)（组内基线、长度偏差、序列级比率）
+> 前置：[后训练入门](../post-training-basics/README.md)（RLHF 流程、KL 约束的奖励最大化）
+> 后续：[GRPO 及其变体](../grpo-family/README.md)（组内基线、长度偏差、序列级比率）
 
 ## 1 离散采样怎样产生可用的梯度
 
@@ -335,7 +335,7 @@ A_t = δ_t + γλ · A_{t+1}
 
 拼在同一批里的多个回合，需要分别问两个问题。还有未来回报吗？若有，TD 残差里加上截断前最后一个真实观测的价值。下一行仍属于这条轨迹的连续片段吗？若没有，GAE 的递推在这里停下。比如 `γ = λ = 1`，片段最后一步奖励为 0，当前价值为 2，截断后真实状态的价值为 5，下一行来自另一回合，优势为 7。正确的优势是 `0 + 5 − 2 = 3`。误当终止会得到 −2，忘记切断递推则得到 10。
 
-LLM 里的截断还有第二层含义：没写完的回答通常拿不到可信的奖励（答案没写出来，或奖励模型只在 EOS 上训练过）。实践中有三种处理：判错或给固定惩罚、把这条样本 mask 掉、按超长程度软惩罚。DAPO 的做法见 [training/03 第 4.4 节](../grpo-family/README.md#44-overlong-reward-shaping截断样本怎么处理)。
+LLM 里的截断还有第二层含义：没写完的回答通常拿不到可信的奖励（答案没写出来，或奖励模型只在 EOS 上训练过）。实践中有三种处理：判错或给固定惩罚、把这条样本 mask 掉、按超长程度软惩罚。DAPO 的做法见 [Overlong Reward Shaping：截断样本怎么处理](../grpo-family/README.md#44-overlong-reward-shaping截断样本怎么处理)。
 
 ### 4.5 实现：GAE 与两个极限
 
@@ -635,7 +635,7 @@ print("clip 梯度检查通过")
 | KL 惩罚（PPO 的替代方案） | π_old | 同上；β 自适应：KL 小于 d_targ/1.5 时 β 减半，大于 d_targ×1.5 时 β 加倍 | PPO 式 8 |
 | 对参考模型的 KL | 参考模型 π_ref（通常是 SFT 模型） | 防止策略跑出奖励模型可信的区域，防止 reward hacking 和语言退化 | Ziegler 等 2019；InstructGPT |
 
-前两种管的是“一步”：每轮采样后 π_old 都会更新成当前策略，约束随之重置。第三种管的是“整个训练”：π_ref 固定不动，累计偏离多少都算。所以用奖励模型做 RLHF 时，有了 clip 仍然需要对参考模型的 KL。用规则奖励训长推理时，DAPO 和 Dr. GRPO 都取 β = 0，理由是规则奖励没有可钻的奖励模型分布，长 CoT 本来就要大幅偏离初始模型，见 [training/03](../grpo-family/README.md)。
+前两种管的是“一步”：每轮采样后 π_old 都会更新成当前策略，约束随之重置。第三种管的是“整个训练”：π_ref 固定不动，累计偏离多少都算。所以用奖励模型做 RLHF 时，有了 clip 仍然需要对参考模型的 KL。用规则奖励训长推理时，DAPO 和 Dr. GRPO 都取 β = 0，理由是规则奖励没有可钻的奖励模型分布，长 CoT 本来就要大幅偏离初始模型，见 [GRPO 及其变体](../grpo-family/README.md)。
 
 ### 6.1 对参考模型的 KL 加进奖励
 
@@ -666,7 +666,7 @@ e_t = clip( (KL(π_t, ρ) − KL_target) / KL_target, −0.2, 0.2 )
 
 和 PPO 的自适应 KL 相比，它调的是对参考模型的 KL，而且每次只按比例小幅调整。Huang 等表 7 的 RLHF 配置用固定 β = 0.05。
 
-GRPO 则把 KL 从奖励里拿出来直接放进 loss，见 [training/03](../grpo-family/README.md)。两种放法的区别：放进奖励，KL 会经过 GAE 影响每个 token 的优势，也会进 critic 的回归目标；放进 loss，优势只由任务奖励决定。
+GRPO 则把 KL 从奖励里拿出来直接放进 loss，见 [GRPO 及其变体](../grpo-family/README.md)。两种放法的区别：放进奖励，KL 会经过 GAE 影响每个 token 的优势，也会进 critic 的回归目标；放进 loss，优势只由任务奖励决定。
 
 ### 6.2 KL 怎么估计
 
@@ -678,7 +678,7 @@ GRPO 则把 KL 从奖励里拿出来直接放进 loss，见 [training/03](../grp
 | k2 | (log r)² / 2 | 通常有偏，分布相近时可作二阶近似，恒非负 |
 | k3 | (r − 1) − log r | 无偏，恒非负，方差取决于概率比的尾部 |
 
-GRPO 用的就是 k3 形式。k3 的无偏性和非负性推导、作为 loss 求导时对应哪个方向的 KL，见 [training/03 第 2.4 节](../grpo-family/README.md#24-k3-kl-估计量为什么无偏且非负)。
+GRPO 用的就是 k3 形式。k3 的无偏性和非负性推导、作为 loss 求导时对应哪个方向的 KL，见 [k3 KL 估计量：为什么无偏且非负](../grpo-family/README.md#24-k3-kl-估计量为什么无偏且非负)。
 
 逐 token 的 `log π − log ρ` 是 k1 估计。加到奖励里的是 `−β k1`，在 π 下采样整条回答时，这些奖励项的期望总和为 `−β KL(π‖ρ)`。单个样本的 k1 可以为负。
 
@@ -716,21 +716,21 @@ GRPO 用的就是 k3 形式。k3 的无偏性和非负性推导、作为 loss �
 第 2 节说过，奖励是整条回答的，概率比和优势却是逐 token 的。这带来三个问题：
 
 - **信用分配**：结尾一个奖励，怎么分给几百个 token？PPO 靠 critic 的 V(s_t) 差值；去掉 critic 的方法（RLOO、GRPO）让同一回答的所有 token 共享一个优势。
-- **loss 怎么聚合**：按 token 平均还是按回答平均，会改变每个 token 的权重，产生长度偏差。见 [training/03 第 3.1 节](../grpo-family/README.md#31-长度偏差1o_i-让-token-的权重依赖回答长度)。
-- **比率的单位**：PPO 的比率逐 token 算，clip 也逐 token 做；GSPO 改成序列级比率。见 [training/03 第 5 节](../grpo-family/README.md#5-gspo把重要性比率放到序列级)。
+- **loss 怎么聚合**：按 token 平均还是按回答平均，会改变每个 token 的权重，产生长度偏差。见 [按回答长度归一化引入的偏差](../grpo-family/README.md#31-长度偏差1o_i-让-token-的权重依赖回答长度)。
+- **比率的单位**：PPO 的比率逐 token 算，clip 也逐 token 做；GSPO 改成序列级比率。见 [GSPO：把重要性比率放到序列级](../grpo-family/README.md#5-gspo把重要性比率放到序列级)。
 
 ### 7.3 奖励只在末尾
 
 奖励稀疏让 critic 难学（4.5、4.6 节）。也让一个现象更明显：回答越长，噪声累加越多。对策大致有三类：
 
-- **去掉 critic，用组内基线**。同一 prompt 采 k 条，RLOO（[Ahmadian 等](https://arxiv.org/abs/2402.14740)）对每个样本用其余 k−1 个样本的平均奖励做基线；GRPO 用组内均值和标准差。代价是每个 prompt 要采多条。独立采样时，留一均值与当前动作无关。包含自身的组均值会引入常数缩放，除以组内标准差还会改变不同组的相对权重。推导见 [training/03 第 2.2 节](../grpo-family/README.md#22-组内均值为什么是合理的基线)。
+- **去掉 critic，用组内基线**。同一 prompt 采 k 条，RLOO（[Ahmadian 等](https://arxiv.org/abs/2402.14740)）对每个样本用其余 k−1 个样本的平均奖励做基线；GRPO 用组内均值和标准差。代价是每个 prompt 要采多条。独立采样时，留一均值与当前动作无关。包含自身的组均值会引入常数缩放，除以组内标准差还会改变不同组的相对权重。推导见 [组内均值为什么是合理的基线](../grpo-family/README.md#22-组内均值为什么是合理的基线)。
 - **保留 critic，但改 GAE**：VC-PPO、VAPO 的 Decoupled-GAE 和 Length-Adaptive GAE（4.5 节）。
-- **加中间奖励**：过程奖励、分步验证，见 [training/05](../reward-verifier/README.md)。
+- **加中间奖励**：过程奖励、分步验证，见 [奖励与 Verifier](../reward-verifier/README.md)。
 
 ### 7.4 其他设计选择
 
-- **非模型生成的 token 要屏蔽**。Agent 轨迹里的工具结果不是策略的动作，不能算进策略梯度，见 [training/04](../agentic-rl/README.md)。
-- **奖励从哪来**。奖励模型、规则、可执行的检查各有利弊，见 [training/05](../reward-verifier/README.md)。
+- **非模型生成的 token 要屏蔽**。Agent 轨迹里的工具结果不是策略的动作，不能算进策略梯度，见 [Agentic RL](../agentic-rl/README.md)。
+- **奖励从哪来**。奖励模型、规则、可执行的检查各有利弊，见 [奖励与 Verifier](../reward-verifier/README.md)。
 - **截断回答怎么给奖励**。Huang 等第 23 条细节记录了一种做法（EOS trick）：没生成 EOS 的回答拿不到奖励模型的可信分数，直接给固定奖励 −1，这也间接约束了长度。
 
 ## 8 实现：小 MDP 上跑 PPO
@@ -843,9 +843,7 @@ print("前 5 轮平均 KL：clip", kls[:5].mean().round(4), "不 clip", kls_nocl
 - `coef` 是 clip 目标对 log π 的导数（5.3 节），乘上 softmax 的得分函数 onehot − π 得到对 logits 的梯度。神经网络实现里这一步由自动求导完成。
 - critic 的回归目标 `ret` 在本轮采样后算好，之后固定，不随 V 的更新而改变。
 
-## 9 数值例子：一条三 token 回答
-
-下面的数都能手算。代码只是核对。
+## 9 三个词元的回报与优势估计
 
 **(a) GAE**。γ = 1，回答 3 个 token，奖励只在最后：r = (0, 0, 1)。critic 给出 V(s_0), V(s_1), V(s_2) = (0.2, 0.4, 0.6)，第 3 个 token 后终止，V(s_3) = 0。
 
@@ -920,9 +918,9 @@ assert tok_r[1] > 0                              # π < π_ref 的 token 上，K
 print("逐 token 奖励：", tok_r.round(4))
 ```
 
-## 10 工程细节与常见坑
+## 10 用策略熵、KL 散度与价值误差诊断训练
 
-PPO 训练建议至少监控：平均奖励、策略熵、对旧策略的近似 KL、clip 比例、对参考模型的 KL、value loss、explained variance（critic 解释了回报方差的多少比例）、优势的均值和方差、回答长度。GRPO 系特有的坑（长度偏差、零优势组、训推 log 概率不一致、MoE）见 [training/03 第 8 节](../grpo-family/README.md#8-工程细节与常见坑)。
+PPO 训练建议至少监控：平均奖励、策略熵、对旧策略的近似 KL、clip 比例、对参考模型的 KL、value loss、explained variance（critic 解释了回报方差的多少比例）、优势的均值和方差、回答长度。GRPO 系特有的坑（长度偏差、零优势组、训推 log 概率不一致、MoE）见 [从训练指标识别长度偏差和更新失效](../grpo-family/README.md#8-从训练指标识别长度偏差和更新失效)。
 
 **1. 截断当成终止，或终止当成截断**
 
@@ -978,7 +976,7 @@ PPO 训练建议至少监控：平均奖励、策略熵、对旧策略的近似 
 - 现象：策略熵在早期快速下降，同一 prompt 的多次采样几乎一样，奖励停在平台。
 - 原因：从 SFT 出发的策略本来就集中，clip 的上界又按比例限制低概率 token 的提升。
 - 排查：看熵曲线；分别统计被上界和下界截断的比例。
-- 处理：经典 RL 里加熵奖励（c2）；LLM 里更常见的是 DAPO 的 Clip-Higher，见 [training/03 第 4.1 节](../grpo-family/README.md#41-clip-higher为什么只调大上界)。
+- 处理：经典 RL 里加熵奖励（c2）；LLM 里更常见的是 DAPO 的 Clip-Higher，见 [Clip-Higher：为什么只调大上界](../grpo-family/README.md#41-clip-higher为什么只调大上界)。
 
 **9. padding 和非生成 token 漏 mask**
 
@@ -987,7 +985,7 @@ PPO 训练建议至少监控：平均奖励、策略熵、对旧策略的近似 
 - 排查：固定前向输出，只修改工具或 padding 位置记录的 log 概率，验证损失和 KL 不变。再增加无效位置，确认归一化分母仍等于有效动作数。当 π_θ = π_ref 时，即使漏掉掩码，逐位置 KL 也为零。
 - 处理：策略项、KL 和归一化分母使用一致的动作掩码。若 critic 按决策估值，跨过工具返回时应取下一个决策状态的价值，不能把工具位置当成回合终止。
 
-## 11 对比与取舍
+## 11 优势估计与策略更新方法的选择
 
 ### 11.1 Ψ_t 和优势估计
 
@@ -1010,7 +1008,7 @@ PPO 训练建议至少监控：平均奖励、策略熵、对旧策略的近似 
 
 ### 11.3 LLM 上用哪个
 
-对同一条提示，组内基线需要采样多条回答。若每条平均生成 4,000 个 token，组大小为 8，每条提示就要生成约 32,000 个 token。二值奖励下，全对和全错的组均无法提供相对优劣信号。比较 RLOO、GRPO 和 PPO 时，应固定生成预算，记录覆盖的提示数、奖励有差异的组数和验证收益，见 [training/03 第 9 节](../grpo-family/README.md#9-对比与取舍)。
+对同一条提示，组内基线需要采样多条回答。若每条平均生成 4,000 个 token，组大小为 8，每条提示就要生成约 32,000 个 token。二值奖励下，全对和全错的组均无法提供相对优劣信号。比较 RLOO、GRPO 和 PPO 时，应固定生成预算，记录覆盖的提示数、奖励有差异的组数和验证收益，见 [组内优化方法的归一化、裁剪与适用条件](../grpo-family/README.md#9-组内优化方法的归一化裁剪与适用条件)。
 
 PPO + GAE 需要额外训练 critic。若一条长轨迹包含多个可观察的中间结果，可以按轮检查价值预测误差，判断 critic 能否区分不同前缀。VC-PPO 和 VAPO 等工作尝试了价值网络预训练或分开设置价值目标与策略优势的 λ。是否采用这些做法取决于价值估计误差和计算预算。
 

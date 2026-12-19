@@ -3,7 +3,7 @@
 > 论文：Understanding R1-Zero-Like Training: A Critical Perspective
 > 作者：Zichen Liu（第一作者、项目负责人）、Changyu Chen、Wenjun Li、Penghui Qi、Tianyu Pang、Chao Du、Wee Sun Lee、Min Lin（Sea AI Lab、新加坡国立大学、新加坡管理大学）
 > arXiv：[2503.20783](https://arxiv.org/abs/2503.20783)，v1 2025-03-26，v2 2025-10-06（采用 v2，COLM 2025 版）
-> 相关章节：[training/03 GRPO 及其变体](../domains/training/grpo-family/README.md#3-dr-grpo去掉两处归一化)、[training/04 Agentic RL](../domains/training/agentic-rl/README.md#3-工具返回的-loss-mask)
+> 相关章节：[GRPO 及其变体](../domains/training/grpo-family/README.md#3-dr-grpo去掉两处归一化)、[Agentic RL](../domains/training/agentic-rl/README.md#3-工具返回的-loss-mask)
 
 ## 1 如何区分基座能力和强化学习收益
 
@@ -70,7 +70,7 @@ J_GRPO(π_θ) = E_{q~p_Q, {o_i}~π_θold(·|q)}
 Â_{i,t} = ( R(q,o_i) − mean({R(q,o_1) … R(q,o_G)}) ) / std({R(q,o_1) … R(q,o_G)})           （式 3）
 ```
 
-原文把 `1/|o_i|` 和 `std(·)` 标成红色。式 3 没有 KL 项，这和 DeepSeekMath 的式 3 不同（那里 KL 在花括号里，见 [02 DeepSeekMath 2.1 节](02-deepseekmath-grpo.md#21-从-ppo-到-grpo411-节式-1-到式-3)），原因是本文 β = 0。正文还注明：回报通常只含结果奖励，但分析同样适用于过程奖励。
+原文把 `1/|o_i|` 和 `std(·)` 标成红色。式 3 没有 KL 项，这和 DeepSeekMath 的式 3 不同（那里 KL 在花括号里，见 [DeepSeekMath 2.1 节](02-deepseekmath-grpo.md#21-从-ppo-到-grpo411-节式-1-到式-3)），原因是本文 β = 0。正文还注明：回报通常只含结果奖励，但分析同样适用于过程奖励。
 
 图 4 展示了中心化奖励如何被重新加权。`a_{i,t} = Ã_{i,t} / (std(R) · |o_i|)` 中两个分母的影响分别如下。
 
@@ -79,7 +79,7 @@ J_GRPO(π_θ) = E_{q~p_Q, {o_i}~π_θold(·|q)}
 | 回答级长度偏差 | 除以 `\|o_i\|` | 优势固定时，短回答的单位置系数绝对值较大。总梯度还与各位置的梯度方向有关。 |
 | 问题级难度偏差 | 除以 `std(R)` | std 小的题（太容易或太难，奖励几乎全是 1 或全是 0）在更新中权重被放大 |
 
-图 4 里蓝圆大小表示 std 给每道题的权重，橙色箭头长度表示 `|o_i|` 给每条回答的权重。结论（推导见知识章）：μ = 1 时 GRPO 每个 token 的系数是 `Â_i / (G·|o_i|)`，每条回答的总权重与长度无关，等价于在最大化 `E[(R − b)/|o|]`，见 [training/03 3.1 节](../domains/training/grpo-family/README.md#31-长度偏差1o_i-让-token-的权重依赖回答长度)；0/1 奖励、通过率 p 时除以 std 让每道题的分量乘上 `1/√(p(1−p))`，见 [training/03 3.2 节](../domains/training/grpo-family/README.md#32-难度偏差std-归一化放大难度极端的题)。本文第 6 节第一、二段在玩具问题上精确算出了这两个偏差对期望梯度的影响。
+图 4 里蓝圆大小表示 std 给每道题的权重，橙色箭头长度表示 `|o_i|` 给每条回答的权重。结论（推导见知识章）：μ = 1 时 GRPO 每个 token 的系数是 `Â_i / (G·|o_i|)`，每条回答的总权重与长度无关，等价于在最大化 `E[(R − b)/|o|]`，见 [长度归一化偏差](../domains/training/grpo-family/README.md#31-长度偏差1o_i-让-token-的权重依赖回答长度)；0/1 奖励、通过率 p 时除以 std 让每道题的分量乘上 `1/√(p(1−p))`，见 [按标准差归一化引入的难度偏差](../domains/training/grpo-family/README.md#32-难度偏差std-归一化放大难度极端的题)。本文第 6 节第一、二段在玩具问题上精确算出了这两个偏差对期望梯度的影响。
 
 关于 std，论文的补充是：优势归一化是 RL 常用技巧（引 Andrychowicz 等 2021），但通常在整个 batch 上做；按问题归一化会让不同问题在目标里权重不同，这才是偏差。
 
@@ -98,7 +98,7 @@ loss_variant1 = masked_mean(ppo_loss, response_mask, dim=-1).mean()   # 按每�
 loss_variant2 = masked_mean(ppo_loss, response_mask, dim=None).mean() # 按整批 token 数归一化（如 trl、verl）
 ```
 
-清单 1 的图注：`MAX_TOKENS` 是整个训练中不变的全局常数，即最大生成 token 数，“除非启用了预算课程（budget curriculum）”；其他常数也可以，只是梯度范数不同。loss_variant2 同一 batch 内 token 权重相同，但分母随 batch 变，跨 batch 不是常数，所以论文也把它列为有偏；它和 DAPO token 级聚合的关系见 [training/03 4.3 节](../domains/training/grpo-family/README.md#43-token-级聚合和-dr-grpo-的常数分母差在哪)。本文第 6 节第三段对三种写法逐 token 做数值微分。
+清单 1 的图注：`MAX_TOKENS` 是整个训练中不变的全局常数，即最大生成 token 数，“除非启用了预算课程（budget curriculum）”；其他常数也可以，只是梯度范数不同。loss_variant2 同一 batch 内 token 权重相同，但分母随 batch 变，跨 batch 不是常数，所以论文也把它列为有偏；它和 DAPO token 级聚合的关系见 [按词元数聚合与固定分母的差异](../domains/training/grpo-family/README.md#43-token-级聚合和-dr-grpo-的常数分母差在哪)。本文第 6 节第三段对三种写法逐 token 做数值微分。
 
 ### 2.5 Dr. GRPO 与附录 A 的推导（3.2 节，附录 A 式 4 到式 6）
 
@@ -116,7 +116,7 @@ J(π_θ) = E_{q~p_Q}[ E_{o~π_θ(·|q)}[ R(q,o) ] ],   R(q,o) = Σ_{t=1..|o|} r(
       = E[ Σ_t ∇_θ log π_θ(o_t|q,o_<t) · Σ_{t'≥t} r(q, o_≤t') ]                            （因果性）
       = E[ Σ_t ∇_θ log π_θ(o_t|q,o_<t) · ( Σ_{t'≥t} r(q, o_≤t') − B(q, o_<t) ) ]             （式 5）
 ```
-`B(q, o_<t)` 是不依赖 `o_t` 的方差缩减项。第三行是“动作只为它之后的奖励负责”（reward-to-go），见 [core/12 3.2 节](../domains/training/rl-basics/README.md#32-因果性动作只为它之后的奖励负责)。
+`B(q, o_<t)` 是不依赖 `o_t` 的方差缩减项。第三行是“动作只为它之后的奖励负责”（reward-to-go），见 [动作与后续奖励的因果关系](../domains/training/rl-basics/README.md#32-因果性动作只为它之后的奖励负责)。
 
 **第 3 步：基线不改期望**。`B` 不依赖 `o_t`，所以 `E_{o_t~π_θ}[∇log π_θ(o_t|·)·B] = [Σ_{o_t} ∇π_θ]·B = [∇ Σ_{o_t} π_θ]·B = [∇1]·B = 0`。原文最后一行把 `B(q, o_<t)` 误排成 `B(q, o_{z<t})`。
 
@@ -133,7 +133,7 @@ J(π_θ) = E_{q~p_Q}[ E_{o~π_θ(·|q)}[ R(q,o) ] ],   R(q,o) = Σ_{t=1..|o|} r(
 (G/(G−1)) · Ã_{i,t} = (G/(G−1)) R_i − (1/(G−1)) Σ_{j≠i} R_j − (1/(G−1)) R_i = R_i − mean_{j≠i}(R_j) = Â^RLOO_{i,t}
 ```
 
-留一基线和 `o_i` 独立，所以 RLOO 精确无偏；`Ã` 只差常数 `(G−1)/G`，可以并进学习率。**推导**：这意味着组均值基线的期望梯度是真梯度的 `(G−1)/G` 倍，方向不变，本文第 6 节第一、二段用穷举分组精确验证了这个倍数。组内均值作为基线的更多讨论见 [training/03 2.2 节](../domains/training/grpo-family/README.md#22-组内均值为什么是合理的基线)。
+留一基线和 `o_i` 独立，所以 RLOO 精确无偏；`Ã` 只差常数 `(G−1)/G`，可以并进学习率。**推导**：这意味着组均值基线的期望梯度是真梯度的 `(G−1)/G` 倍，方向不变，本文第 6 节第一、二段用穷举分组精确验证了这个倍数。组内均值作为基线的更多讨论见 [组内均值基线](../domains/training/grpo-family/README.md#22-组内均值为什么是合理的基线)。
 
 ### 2.6 实验设置与超参数（3.2 节，附录 G 表 6）
 
@@ -151,7 +151,7 @@ J(π_θ) = E_{q~p_Q}[ E_{o~π_θ(·|q)}[ R(q,o) ] ],   R(q,o) = Σ_{t=1..|o|} r(
 | | KL loss 系数；KL 惩罚系数 | 0.0；0.0 |
 | | 策略 clip 参数 ε | 0.2 |
 
-两处读法：内层 1 个 epoch 指每批 rollout 数据只用一遍，不等于只做一次参数更新。如果一批 rollout 只做一次更新，更新前 π_θ = π_θold，比率为 1，clip 不触发，梯度就是式 6；如果一批 rollout 切成多个 mini-batch 依次更新（[03 R1](03-deepseek-r1.md) 就是 1 个 epoch 切 16 次），从第二次更新起比率就偏离 1，clip 可能起作用。表 6 没有给出 rollout batch 和 mini-batch 的大小，所以判断不了属于哪种情况；KL 列了两个系数（加进 loss 的和加进奖励的），都为 0。batch 大小和训练步数表 6 也没有给出。
+两处读法：内层 1 个 epoch 指每批 rollout 数据只用一遍，不等于只做一次参数更新。如果一批 rollout 只做一次更新，更新前 π_θ = π_θold，比率为 1，clip 不触发，梯度就是式 6；如果一批 rollout 切成多个 mini-batch 依次更新（[R1](03-deepseek-r1.md) 就是 1 个 epoch 切 16 次），从第二次更新起比率就偏离 1，clip 可能起作用。表 6 没有给出 rollout batch 和 mini-batch 的大小，所以判断不了属于哪种情况；KL 列了两个系数（加进 loss 的和加进奖励的），都为 0。batch 大小和训练步数表 6 也没有给出。
 
 ## 3 按正确性分组的长度变化
 
@@ -174,9 +174,9 @@ J(π_θ) = E_{q~p_Q}[ E_{o~π_θ(·|q)}[ R(q,o) ] ],   R(q,o) = Σ_{t=1..|o|} r(
 
 和其他工作的关系：
 
-- [04 DAPO](04-dapo.md) 同样处理长度问题，但做法不同：DAPO 用整组总 token 数做分母，并保留 std 归一化；Dr. GRPO 用固定常数做分母，并去掉 std。注意 Dr. GRPO 把“按整批 token 数归一化”（loss_variant2）也列为有偏写法，因为每批的 token 总数不是常数。
-- [06 GSPO](06-gspo.md) 从另一个角度改 GRPO：比率的单位，而不是归一化方式。
-- Agent 多轮训练里，按每条轨迹求 masked mean 再平均同样会带上长度偏差，而且分母里混进了工具结果的 token，见 [training/04 第 3 节](../domains/training/agentic-rl/README.md#3-工具返回的-loss-mask)。
+- [DAPO](04-dapo.md) 同样处理长度问题，但做法不同：DAPO 用整组总 token 数做分母，并保留 std 归一化；Dr. GRPO 用固定常数做分母，并去掉 std。注意 Dr. GRPO 把“按整批 token 数归一化”（loss_variant2）也列为有偏写法，因为每批的 token 总数不是常数。
+- [GSPO](06-gspo.md) 从另一个角度改 GRPO：比率的单位，而不是归一化方式。
+- Agent 多轮训练里，按每条轨迹求 masked mean 再平均同样会带上长度偏差，而且分母里混进了工具结果的 token，见 [工具返回的 loss mask](../domains/training/agentic-rl/README.md#3-工具返回的-loss-mask)。
 
 ## 5 为什么平均回答变长不足以证明推理改善
 
@@ -370,5 +370,5 @@ per-token coefficients OK
 
 - [原论文 v2 PDF](https://arxiv.org/pdf/2503.20783v2) · [HTML](https://arxiv.org/html/2503.20783v2)。可对照图 5 的正确与错误回答长度、附录 C 的单项消融。
 - 代码：[sail-sg/understand-r1-zero](https://github.com/sail-sg/understand-r1-zero)（论文首页给出的仓库），基于 [Oat](https://github.com/sail-sg/oat) 框架
-- Shao 等，[DeepSeekMath](https://arxiv.org/abs/2402.03300)，arXiv 2402.03300，2024-02-05。式 3 中 GRPO 目标的出处，精读见 [02](02-deepseekmath-grpo.md)
+- Shao 等，[DeepSeekMath](https://arxiv.org/abs/2402.03300)，arXiv 2402.03300，2024-02-05。式 3 中 GRPO 目标的出处，精读见 [DeepSeekMath](02-deepseekmath-grpo.md)
 - Ahmadian 等，[Back to Basics: Revisiting REINFORCE Style Optimization for Learning from Human Feedback in LLMs](https://arxiv.org/abs/2402.14740)，arXiv 2402.14740，2024-02-22。附录 A 用来说明组均值基线和 RLOO 只差常数

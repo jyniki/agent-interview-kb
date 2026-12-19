@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="478" viewBox="0 0 940 478" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>OpenClaw · 消息如何找到正确的会话</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#fb923c"/></marker><marker id="ah3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah3s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker></defs>
+<rect x="1" y="1" width="938" height="476" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="938" height="476" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<rect x="260" y="96" width="420" height="350" rx="12" fill="rgba(6,78,59,0.06)" stroke="#34d399" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="274" y="118" fill="#34d399" font-size="13" font-weight="600" text-anchor="start">Gateway · 路由与调度</text>
+<path d="M 222 187 L 285 187" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 470 236 L 470 320" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 222 369 L 285 369" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-start="url(#ah0s)" marker-end="url(#ah0)"/>
+<path d="M 655 369 L 718 369" fill="none" stroke="#fb923c" stroke-width="1.5" marker-start="url(#ah2s)" marker-end="url(#ah2)"/>
+<path d="M 814 320 L 814 236" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-start="url(#ah3s)" marker-end="url(#ah3)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">OpenClaw · 消息如何找到正确的会话</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">渠道消息依次确定处理者和对话范围；同一会话的运行按队列调度。</text>
+<rect x="30" y="138" width="192" height="98" rx="8" fill="#0f172a"/>
+<rect x="30" y="138" width="192" height="98" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="126.0" y="171.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">渠道适配器</text>
+<text x="126.0" y="193.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">账号、发送者</text>
+<text x="126.0" y="214.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">群组或私聊</text>
+<rect x="285" y="138" width="370" height="98" rx="8" fill="#0f172a"/>
+<rect x="285" y="138" width="370" height="98" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="470.0" y="171.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">resolveAgentRoute</text>
+<text x="470.0" y="193.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">按 bindings 选 agentId</text>
+<text x="470.0" y="214.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">按会话策略构造 sessionKey</text>
+<rect x="285" y="320" width="370" height="98" rx="8" fill="#0f172a"/>
+<rect x="285" y="320" width="370" height="98" rx="8" fill="rgba(251,146,60,0.3)" stroke="#fb923c" stroke-width="1.5"/>
+<text x="470.0" y="353.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">会话队列</text>
+<text x="470.0" y="375.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">先按实际会话串行执行</text>
+<text x="470.0" y="396.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">再申请全局运行容量</text>
+<rect x="718" y="138" width="192" height="98" rx="8" fill="#0f172a"/>
+<rect x="718" y="138" width="192" height="98" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="814.0" y="171.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">会话存储</text>
+<text x="814.0" y="193.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">会话索引</text>
+<text x="814.0" y="214.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">对话记录</text>
+<rect x="718" y="320" width="192" height="98" rx="8" fill="#0f172a"/>
+<rect x="718" y="320" width="192" height="98" rx="8" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+<text x="814.0" y="353.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">Agent 运行时</text>
+<text x="814.0" y="375.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">调用模型和工具</text>
+<text x="814.0" y="396.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">生成回复与事件</text>
+<rect x="30" y="320" width="192" height="98" rx="8" fill="#0f172a"/>
+<rect x="30" y="320" width="192" height="98" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="126.0" y="353.4" fill="white" font-size="17" font-weight="600" text-anchor="middle">控制端</text>
+<text x="126.0" y="375.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">WebSocket 连接</text>
+<text x="126.0" y="396.4" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">发请求、收事件</text>
+<text x="482" y="284" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="start">sessionKey</text>
+<text x="826" y="284" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="start">读写</text>
+</svg>

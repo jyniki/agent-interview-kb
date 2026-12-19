@@ -1,6 +1,6 @@
 # 题目：连续批处理与 Prefill / Decode 分离
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。
+> 对应知识章：[连续批处理与 Prefill / Decode 分离](README.md)。先闭卷作答，再看答案。
 
 ## infer-batch-001 连续批处理比静态批好在哪
 - level: 1
@@ -49,7 +49,7 @@
 
 **追问链**：
 1. 用 8B 模型算 Prefill 2,000 token 的时间下界？→ 2 × 8.2e9 × 2,000 / 990e12 ≈ 33 ms，按满利用率算，实际更慢。
-2. batch 受什么限制到不了 300？→ KV 显存。按[第 01 章](../kv-cache-memory/README.md)，Qwen3-8B 在 80 GB 卡上只能放约 35 万 token 的 KV，300 个请求平均只能各约 1,100 token。
+2. batch 受什么限制到不了 300？→ KV 显存。按[KV Cache 与显存估算](../kv-cache-memory/README.md)，Qwen3-8B 在 80 GB 卡上只能放约 35 万 token 的 KV，300 个请求平均只能各约 1,100 token。
 3. 那增加 batch 之外还能怎么提高 Decode 效率？→ 减少每步读的字节：权重量化、KV 量化、GQA；或者一步验证多个 token，即投机解码。
 
 **易错点**：

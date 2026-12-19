@@ -1,7 +1,7 @@
 # 设计题：多租户 Agent 推理服务
 
 > 设计题 · inference、harness · 限时 45 分钟 · 追问题：[questions.md](questions.md)
-> 前置：[inference/01 KV Cache 与显存估算](../../domains/inference/kv-cache-memory/README.md)、[inference/02 批处理与 PD 分离](../../domains/inference/batching-pd/README.md)、[inference/05 面向 Agent 的推理](../../domains/inference/agent-serving/README.md)、[harness/05 模型网关](../../domains/services/gateway-reliability/README.md)、[core/13 系统设计方法](../../domains/applications/system-design/README.md)
+> 前置：[KV Cache 与显存估算](../../domains/inference/kv-cache-memory/README.md)、[批处理与 PD 分离](../../domains/inference/batching-pd/README.md)、[面向 Agent 的推理](../../domains/inference/agent-serving/README.md)、[模型网关](../../domains/services/gateway-reliability/README.md)、[系统设计方法](../../domains/applications/system-design/README.md)
 
 ## 1 题面
 
@@ -20,11 +20,11 @@
 | 隔离要求 | 决定缓存和配额怎么做 | 不同租户的数据和缓存互相不可见；每个租户有 token 配额 |
 | 主机内存 | 决定 KV 能不能换出 | 每台机器 2 TB 主机内存（假设） |
 
-TTFT 是首 token 延迟，TPOT 是之后每个输出 token 的平均间隔，定义见 [inference/02 第 2.1 节](../../domains/inference/batching-pd/README.md#21-ttfttpotitl)。
+TTFT 是首 token 延迟，TPOT 是之后每个输出 token 的平均间隔，定义见 [TTFT、TPOT、ITL](../../domains/inference/batching-pd/README.md#21-ttfttpotitl)。
 
 ## 3 估算
 
-KV 公式和单卡 KV 预算的推导见 [inference/01 第 3.3 节](../../domains/inference/kv-cache-memory/README.md#33-数值例子一张卡能放几条会话)，Prefill 和 Decode 的瓶颈分析见 [inference/02 第 4 节](../../domains/inference/batching-pd/README.md#4-prefill-与-decode-的计算特点)。这里直接用结论：每 token KV 147,456 字节（144 KiB），单卡 KV 预算 51.6 GB（引擎用 90% 显存、预留 4 GB）。
+KV 公式和单卡 KV 预算的推导见 [单卡 KV 缓存容量与并发会话数](../../domains/inference/kv-cache-memory/README.md#33-单卡-kv-缓存容量与并发会话数)，Prefill 和 Decode 的瓶颈分析见 [Prefill 与 Decode 的计算特点](../../domains/inference/batching-pd/README.md#4-prefill-与-decode-的计算特点)。这里直接用结论：每 token KV 147,456 字节（144 KiB），单卡 KV 预算 51.6 GB（引擎用 90% 显存、预留 4 GB）。
 
 Prefill 的有效利用率取 50%（假设）。代码同时给两种口径：只算线性层（2N 每 token，N 是参数量），和加上注意力项（4·L·d·位置，L 是层数，d 是注意力总维度）。上下文 1 万多 token 时注意力项让 Prefill 多 25% 到 35%，不能忽略。
 
@@ -219,10 +219,10 @@ TTFT 计算下界：命中 第 2 轮 62 ms / 第 10 轮 83 ms；首轮 220 ms；
 
 | 模块 | 职责 | 关键设计 | 失败时怎样 |
 |---|---|---|---|
-| 模型网关 | 鉴权、配额、准入 | 每租户一个 token 桶，按实际用量退还，见 [harness/05 第 3 节](../../domains/services/gateway-reliability/README.md#3-配额与限流)；离线请求在每个副本的在批数量设上限 | 网关挂了全部请求失败，所以网关要多副本无状态；配额存储不可用时按上次配额放行并报警 |
+| 模型网关 | 鉴权、配额、准入 | 每租户一个 token 桶，按实际用量退还，见 [配额与限流](../../domains/services/gateway-reliability/README.md#3-配额与限流)；离线请求在每个副本的在批数量设上限 | 网关挂了全部请求失败，所以网关要多副本无状态；配额存储不可用时按上次配额放行并报警 |
 | 路由 | 同一会话回到同一副本 | 按会话 ID 粘滞；新会话用“两选一”挑较闲的副本（第 5.2 节） | 副本故障时会话迁走，接受一次整段重算 |
 | 引擎副本 | 批处理、缓存、抢占 | 单卡一个副本；`--scheduling-policy priority`；`max_num_batched_tokens` 约 1K（第 5.3 节） | 进程崩溃时它上面约 15 个会话的 KV 全丢，约 6.3 卡·秒重算（第 5.4 节） |
-| CPU KV 层 | 接住等工具的会话 | vLLM `--kv-offloading-size` 或 SGLang 分层缓存，用法见 [inference/05 第 5.3 节](../../domains/inference/agent-serving/README.md#53-等工具时缓存会不会丢) | 关掉后退化为“被淘汰就重算”，命中率下降但服务不中断 |
+| CPU KV 层 | 接住等工具的会话 | vLLM `--kv-offloading-size` 或 SGLang 分层缓存，用法见 [等工具时缓存会不会丢](../../domains/inference/agent-serving/README.md#53-等工具时缓存会不会丢) | 关掉后退化为“被淘汰就重算”，命中率下降但服务不中断 |
 | 计量与监控 | 计费、容量规划、报警 | 按租户记未缓存输入、命中、输出 token；命中率按租户画曲线 | 计量丢失不影响服务，但配额会失真，要能从引擎日志补算 |
 
 为什么不用一个 TP=8 的大副本：8B 模型单卡放得下；TP 每层都要通信，小模型上通信占比高；16 个独立副本故障面也更小。
@@ -235,7 +235,7 @@ TTFT 计算下界：命中 第 2 轮 62 ms / 第 10 轮 83 ms；首轮 220 ms；
 
 **方案**：
 
-- **Harness 侧保前缀稳定**：系统提示和工具定义固定顺序；时间戳、请求 ID 放末尾；历史只追加不改写。这条要写进接入规范，规则见 [inference/05 第 5.4 节](../../domains/inference/agent-serving/README.md#54-harness-怎么配合)。
+- **Harness 侧保前缀稳定**：系统提示和工具定义固定顺序；时间戳、请求 ID 放末尾；历史只追加不改写。这条要写进接入规范，规则见 [Harness 怎么配合](../../domains/inference/agent-serving/README.md#54-harness-怎么配合)。
 - **路由侧保同副本**：第 5.2 节。
 - **引擎侧保不被淘汰**：第 5.4 节。
 - **缓存隔离**：按租户给请求加 `cache_salt`。vLLM 设计文档写明，salt 被注入第一个块的哈希，所以只有同一个 salt 的请求能复用缓存块，用来防止靠延迟差推断别人缓存了什么。
@@ -250,7 +250,7 @@ TTFT 计算下界：命中 第 2 轮 62 ms / 第 10 轮 83 ms；首轮 220 ms；
 ```python
 """前缀缓存按块做链式哈希：块哈希 = H(父块哈希, 本块 token)，salt 只混进第一块。"""
 import hashlib
-B = 16                                              # 每块 token 数（示例取 16，和 inference/05 第 8 节一致）
+B = 16                                              # 每块 token 数（示例取 16，和《Agent 推理服务》第 8 节一致）
 def block_hashes(tokens, salt=""):
     out, parent = [], b""
     for i in range(len(tokens) // B):               # 只有写满的块才进缓存
@@ -299,13 +299,13 @@ assert round(once_s, 2) == 0.17 and round(dup_gb, 2) == 0.74
 
 **代价**：两个租户恰好共用 5,000 token 的前缀时，加 salt 后各存各的。同一租户内仍然复用，所以不是每个首轮调用都重算，而是每个副本上每个租户第一次用到时算一次（约 0.17 秒），之后多占一份 0.74 GB 的 KV，约为单卡 KV 预算的 1.4%、不到半个会话。这份副本被淘汰后要重算，所以真正的代价是 KV 空间。本题两个租户的系统提示本来就不同，损失更小。同一租户内部不同用户之间要不要再分 salt，取决于用户之间的数据是否互相可见。
 
-**何时不该用**：单租户、内部可信环境下不用加 salt；几乎都是单轮短请求的负载，复用收益本来就小，不值得为它约束业务方的提示格式。
+**缓存隔离范围。** 同一租户内也可能有多个权限域。先按数据使用策略划定允许共享的请求集合，缓存标识由可信服务生成，并在权限变更时失效。对几乎没有可复用前缀的短请求，可直接关闭跨会话复用，比较显存占用和首字延迟。
 
 ### 5.2 路由：粘滞会造成多大的热点
 
 把 240 个会话按 ID 分到 16 个副本，平均每个副本只有 15 个会话。即使集群还有空闲显存，只要有一个副本超过 27 条的容量，就可能淘汰仍会用到的 KV。因此要估算最忙副本的负载分布。
 
-**方案**：粘滞只管“已有会话回到原副本”，新会话的落点用“两选一”（power of two choices）：随机抽两个副本，放到在途会话较少的那个。SGLang 的路由器在亲和策略没有偏好副本时也退回这个做法，见 [inference/05 第 5.1 节](../../domains/inference/agent-serving/README.md#51-三种路由策略)。
+**方案**：粘滞只管“已有会话回到原副本”，新会话的落点用“两选一”（power of two choices）：随机抽两个副本，放到在途会话较少的那个。SGLang 的路由器在亲和策略没有偏好副本时也退回这个做法，见 [三种路由策略](../../domains/inference/agent-serving/README.md#51-三种路由策略)。
 
 **推导**：哈希分配时，每个副本是一个 M/G/∞ 队列，在途会话数服从均值 λW/16 = 3 × 80 / 16 = 15 的泊松分布。16 个独立副本里最大值的中位数，落在单副本分布的 0.5^(1/16) ≈ 95.8% 分位：
 
@@ -376,7 +376,7 @@ assert res["两选一"][1] < CAP and res["最少会话"][1] < CAP
 
 **代价**：两选一要知道各副本的实时在途会话数，网关要维护一张负载表；网关多副本时各自的表不一致，会让两个网关同时把会话塞给同一个“看起来最闲”的副本，所以用两选一而不是全局最少负载。
 
-**何时不该用**：副本数很少（2 到 3 个）时，两选一和全局最少负载差不多，直接选最少负载；不同会话共享很长的系统提示、粘滞之外还想命中别的会话的前缀时，要上前缀感知路由。
+**副本选择。** 副本较少且负载信息能及时更新时，可以直接比较全部副本的预计等待时间。若另一个副本已有很长的可复用前缀，比较节省的预填时间与新增排队时间，选择预计首字延迟更低的副本。
 
 ### 5.3 租户隔离：优先级为什么不够
 
@@ -387,7 +387,7 @@ assert res["两选一"][1] < CAP and res["最少会话"][1] < CAP
 1. **网关准入**：每租户一个 token 桶，超配额直接 429，不进引擎队列。
 2. **引擎优先级**：vLLM `--scheduling-policy priority`，文档写明值越小越先处理，同值按到达时间。在线给小值，离线给大值。
 3. **离线在批上限**：每个副本上同时在批的离线请求不超过一个固定数（本题取 4）。这一条在网关做：按副本记录在途的离线请求数。
-4. **限制单步 token 预算**：`max_num_batched_tokens`（vLLM 文档：一次迭代最多处理的 token 数）设小，长 Prefill 被切块，原理见 [inference/02 第 6.2 节](../../domains/inference/batching-pd/README.md#62-token-预算怎样同时影响-ttft-和-tpot)。
+4. **限制单步 token 预算**：`max_num_batched_tokens`（vLLM 文档：一次迭代最多处理的 token 数）设小，长 Prefill 被切块，原理见 [token 预算怎样同时影响 TTFT 和 TPOT](../../domains/inference/batching-pd/README.md#62-token-预算怎样同时影响-ttft-和-tpot)。
 
 每步总预算包括正在解码的序列和新处理的 Prefill token。若有 d 条序列各需解码一个 token，本步可用于 Prefill 的预算最多为 `budget − d`。在下文的串行耗时模型中，设纯解码耗时为 t，Prefill 吞吐为 R，要求单步不超过 50 ms，就有
 
@@ -516,13 +516,13 @@ assert round(512 / LIN * 1e3) == 17 and round(2048 / LIN * 1e3) == 68 and round(
 
 **代价**：离线在批上限让离线吞吐变低；静态上限在夜间在线流量很低时浪费容量，所以上限要随在线负载调，例如按在线 KV 占用动态放宽。抢占离线请求会丢掉它的 KV，重跑浪费算力；离线可能饿死，要设最长等待时间或保底份额。
 
-**何时不该用**：离线量很大、要求当天出结果且在线流量有明显低谷时，最简单的做法是把离线集中到低谷跑，或固定拆出两三张卡专跑离线，不在同一副本上混部。拆卡的代价是两组卡的空闲不能互相借。
+**离线任务有独立期限。** 根据截止时刻和剩余工作量估算最低吞吐。若低谷时段足够完成，就把离线批次集中到低谷。若必须预留专用实例，需要计算两组设备无法相互借用时的空闲成本。
 
 ### 5.4 等工具的会话：KV 什么时候开始被淘汰
 
 **问题**：第 3 节算的是平均值，平均每卡 15 个会话，上限 27 个。会话数有波动，流量涨了以后波动先顶到上限。被淘汰的会话下一轮要整段重算，TTFT 从几十毫秒跳到半秒以上。
 
-**方案**：显存不够时，把空闲会话换到 CPU 内存，而不是丢掉。换入和重算的代价对比、引擎参数见 [inference/05 第 5.3 节](../../domains/inference/agent-serving/README.md#53-等工具时缓存会不会丢)，这里只算本题的数。CPU 层按显存池的 3 倍配（约 155 GB 每卡，假设），一台机器 8 卡约 1.2 TB。
+**方案**：显存不够时，把空闲会话换到 CPU 内存，而不是丢掉。换入和重算的代价对比、引擎参数见 [等工具时缓存会不会丢](../../domains/inference/agent-serving/README.md#53-等工具时缓存会不会丢)，这里只算本题的数。CPU 层按显存池的 3 倍配（约 155 GB 每卡，假设），一台机器 8 卡约 1.2 TB。
 
 **推导**：单卡在途会话近似服从泊松分布，均值 m = 每卡到达率 × 80 秒。基线 m = 15，P(超过 27) 很小；1.5 倍时 m = 22.5，波动已经经常顶到 27；2 倍时 m = 30，平均值就超过上限。下面用事件模拟核对：会话按 LRU 淘汰，工具等待取指数分布（均值 5 秒）。
 
@@ -587,7 +587,7 @@ assert 0.15 < res[2.0][0][2] < 0.25
 assert res[2.0][1][2] == 0.0 and res[2.0][1][1] == res[2.0][0][2]   # CPU 层把重算全部变成换入
 # 换入和重算的代价：第 6 轮的前缀 13,500 token
 T6 = SYS + 5 * DELTA
-swap_ms = T6 * KV / 64e9 * 1e3                           # PCIe Gen5 单向按 64 GB/s（同 inference/05 第 5.3 节的假设）
+swap_ms = T6 * KV / 64e9 * 1e3                           # PCIe Gen5 单向按 64 GB/s（同《Agent 推理服务》第 5.3 节的假设）
 recompute_ms = (2 * 8.2e9 * T6 + 4 * 36 * 32 * 128 * T6 * (T6 + 1) / 2) / (990e12 * 0.5) * 1e3
 print(f"第 6 轮前缀 {T6:,} token：换入 {swap_ms:.0f} ms，重算 {recompute_ms:.0f} ms")
 assert round(swap_ms) == 31 and round(recompute_ms) == 556
@@ -608,7 +608,7 @@ assert round(swap_ms) == 31 and round(recompute_ms) == 556
 
 **代价**：CPU 层占主机内存，换入换出和别的拷贝争 PCIe；引擎要支持，且换出的块要和前缀缓存的哈希对得上。工具等待长到分钟级时，换出的会话在 CPU 层也会被挤掉。
 
-**何时不该用**：上下文短（几千 token）时重算只要几十毫秒，直接接受淘汰；工具等待在几百毫秒以内时，会话几乎一直占着显存，CPU 层用不上。
+**缓存卸载的收益。** 把实测的换出、换入和排队时间与重新预填的耗时比较。短上下文的重算可能更便宜，工具等待很短时也可能来不及完成换出。是否卸载还取决于释放的显存能否让其他请求提前执行。
 
 ### 5.5 流量涨了先撞哪面墙，什么时候上 PD 分离
 
@@ -661,7 +661,7 @@ for name, b in (("整段", full), ("只搬新增", delta)):
     print(f"{name} {b/1e9:.2f} GB：100 Gb/s {b/(100*GBPS)*1e3:.0f} ms，400 Gb/s {b/(400*GBPS)*1e3:.0f} ms")
 assert round(full / 1e9, 2) == 1.88 and round(full / (100 * GBPS), 2) == 0.15
 assert round(delta / 1e9, 2) == 0.22 and round(delta / (100 * GBPS) * 1e3) == 18
-# 链路要多快才能让逐层传输藏在 Prefill 后面（inference/02 第 7.3 节的门槛）
+# 链路要多快才能让逐层传输藏在 Prefill 后面（《连续批处理与 Prefill / Decode 分离》第 7.3 节的门槛）
 need = KV_BF16 * 990e12 / (2 * P) / GBPS
 print(f"满算力 Prefill 的 KV 产出速率 {need:.0f} Gb/s")
 assert round(need) == 71
@@ -694,12 +694,12 @@ Prefill 占卡时间：基线 16%，1.8× 时 29%，3.6× 时 59%
 ```
 
 - 每次调用都搬整段时，单次 1.88 GB、100 Gb/s 上要 150 ms，集群每秒要搬 451 Gb/s。多轮 Agent 下这笔账很难看。
-- Decode 侧保留会话、只搬本轮新增 1,500 token 时，单次 18 ms，集群 53 Gb/s。但这要求 Prefill 实例能读到 Decode 侧的历史 KV 来做下一轮的前缀复用，也就是一个跨实例的 KV 池，Mooncake 一类系统做的就是这件事，见 [inference/02 第 7.2 节](../../domains/inference/batching-pd/README.md#72-三个代表系统)。
-- 链路门槛 71 Gb/s（逐层传输藏在 Prefill 后面所需的带宽）的推导见 [inference/02 第 7.3 节](../../domains/inference/batching-pd/README.md#73-kv-传输量与带宽估算)。同一台机器内走 NVLink 远高于这个门槛；跨机的单条 100 Gb/s 链路刚过门槛，只有约 40% 余量，一台机器上几张卡同时做 Prefill 共用网卡时就不够，要么每卡配一条链路，要么上 400 Gb/s。
+- Decode 侧保留会话、只搬本轮新增 1,500 token 时，单次 18 ms，集群 53 Gb/s。但这要求 Prefill 实例能读到 Decode 侧的历史 KV 来做下一轮的前缀复用，也就是一个跨实例的 KV 池，Mooncake 一类系统做的就是这件事，见 [三个代表系统](../../domains/inference/batching-pd/README.md#72-三个代表系统)。
+- 链路门槛 71 Gb/s（逐层传输藏在 Prefill 后面所需的带宽）的推导见 [KV 传输量与带宽估算](../../domains/inference/batching-pd/README.md#73-kv-传输量与带宽估算)。同一台机器内走 NVLink 远高于这个门槛；跨机的单条 100 Gb/s 链路刚过门槛，只有约 40% 余量，一台机器上几张卡同时做 Prefill 共用网卡时就不够，要么每卡配一条链路，要么上 400 Gb/s。
 
 **代价**：两类实例、两套调度，两边配卡比例要随流量调；Prefill 和 Decode 之间的 KV 传输加到 TTFT 上；多轮会话的前缀复用要跨实例。
 
-基线中 Prefill 只占约 16% 的卡时间。先在混部环境下调整分块预算，记录长提示到达时 TPOT 的尾延迟和新请求的 TTFT。若降低每轮预算后，前者达标而后者持续超时，再用相同卡数和同一段请求轨迹测试分离部署。比较时把 KV 传输和排队都计入延迟，统计两项约束同时达标的请求速率，见 [inference/02 第 2.2 节](../../domains/inference/batching-pd/README.md#22-goodput)。
+基线中 Prefill 只占约 16% 的卡时间。先在混部环境下调整分块预算，记录长提示到达时 TPOT 的尾延迟和新请求的 TTFT。若降低每轮预算后，前者达标而后者持续超时，再用相同卡数和同一段请求轨迹测试分离部署。比较时把 KV 传输和排队都计入延迟，统计两项约束同时达标的请求速率，见 [goodput](../../domains/inference/batching-pd/README.md#22-goodput)。
 
 ## 6 失败模式
 
@@ -720,7 +720,7 @@ Prefill 占卡时间：基线 16%，1.8× 时 29%，3.6× 时 59%
 | 版本 | 触发条件 | 组成 | 新增成本 | 回滚方式 |
 |---|---|---|---|---|
 | **V0 独立副本** | 起点 | 16 个 TP=1 副本；网关做配额和会话粘滞；引擎开前缀缓存、Chunked Prefill、优先级调度；离线在批上限；`cache_salt` | 接入规范（前缀稳定）、按租户计量 | — |
-| **V1 CPU KV 层 + FP8 KV** | 单卡淘汰率 > 2%（第 5.4 节：约 1.5 倍基线流量）；或 KV 占用 P95 > 85% | 引擎开 KV 卸载到 CPU；FP8 KV 先在一部分副本灰度 | 主机内存；FP8 KV 要在各租户任务上回归，见 [inference/04 第 8 节](../../domains/inference/quantization/README.md#8-量化对-agent-能力的影响) | 关掉卸载参数，退回“被淘汰就重算”；FP8 KV 按副本切回 BF16 |
+| **V1 CPU KV 层 + FP8 KV** | 单卡淘汰率 > 2%（第 5.4 节：约 1.5 倍基线流量）；或 KV 占用 P95 > 85% | 引擎开 KV 卸载到 CPU；FP8 KV 先在一部分副本灰度 | 主机内存；FP8 KV 要在各租户任务上回归，见 [量化对 Agent 能力的影响](../../domains/inference/quantization/README.md#8-量化对-agent-能力的影响) | 关掉卸载参数，退回“被淘汰就重算”；FP8 KV 按副本切回 BF16 |
 | **V2 前缀感知路由 / 分离部署** | Prefill 占卡时间 > 50%（约 3.1 倍基线流量）；或命中率持续 < 70%、调小 token 预算后 TPOT 尾部仍超标 | 前缀感知路由；同节点 PD 分离，Decode 侧保留会话、跨实例 KV 池 | 两类实例、两套调度；KV 传输；路由要分词和维护前缀索引 | 路由开关切回会话粘滞；分离实例切回混部，两种部署用同一套引擎版本 |
 
 每一步都要说清“为什么不是更早”：
@@ -735,7 +735,7 @@ Prefill 占卡时间：基线 16%，1.8× 时 29%，3.6× 时 59%
 - **按租户分层**：编码、客服、离线评测三层分别回放，每层从脱敏后的真实轨迹里抽样，保留轮数、每轮 token、工具等待的分布，不用均匀随机的合成请求。
 - **加一层坏情况**：离线突增、一个副本宕机后会话迁移、工具等待变长到分钟级、业务方改提示导致命中率归零。
 - **指标**：goodput 曲线（在 SLO 内的最大任务到达率）、按租户的 TTFT/TPOT 分位数、命中率、淘汰率。
-- **门禁阈值**（示例）：在线两个租户在 1.2 倍基线流量下 TTFT P95 ≤ 1 秒、TPOT P95 ≤ 50 ms；命中率相对上一版下降不超过 2 个百分点；会改变输出的改动（量化、FP8 KV）要过各租户任务评测，不退化才放行，判定方法见 [evaluation/05 第 4 节](../../domains/evaluation/online-regression/README.md#4-回归评测与发布门禁)。
+- **门禁阈值**（示例）：在线两个租户在 1.2 倍基线流量下 TTFT P95 ≤ 1 秒、TPOT P95 ≤ 50 ms；命中率相对上一版下降不超过 2 个百分点；会改变输出的改动（量化、FP8 KV）要过各租户任务评测，不退化才放行，判定方法见 [回归评测与发布门禁](../../domains/evaluation/online-regression/README.md#4-回归评测与发布门禁)。
 
 **灰度与回滚**：引擎版本和调度参数按副本灰度，先切 1 到 2 个副本，比较同时段的 TTFT、命中率和淘汰率。回滚靠保留旧版本副本和路由开关；会话粘滞让灰度副本上的会话自然结束后再切回，不强行迁移。
 
@@ -755,8 +755,8 @@ Prefill 占卡时间：基线 16%，1.8× 时 29%，3.6× 时 59%
 - **为什么不用 TP=8 跑一个大副本？** → 单卡放得下；TP 每层通信；独立副本故障面小。比较两种部署时用 goodput 而不是吞吐。
 - **一个租户要跑 128K 上下文怎么办？** → 一条会话约 19.3 GB KV，单卡只放两条。给它单独的副本组，必要时 TP=2，配额单独算，别和短会话混在一个副本里抢 KV。
 - **客户想用自己的 LoRA？** → 同一副本加载多个 LoRA；vLLM 的块哈希包含 LoRA ID，不同 LoRA 不会误用缓存。要算的是 LoRA 换入换出和批内多 LoRA 的 kernel 开销。
-- **网关和引擎各管什么？** → 网关管准入、配额、路由、计量、salt 注入；引擎管批处理、缓存、抢占。重试只放在网关一层，见 [harness/05 第 2.2 节](../../domains/services/gateway-reliability/README.md#22-为什么模型调用只在网关一层重试)。
-- **投机解码要不要开？** → TPOT 本来就有余量，收益主要在低负载时段；大 batch 时验证不再免费，见 [inference/03 第 6 节](../../domains/inference/speculative-decoding/README.md#6-和大批量服务的冲突)。按负载开关。
+- **网关和引擎各管什么？** → 网关管准入、配额、路由、计量、salt 注入；引擎管批处理、缓存、抢占。重试只放在网关一层，见 [为什么模型调用只在网关一层重试](../../domains/services/gateway-reliability/README.md#22-为什么模型调用只在网关一层重试)。
+- **投机解码要不要开？** → TPOT 本来就有余量，收益主要在低负载时段；大 batch 时验证不再免费，见 [和大批量服务的冲突](../../domains/inference/speculative-decoding/README.md#6-和大批量服务的冲突)。按负载开关。
 - **自建和用托管 API 怎么选？** → 第 3 节：每任务 0.0074 对 0.0085 美元（示例价），差距取决于利用率。全天平均只有高峰 40% 时自建的卡大部分时间空着，低谷要靠离线任务填。
 - **命中率怎么定义才不误导？** → 按 token 算，不按请求算；分租户；首轮天然不命中，要单独看第 2 轮之后的命中率。
 

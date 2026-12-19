@@ -3,11 +3,13 @@
 
 检查项：
 1. json 里每章的 minutes 与 README 头部的“预计 N 分钟”（设计题“限时 N 分钟”）一致。
-2. README 的“内容状态”和知识地图里的题数、章节数、设计题数、时长与实际一致。
+2. 学习路径的课程与题量和知识地图里的题数、章节数、设计题数、时长与实际一致。
 3. 每章 `## N` 的编号从 1 连续递增。
 4. 每章 ```` ```python ```` 代码块不少于 MIN_CODE 段（--strict 时检查设计题的结构）。
 5. json 里登记的 id 都能解析到目录。章节和题目都由 skills/interview-coach/scripts/kb.py 读取，
-   与学习教练看到的一致（core.json、各 track.json、design.json、coding/questions.md）。
+   与学习教练看到的一致（paths/ 下的课程配置、design.json、coding/questions.md）。
+
+6. 项目总入口直达正文及同类对比，项目有图源、公开依据与主讲章。
 
 用法：python3 tools/check_docs.py [--strict]
   --strict  额外检查设计题：必须有可运行代码、失败模式、演进路线
@@ -109,7 +111,7 @@ def check_navigation(kb) -> list[str]:
     overview = (root / 'overview.md').read_text(encoding='utf-8')
     for ch in kb.chapters.values():
         group = layer_of(ch.id)
-        path = (root / group if group in ('core', 'design') else root / 'tracks' / group) / 'README.md'
+        path = root / 'design/README.md' if group == 'design' else root / 'paths' / f'{group}.md'
         index = path.read_text(encoding='utf-8')
         links = re.findall(r'\[([^\]]*)\]\(([^)#]+)', index)
         destinations = {(path.parent / target).resolve(): label for label, target in links}
@@ -125,6 +127,88 @@ def check_navigation(kb) -> list[str]:
             errors.append(f'{ch.id} 没有可练习的题目')
         if group != 'design' and f'(domains/{ch.path.parent.name}/' not in overview:
             errors.append(f'{ch.id} 所在领域未列入系统总览')
+    return errors
+
+
+def check_projects(folder: Path) -> list[str]:
+    """检查项目索引和同类对比，不对项目正文强制统一的章节模板。"""
+    from validate import refs, resolve
+
+    def local_links(page, kind='link'):
+        return {dest[0].resolve() for _, link, typ, _ in refs(page)
+                if typ == kind and (dest := resolve(page, link))}
+
+    folder = folder.resolve()
+    index = folder / 'README.md'
+    if not index.is_file():
+        return ['practice 缺少总入口']
+    errors = []
+    direct = local_links(index)
+    pages = set(folder.rglob('*.md')) - {index}
+    if not pages:
+        errors.append('practice 缺少项目正文')
+    for page in sorted(pages):
+        rel = page.relative_to(folder)
+        if len(rel.parts) != 2:
+            errors.append(f'{rel} 应放在项目分类目录下')
+            continue
+        if page not in direct:
+            errors.append(f'项目索引未直接链接 {rel}')
+        if page.name == 'README.md':
+            continue
+        if not any(p.is_relative_to(folder.parent / 'domains') for p in local_links(page)):
+            errors.append(f'{rel} 缺少原理或练习入口')
+        if not any(typ == 'link' and (dest := resolve(page, link))
+                   and dest[0].name == 'questions.md'
+                   and dest[0].resolve().is_relative_to(folder.parent / 'domains')
+                   and re.match(r'^[a-z0-9-]+-\d{3}-', dest[1])
+                   for _, link, typ, _ in refs(page)):
+            errors.append(f'{rel} 缺少直达具体知识题的链接')
+        if page.parent / 'assets' / f'{page.stem}.svg' not in local_links(page, 'image'):
+            errors.append(f'{rel} 未引用同名项目图')
+        sources = [url for _, url, typ, _ in refs(page) if typ == 'link' and url.startswith('https://')]
+        if not sources:
+            errors.append(f'{rel} 缺少公开来源链接')
+        for url in sources:
+            if re.match(r'https://github[.]com/[^/]+/[^/]+/blob/(?![0-9a-f]{40}/)', url):
+                errors.append(f'{rel} 的源码引用未锁定完整提交：{url}')
+    for group in sorted({p.parent for p in pages if p.parent.parent == folder}):
+        comparison = group / 'README.md'
+        members = set(group.glob('*.md')) - {comparison}
+        if len(members) < 2:
+            if comparison in pages:
+                errors.append(f'{group.name} 不足两个项目，无需对比页')
+        elif comparison not in pages:
+            errors.append(f'{group.name} 缺少同类对比页')
+        else:
+            for page in sorted(members - local_links(comparison)):
+                errors.append(f'{group.name} 对比页未链接 {page.name}')
+    return errors
+
+
+def check_reading_paths(root: Path) -> list[str]:
+    """学习路径允许逐层导览，项目解析要求从索引直接进入。"""
+    from validate import refs, resolve
+
+    errors = check_projects(root / 'practice')
+    folder = (root / 'paths').resolve()
+    index = folder / 'README.md'
+    pages = set(folder.rglob('*.md'))
+    if index not in pages:
+        return errors + ['paths 缺少总入口']
+    pending = [index]
+    seen = set()
+    while pending:
+        page = pending.pop()
+        if page in seen:
+            continue
+        seen.add(page)
+        for _, link, kind, _ in refs(page):
+            dest = resolve(page, link)
+            if dest and kind == 'link' and dest[0].resolve() in pages:
+                pending.append(dest[0].resolve())
+    for page in sorted(pages - seen):
+        errors.append(f'{page.relative_to(folder.parent)} 无法从 paths 入口访问')
     return errors
 
 
@@ -187,9 +271,10 @@ def main() -> int:
         count = re.search(r"(\d+) 道" + label, readme)
         if count and int(count.group(1)) != actual:
             errs.append(f"README 的{label}数应为 {actual}")
-    roadmap = (KB / "00-roadmap.md").read_text(encoding="utf-8")
+    roadmap = (KB / "paths" / "README.md").read_text(encoding="utf-8")
     errs += check_roadmap(roadmap, chs, by_layer)
     errs += check_navigation(kb)
+    errs += check_reading_paths(KB)
 
     n_design = len(chs) - n_ch
     m = re.search(r"(\d+) 道系统设计整题", readme)

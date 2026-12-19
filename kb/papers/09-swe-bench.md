@@ -51,7 +51,7 @@
 7. 运行测试脚本，得到日志
 ```
 
-这是论文附录 A.4 的顺序（先打测试补丁，再打模型补丁）。现行官方 harness 的顺序不同：先打模型补丁，再 `git checkout base_commit <测试文件>` 重置测试补丁涉及的文件，然后打测试补丁，见 [evaluation/04 第 3.1 节](../domains/evaluation/benchmarks/README.md#31-原版怎么建题怎么判)。第 1 到 4 步在构造时验证过，不会失败；补丁仍然打不上或测试命令失败，直接记 0 分。成功的话，把日志解析成“测试 → 状态”的映射，FAIL_TO_PASS 和 PASS_TO_PASS 里的测试必须全部出现并且通过；缺失或非通过都算失败。写成式子：
+这是论文附录 A.4 的顺序（先打测试补丁，再打模型补丁）。现行官方 harness 的顺序不同：先打模型补丁，再 `git checkout base_commit <测试文件>` 重置测试补丁涉及的文件，然后打测试补丁，见 [原版怎么建题、怎么判](../domains/evaluation/benchmarks/README.md#31-原版怎么建题怎么判)。第 1 到 4 步在构造时验证过，不会失败；补丁仍然打不上或测试命令失败，直接记 0 分。成功的话，把日志解析成“测试 → 状态”的映射，FAIL_TO_PASS 和 PASS_TO_PASS 里的测试必须全部出现并且通过；缺失或非通过都算失败。写成式子：
 
 ```text
 resolved_i(δ̂) = 1[δ̂ 打得上] · Π_{t ∈ F2P_i ∪ P2P_i} 1[s_δ̂(t) = pass]      （缺失的 t 记 fail）
@@ -63,7 +63,7 @@ FAIL_TO_PASS 检查 issue 是否被解决，PASS_TO_PASS 检查原有功能没�
 1. **空补丁一定得 0 分**。`δ̂` 为空时 `s_δ̂ = s_pre`，F2P 里每个测试在 `s_pre` 下都是 fail，而 `|F2P| ≥ 1`，所以乘积为 0。构造时“至少一个 fail-to-pass”这一条，正是为了让不改代码拿不到分。
 2. **标准补丁得 1 分**，前提是测试结果可复现：`s_δ = s_post`，F2P 和 P2P 在 `s_post` 下全是 pass。flaky 测试会破坏这个前提，论文没有讨论测试的不确定性。
 3. **F2F、P2F 不进判定**。标准补丁之后仍然失败的测试，模型修好了也不加分，没修好也不扣分。
-4. **删测试不能作弊**。缺失按失败算，所以让 F2P 里的测试不运行或从日志里消失，结果是 0。但 `T` 是在 `δ̂` 之前打上的，`δ̂` 理论上可以改测试文件；论文没有说是否检查这一点，[harness/07 第 4.5 节](../domains/applications/coding-agent/README.md#45-测试当判断依据测试不全时放过什么拒绝什么)讨论了 Agent 改测试的风险。
+4. **删测试不能作弊**。缺失按失败算，所以让 F2P 里的测试不运行或从日志里消失，结果是 0。但 `T` 是在 `δ̂` 之前打上的，`δ̂` 理论上可以改测试文件；论文没有说是否检查这一点，[测试当判断依据：测试不全时放过什么、拒绝什么](../domains/applications/coding-agent/README.md#45-测试当判断依据测试不全时放过什么拒绝什么)讨论了 Agent 改测试的风险。
 
 **补丁格式**。2.2 节说用 unix 的 `patch` 打补丁，附录 D.3 的提示词让模型生成“能直接用 git apply 打上的补丁”。两者对上下文行和 hunk 头的容忍度不同，第 6 步的自动修补就是为了吸收这类格式错误。附录表 14 统计了各设置下打上的补丁里有多少是修补后才打上的，论文报告在 19.83% 到 69.41% 之间，所以评测脚本的修补逻辑本身会影响分数。
 
@@ -99,7 +99,7 @@ F2F、P2F 同理，存下来但评测时不用（附录 A.5）
 
 ### 2.5 SWE-bench Lite（2.4 节、附录 A.7）
 
-完整评测耗时、费钱，于是抽了 300 个更独立、侧重功能性 bug 修复的任务。论文 v3 称覆盖原有 12 个仓库中的 11 个，但 HF 上发布的 test split 含全部 12 个仓库（合计 300 题），引用时以发布的数据集为准。核对的 v3 里，2.4 节说完整过滤条件在附录 A.7，但 A.7 的正文只有一句话、在句中断掉，过滤条件以 SWE-bench 官网为准，整理在 [evaluation/04 第 3.2 节](../domains/evaluation/benchmarks/README.md#32-变体判法基本不变改题从哪来怎么过滤)。
+完整评测耗时、费钱，于是抽了 300 个更独立、侧重功能性 bug 修复的任务。论文 v3 称覆盖原有 12 个仓库中的 11 个，但 HF 上发布的 test split 含全部 12 个仓库（合计 300 题），引用时以发布的数据集为准。核对的 v3 里，2.4 节说完整过滤条件在附录 A.7，但 A.7 的正文只有一句话、在句中断掉，过滤条件以 SWE-bench 官网为准，整理在 [变体：判法基本不变，改题从哪来、怎么过滤](../domains/evaluation/benchmarks/README.md#32-变体判法基本不变改题从哪来怎么过滤)。
 
 ### 2.6 训练集和 SWE-Llama（第 3 节、附录 B.1）
 
@@ -154,7 +154,7 @@ Avg = mean_i r_i(L)          All = mean_i 1[r_i(L) = 1]          Any = mean_i 1[
 - 实验只是最简单的基线，鼓励后续研究 Agent 方法、工具增强的模型等。
 - 只用执行测试评判不足以保证质量：模型生成的代码常常不如人写的全面、高效、可读。
 
-后续工作和争议（详见 [evaluation/04 第 3 节和第 7 节](../domains/evaluation/benchmarks/README.md#7-污染与饱和)）：
+后续工作和争议（详见 [污染与饱和](../domains/evaluation/benchmarks/README.md#7-污染与饱和)）：
 
 | 问题 | 后续工作 |
 |---|---|
@@ -165,9 +165,9 @@ Avg = mean_i r_i(L)          All = mean_i 1[r_i(L) = 1]          Any = mean_i 1[
 | 题目老、靠人工构造环境 | SWE-bench-Live：自动从新 issue 建题和镜像 |
 | 任务短、公开题有污染 | SWE-Bench Pro：长程多文件任务，带保留集和私有商业集 |
 | 记忆而非推理 | The SWE-Bench Illusion：只给 issue 文本，模型就能说出 bug 所在文件 |
-| 测试有缺陷、模型复述标准补丁 | OpenAI 2026-02 停止报告 Verified 分数，见 [core/09 第 7 节](../domains/evaluation/evaluation/README.md#7-主流-benchmark-测什么) |
+| 测试有缺陷、模型复述标准补丁 | OpenAI 2026-02 停止报告 Verified 分数，见 [主流 Benchmark 测什么](../domains/evaluation/evaluation/README.md#7-主流-benchmark-测什么) |
 
-Agent 方法今天已经是 SWE-bench 上的主流做法，相关的 Harness 设计见 [harness/07 Coding Agent](../domains/applications/coding-agent/README.md)；把 SWE-bench 式环境用于 RL 训练见 [training/04 第 7 节](../domains/training/agentic-rl/README.md#7-coding-agent-的-rl) 和 [training/06 训练环境](../domains/training/environments/README.md)。
+Agent 方法今天已经是 SWE-bench 上的主流做法，相关的 Harness 设计见 [Coding Agent](../domains/applications/coding-agent/README.md)；把 SWE-bench 式环境用于 RL 训练见 [Coding Agent 的 RL](../domains/training/agentic-rl/README.md#7-coding-agent-的-rl) 和 [训练环境](../domains/training/environments/README.md)。
 
 ## 5 文件召回改善后，补丁为什么仍可能失败
 
@@ -336,7 +336,7 @@ sims = rng.binomial(cnt, p, size=(R, len(cnt))).sum(1) / N
 assert se_strat < se_naive and abs(sims.std() / se_strat - 1) < 0.03   # 标准差估计的相对误差约 1/√(2R) ≈ 0.005
 print(f"总体 {P:.4f}；分层标准误 {se_strat:.4f}，当独立同分布算 {se_naive:.4f}，模拟 {sims.std():.4f}")
 
-# 2) 单个仓库：Wilson 区间（推导见 evaluation/01 第 6.2 节），覆盖率按二项分布精确求和
+# 2) 单个仓库：Wilson 区间（推导见《评测设计》第 6.2 节），覆盖率按二项分布精确求和
 def wilson(k, m, z=1.959964):
     ph, c = k / m, z * z / m
     mid, half = (ph + c / 2) / (1 + c), z * sqrt(ph * (1 - ph) / m + c / (4 * m)) / (1 + c)
@@ -372,7 +372,7 @@ django   468/850  Wilson [0.52, 0.58]  覆盖率 Wilson 0.947 / 正态近似 0.9
 django 权重 37.1%，前三大仓库 63.9%；11 题、q=0.05 时覆盖率 Wilson 0.898 / 正态近似 0.430
 ```
 
-分层标准误只比独立同分布小约 4%，因为虚构的仓库间差异不大；仓库间差异越大，两者差得越多。这里的“置信区间”只反映题目抽样的不确定性，同一批题上重复运行的波动和评分器误判另算，见 [evaluation/04 第 2.4 节](../domains/evaluation/benchmarks/README.md#24-评分器有误判时真实差距被压缩多少)。
+分层标准误只比独立同分布小约 4%，因为虚构的仓库间差异不大；仓库间差异越大，两者差得越多。这里的“置信区间”只反映题目抽样的不确定性，同一批题上重复运行的波动和评分器误判另算，见 [评分器有误判时，真实差距被压缩多少](../domains/evaluation/benchmarks/README.md#24-评分器有误判时真实差距被压缩多少)。
 
 ## 资料
 

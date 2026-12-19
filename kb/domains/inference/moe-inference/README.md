@@ -1,7 +1,7 @@
 # MoE 推理与专家并行
 
 > 预计 150 分钟 · [配套练习](questions.md)
-> 前置：[01 KV Cache 与显存估算](../kv-cache-memory/README.md)（从 config 数参数、Decode 的带宽账）、[02 批处理与 PD 分离](../batching-pd/README.md)（算术强度、PD 分离）
+> 前置：[KV Cache 与显存估算](../kv-cache-memory/README.md)（从 config 数参数、Decode 的带宽账）、[批处理与 PD 分离](../batching-pd/README.md)（算术强度、PD 分离）
 
 ## 1 路由集中度同时影响带宽和负载
 
@@ -33,13 +33,13 @@
 合并    y = Σ_{i 被选中} g_i · y_i  (+ 共享专家的输出)
 ```
 
-Mixtral 用 Softmax(TopK(x·W_g))，k = 2。DeepSeek-V3 每层有 1 个共享专家（每个 token 都过）和 256 个路由专家，k = 8，打分函数是 sigmoid（config 里 `scoring_func: sigmoid`），每个 token 最多发到 4 个节点。路由的细节和负载均衡见 [training/08 MoE 训练](../../training/moe-training/README.md)。
+Mixtral 用 Softmax(TopK(x·W_g))，k = 2。DeepSeek-V3 每层有 1 个共享专家（每个 token 都过）和 256 个路由专家，k = 8，打分函数是 sigmoid（config 里 `scoring_func: sigmoid`），每个 token 最多发到 4 个节点。路由的细节和负载均衡见 [MoE 训练](../../training/moe-training/README.md)。
 
 推理只关心一件事：**路由的结果事先不知道，每个 token、每一层都可能不同**。所以所有专家都必须随时可用，而每一步实际用到哪些专家，要等路由算完才知道。
 
 ### 2.2 实现：从 config 数总参数和激活参数
 
-做法和 [01 章第 3 节](../kv-cache-memory/README.md#3-显存估算权重kv激活)相同，多一步：总参数算全部专家，激活参数只算 k 个路由专家（加上共享专家）。DeepSeek-V3 的前 3 层是稠密 FFN（`first_k_dense_replace: 3`），后 58 层是 MoE；注意力是 MLA，投影的形状按 config 里的 LoRA 秩算。
+做法和 [显存估算：权重、KV、激活](../kv-cache-memory/README.md#3-显存估算权重kv激活)相同，多一步：总参数算全部专家，激活参数只算 k 个路由专家（加上共享专家）。DeepSeek-V3 的前 3 层是稠密 FFN（`first_k_dense_replace: 3`），后 58 层是 MoE；注意力是 MLA，投影的形状按 config 里的 LoRA 秩算。
 
 ```python
 # 原样摘自 Hugging Face config.json（2026-11 查阅），只保留要用的字段
@@ -148,7 +148,7 @@ D(b) = E[Σ_i X_i] = Σ_i P(X_i = 1) = E · (1 − (1 − k/E)^b)      （期望
 - b → ∞ 时 D → E，全部专家都要读；
 - 读到 90% 专家所需的 batch：(1 − k/E)^b = 0.1，b = ln 0.1 / ln(1 − k/E)。Mixtral（8 选 2）是 8.0，DeepSeek-V3（256 选 8）是 72.5。
 
-在 [03 投机解码](../speculative-decoding/README.md#64-其他代价) 的算例中，草稿长度 γ = 4，连同计算额外分布的位置，目标模型一次处理 5 个位置。代入 Mixtral 的 E = 8、k = 2，得 `8 × (1 − 0.75⁵) ≈ 6.1` 个不同专家。同一层共发生 10 次专家选择，重复命中的权重在理想情况下只需读取一次。
+在 [投机解码](../speculative-decoding/README.md#64-其他代价) 的算例中，草稿长度 γ = 4，连同计算额外分布的位置，目标模型一次处理 5 个位置。代入 Mixtral 的 E = 8、k = 2，得 `8 × (1 − 0.75⁵) ≈ 6.1` 个不同专家。同一层共发生 10 次专家选择，重复命中的权重在理想情况下只需读取一次。
 
 以下两个极端都能使每个 token 的边际选择概率保持均匀。若所有 token 沿用第一次随机选中的 k 个专家，整批只读 k 个。若按随机排列轮流分配互不重复的专家，最多可以覆盖 min(E, bk) 个。由此可见，在单个 token 上观测到均匀分布，还不足以推出整批的读取量。Mixtral 论文表 5 报告了相邻 token 的路由局部性，分析实际负载时还应按层检查重复命中的比例。
 
@@ -168,7 +168,7 @@ b = 1 时是 k/E（DeepSeek-V3 为 1/32），b 大时趋向 1。所以 MoE 的�
 n = b · k / E
 ```
 
-个 token。稠密模型的 FFN 强度约为 b（[02 章第 4.1 节](../batching-pd/README.md#41-算术强度从一步的账推出瓶颈)），MoE 的专家只有 b·k/E。H100 SXM 的算力带宽比约 295 FLOP/B（990 TFLOPS / 3.35 TB/s），稠密模型 b ≈ 295 就到拐点；DeepSeek-V3 要 b·8/256 ≈ 295，即 b ≈ 9,440，是稠密的 E/k = 32 倍。Mixtral 是 4 倍，约 1,180。
+个 token。稠密模型的 FFN 强度约为 b（[算术强度：从一步的账推出瓶颈](../batching-pd/README.md#41-算术强度从一步的账推出瓶颈)），MoE 的专家只有 b·k/E。H100 SXM 的算力带宽比约 295 FLOP/B（990 TFLOPS / 3.35 TB/s），稠密模型 b ≈ 295 就到拐点；DeepSeek-V3 要 b·8/256 ≈ 295，即 b ≈ 9,440，是稠密的 E/k = 32 倍。Mixtral 是 4 倍，约 1,180。
 
 9,440 指一次进入这组专家的 token 总数。若由 32 个注意力副本均匀提供，每个副本平均只需贡献 295 个 token。实际路由存在偏斜，负载最轻的专家仍可能受带宽限制。决定是否扩大专家并行规模时，还要测量分发、回收和等待最忙专家的时间（第 5 节）。
 
@@ -344,7 +344,7 @@ print(f"读一个专家 {t_read*1e6:.1f} µs，512 token 的热点专家 {t_hot*
 
 EP 下一层的耗时由最忙的那张卡决定：其他卡做完了，也要等它做完才能开始 combine。专家的负载不均有两个来源：
 
-- **系统性偏好**：有些专家被选得多（热点专家），而且随输入分布变化。DeepSeek-V3 训练时用无辅助损失的负载均衡（见 [training/08 MoE 训练](../../training/moe-training/README.md)），但推理时的负载分布和训练数据不同，热点仍会出现。
+- **系统性偏好**：有些专家被选得多（热点专家），而且随输入分布变化。DeepSeek-V3 训练时用无辅助损失的负载均衡（见 [MoE 训练](../../training/moe-training/README.md)），但推理时的负载分布和训练数据不同，热点仍会出现。
 - **随机波动**：即使路由完全均匀，一步里 token 数有限，各专家分到的 token 数也会有波动。token 越少波动越大。
 
 处理办法是**冗余专家**：把热点专家复制几份，放到不同的卡上，它的 token 分给几个副本。DeepSeek-V3 的做法（论文 3.4.1 节）：
@@ -479,11 +479,11 @@ DeepSpeed-MoE 论文是这样组合的：专家用 EP，专家数不够分时再
 - vLLM：`--enable-expert-parallel` 配合 `--data-parallel-size` 和 `--tensor-parallel-size`，EP 大小自动取 TP × DP。TP = 1 时注意力权重在各 DP rank 复制；TP > 1 时在每个 DP 组内按 TP 切。文档的单节点例子是 DeepSeek-V3 用 `--tensor-parallel-size 1 --data-parallel-size 8 --enable-expert-parallel`。不开 EP 时，MoE 层按大小为 TP × DP 的 TP 组切。
 - SGLang：`--tp 8 --ep 8` 配合 `--moe-a2a-backend deepep`；DeepEP 等 all-to-all 后端目前只支持 ep_size = tp_size，ep_size < tp_size 的混合 EP + TP 只能用默认的 `none` 后端（all-reduce 或 all-gather 分发）。
 
-注意力用 DP 而不是 TP，还和 MLA 有关：MLA 只有一份潜向量，纯 TP 时每张卡都要存全量 KV，见 [01 章第 6 节](../kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)第 3 条。DP 时每张卡只存自己那批请求的 KV。
+注意力用 DP 而不是 TP，还和 MLA 有关：MLA 只有一份潜向量，纯 TP 时每张卡都要存全量 KV，见 [缓存分配与并行切分的误差来源](../kv-cache-memory/README.md#6-缓存分配与并行切分的误差来源)第 3 条。DP 时每张卡只存自己那批请求的 KV。
 
 ### 5.2 PD 分离下的不同配置
 
-Prefill 和 Decode 的瓶颈不同（[02 章第 7 节](../batching-pd/README.md#7-pd-分离)），MoE 下差别更大，DeepSeek-V3 把两者分开部署，用了不同的配置（论文 3.4 节，部署在 H800 集群上）：
+Prefill 和 Decode 的瓶颈不同（[PD 分离](../batching-pd/README.md#7-pd-分离)），MoE 下差别更大，DeepSeek-V3 把两者分开部署，用了不同的配置（论文 3.4 节，部署在 H800 集群上）：
 
 | | Prefill | Decode |
 |---|---|---|
@@ -515,11 +515,11 @@ Prefill 和 Decode 的瓶颈不同（[02 章第 7 节](../batching-pd/README.md#
 
 ### 6.1 量化：专家是大头
 
-量化的方法见 [04 量化](../quantization/README.md)，这里只说 MoE 多出来的考虑：
+量化的方法见 [量化](../quantization/README.md)，这里只说 MoE 多出来的考虑：
 
 - **量化收益集中在专家上**。专家占 96% 以上的参数，显存主要省在这里。非专家部分只占约 3.4%（Mixtral 1.61B / 46.70B），每个 token 都要过，保留较高精度花不了多少显存。卸载论文在 Mixtral 上比较了注意力和专家分别量化的组合，结论是专家压到 3 bit 或 2 bit、注意力保持较高位宽（16 bit 或 4 bit）更划算，最后选了注意力 4 bit、专家 2 或 3 bit。
-- **按什么省带宽要看 batch**。量化在 Decode 上的加速来自少读字节（[04 章第 4 节](../quantization/README.md#4-量化什么在哪个阶段加速)）。小 batch 时每步只读 k 个专家，专家量化省下的带宽按激活参数算；大 batch 时读到全部专家，按总参数算。
-- **模型方直接发布低精度权重**：DeepSeek-V3 在 Hugging Face 上的 config 里 `quantization_config` 是 FP8（e4m3，128 × 128 的块缩放）；gpt-oss 的 MoE 权重用 MXFP4，见 04 章第 6.3 节。
+- **按什么省带宽要看 batch**。量化在 Decode 上的加速来自少读字节（[量化什么，在哪个阶段加速](../quantization/README.md#4-量化什么在哪个阶段加速)）。小 batch 时每步只读 k 个专家，专家量化省下的带宽按激活参数算；大 batch 时读到全部专家，按总参数算。
+- **模型方直接发布低精度权重**：DeepSeek-V3 在 Hugging Face 上的 config 里 `quantization_config` 是 FP8（e4m3，128 × 128 的块缩放）；gpt-oss 的 MoE 权重用 MXFP4，见《量化》第 6.3 节。
 - **校准数据要覆盖冷门专家**（推导）。PTQ 用 N 个校准 token 时，被选中概率为 p_i 的专家只收到约 N·p_i 个 token。路由越偏，冷门专家的校准样本越少，量化尺度估得越不准。
 - **通信也可以量化**。DeepSeek-V3 训练时把 MoE up-projection 之前的激活量化成 FP8 再 dispatch，combine 保留 BF16（论文 3.3.3 节）。第 4.2 节的代码按同样的口径算推理通信，是假设。
 
@@ -582,7 +582,7 @@ print(f"单专家 {e_bytes/1e6:.1f} MB；卸载上限：全未命中 {offload_to
 - 同样的模型 BF16 常驻 H100（3.35 TB/s），batch = 1 的上限约 130 token/s。PCIe 比 HBM 慢约 200 倍，卸载只适合显存实在放不下、又只需要单用户低速生成的场景。
 - batch 变大对卸载不利：第 3.1 节的 D(b) 增长很快，Mixtral 在 b = 8 时每层就要用约 7.2 个专家，缓存很快失效。
 
-## 7 数值例子：一张卡上的 Mixtral，batch 从 1 到 64
+## 7 Mixtral 单卡推理中批量大小对权重读取量的影响
 
 条件：Mixtral 8x7B，权重 FP8（1 字节/参数，假设），放在一张 H100 SXM（80 GB，3.35 TB/s）上，46.7 GB 放得下。只算 Decode 每步读权重的下界，不算 KV、kernel 效率和路由的偏好。
 
@@ -647,7 +647,7 @@ b=64  读到专家 8.00/层  读权重 46.70 GB  单步 13.94 ms  吞吐上限 4
 
 - 现象：按“13B 激活”估算 Mixtral 能放进一张 40 GB 卡，结果加载就 OOM。
 - 原因：所有专家都要放在显存里，显存按总参数算。Mixtral BF16 是 93.4 GB，不是 25.8 GB。
-- 排查：用第 2.2 节的方法从 config 数出总参数，再按 [01 章](../kv-cache-memory/README.md)的方法加上 KV 和预留。
+- 排查：用第 2.2 节的方法从 config 数出总参数，再按 [KV Cache 与显存估算](../kv-cache-memory/README.md)的方法加上 KV 和预留。
 
 **2. 按 batch = 1 的速度推大 batch 的吞吐**
 
@@ -682,7 +682,7 @@ b=64  读到专家 8.00/层  读权重 46.70 GB  单步 13.94 ms  吞吐上限 4
 **7. 投机解码在 MoE 上加速比偏低**
 
 - 现象：同样的草稿接受率，MoE 模型的加速比明显低于稠密模型。
-- 原因：验证 γ + 1 个 token 相当于 b = γ + 1，读到的专家数按 D(b) 增长，验证不再“几乎免费”。见 [03 章第 6.4 节](../speculative-decoding/README.md#64-其他代价)。
+- 原因：验证 γ + 1 个 token 相当于 b = γ + 1，读到的专家数按 D(b) 增长，验证不再“几乎免费”。见 [其他代价](../speculative-decoding/README.md#64-其他代价)。
 - 排查：按 D(γ + 1) 估算验证一步的读取，和 batch = 1 比；大 batch 服务时投机解码的收益更小。
 
 **8. 卸载方案在多并发下崩掉**
@@ -715,7 +715,7 @@ b=64  读到专家 8.00/层  读权重 46.70 GB  单步 13.94 ms  吞吐上限 4
 
 | 办法 | 省什么 | 代价 | 适合 |
 |---|---|---|---|
-| 量化专家 | 专家的字节数，显存和带宽都省 | 精度风险；冷门专家校准样本少 | 几乎都先做这一步，见 [04 量化](../quantization/README.md) |
+| 量化专家 | 专家的字节数，显存和带宽都省 | 精度风险；冷门专家校准样本少 | 几乎都先做这一步，见 [量化](../quantization/README.md) |
 | 多卡 EP | 每卡只放部分专家 | all-to-all 通信、负载不均 | 服务端，有高速互联 |
 | 专家卸载到 CPU | GPU 显存 | PCIe 比 HBM 慢约 200 倍；多并发时崩 | 单用户、消费级显卡 |
 | 换更小的模型 | 一切 | 能力下降 | 以上都不行时 |
@@ -724,12 +724,12 @@ b=64  读到专家 8.00/层  读权重 46.70 GB  单步 13.94 ms  吞吐上限 4
 
 | 想了解 | 在哪讲 |
 |---|---|
-| 从 config 数参数、KV 估算、MLA 在 TP 下的 KV 复制 | [01 KV Cache 与显存估算](../kv-cache-memory/README.md) |
-| 算术强度、PD 分离的基本原理 | [02 批处理与 PD 分离](../batching-pd/README.md) |
-| 投机解码在 MoE 上的验证代价 | [03 投机解码](../speculative-decoding/README.md) |
-| 量化方法本身 | [04 量化](../quantization/README.md) |
-| 路由、负载均衡损失、训练侧 EP | [training/08 MoE 训练](../../training/moe-training/README.md) |
-| roofline、all-to-all 等通信原语 | [core/15 GPU 与性能基础](../../foundations/gpu-performance/README.md) |
+| 从 config 数参数、KV 估算、MLA 在 TP 下的 KV 复制 | [KV Cache 与显存估算](../kv-cache-memory/README.md) |
+| 算术强度、PD 分离的基本原理 | [批处理与 PD 分离](../batching-pd/README.md) |
+| 投机解码在 MoE 上的验证代价 | [投机解码](../speculative-decoding/README.md) |
+| 量化方法本身 | [量化](../quantization/README.md) |
+| 路由、负载均衡损失、训练侧 EP | [MoE 训练](../../training/moe-training/README.md) |
+| roofline、all-to-all 等通信原语 | [GPU 与性能基础](../../foundations/gpu-performance/README.md) |
 
 ## 资料
 

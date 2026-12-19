@@ -1,8 +1,8 @@
 # GPU 与性能基础
 
 > 预计 170 分钟 · [配套练习](questions.md)
-> 前置：[core/01 LLM 与 Transformer 基础](../llm-foundations/README.md)（每 token 前向约 2N FLOPs、注意力的形状）
-> 后续：[inference/01 KV Cache 与显存估算](../../inference/kv-cache-memory/README.md)、[inference/02 批处理与 PD 分离](../../inference/batching-pd/README.md)、[training/07 训练框架、并行与显存](../../training/training-systems/README.md)
+> 前置：[LLM 与 Transformer 基础](../llm-foundations/README.md)（每 token 前向约 2N FLOPs、注意力的形状）
+> 后续：[KV Cache 与显存估算](../../inference/kv-cache-memory/README.md)、[批处理与 PD 分离](../../inference/batching-pd/README.md)、[训练框架、并行与显存](../../training/training-systems/README.md)
 
 ## 1 一次加速能省下多少时间
 
@@ -82,7 +82,7 @@ H100 SXM 产品页的 BF16 Tensor Core 是 1,979 TFLOPS，脚注写明 with spar
 R = 990e12 / 3.35e12 ≈ 295.5 FLOP/B
 ```
 
-[inference/02 第 4.1 节](../../inference/batching-pd/README.md#41-算术强度从一步的账推出瓶颈)采用相同的硬件参数。以 h = 4096 的方形权重为例，处理 2,000 个 token 时，计入激活读写后强度约为 1,012 FLOP/B。每次只解码一个位置时，强度约为 1 FLOP/B。两次计算分别落在理论拐点的两侧。
+[算术强度：从一步的账推出瓶颈](../../inference/batching-pd/README.md#41-算术强度从一步的账推出瓶颈)采用相同的硬件参数。以 h = 4096 的方形权重为例，处理 2,000 个 token 时，计入激活读写后强度约为 1,012 FLOP/B。每次只解码一个位置时，强度约为 1 FLOP/B。两次计算分别落在理论拐点的两侧。
 
 两个口径要注意：
 
@@ -127,7 +127,7 @@ m·h / (2m + h) ≥ R   ⇒   m ≥ R·h / (h − 2R)
 |---|---|---|---|
 | 大矩阵乘（Prefill、训练里的线性层） | 数百到数千 | 算力受限 | token 数大于约 350 时越过拐点 |
 | 小 batch 的线性层（Decode） | ≈ batch 大小 | 带宽受限 | 每步要读一遍全部权重 |
-| Decode 注意力 | ≈ n_h / n_kv，个位数 | 带宽受限 | 每条序列读自己的 KV，加 batch 不摊薄，见 [inference/01 第 2.3 节](../../inference/kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制) |
+| Decode 注意力 | ≈ n_h / n_kv，个位数 | 带宽受限 | 每条序列读自己的 KV，加 batch 不摊薄，见 [每步读写多少字节：为什么 Decode 受带宽限制](../../inference/kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制) |
 | 逐元素算子（激活函数、残差加、dropout） | < 1 | 带宽受限 | 每个元素一两次运算，读写 2s 字节 |
 | 归约类（softmax、LayerNorm、RMSNorm） | 约 1 | 带宽受限 | 每个元素几次运算 |
 | 不融合的标准注意力 | 几十 | 带宽受限 | S、P 两个 N×N 矩阵要写回 HBM 再读出来，见第 5 节 |
@@ -260,7 +260,7 @@ NVIDIA 的 Blackwell 页面只给整机（HGX B200、DGX B200，8 卡）或超�
 - **稀疏和稠密别混**。FP4 那一行官方同时给了两个数，其余行只给稀疏。拿 18 PFLOPS 去算拐点和 MFU，会错一倍。
 - **NVLink 5 的 1.8 TB/s 是双向合计**。2024-03-18 的 Blackwell 发布新闻稿原话是“每 GPU 1.8TB/s bidirectional throughput”，18 条链路，所以每方向 900 GB/s、每条每方向 50 GB/s。H100 的 900 GB/s 也是双向合计（第 4.3 节），每方向 450 GB/s。Blackwell 每方向的 900 GB/s 和 Hopper 双向合计的 900 GB/s 数字相同、口径不同，比较时要对齐。
 
-FP4 的元素是 E2M1，块缩放的两种做法（NVFP4、MXFP4）见第 3.1 节表格和 [inference/04 第 4.4 节](../../inference/quantization/README.md#44-fp4nvfp4-与-mxfp4)。
+FP4 的元素是 E2M1，块缩放的两种做法（NVFP4、MXFP4）见第 3.1 节表格和 [FP4：NVFP4 与 MXFP4](../../inference/quantization/README.md#44-fp4nvfp4-与-mxfp4)。
 
 ```python
 import numpy as np
@@ -355,7 +355,7 @@ FP8 的范围取自 Micikevicius 等论文的表 1，FP4 的表示范围按下�
 
 跨度是从最小次正规数到最大值跨几个 2 的幂，FP8 论文用这个口径说 E5M2 有 32 个 binade、E4M3 有 18 个。
 
-FP4 E2M1 有 1 个符号位、2 个指数位和 1 个尾数位。[NVIDIA 对 FP4 的说明](https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/)列出了 8 个非负值，即 0、0.5、1、1.5、2、3、4 和 6。第 2.8 节的枚举可以逐项核对。NVFP4 和 MXFP4 分别给 16 和 32 个元素共用一个块缩放因子，详见 [inference/04 第 4.4 节](../../inference/quantization/README.md#44-fp4nvfp4-与-mxfp4)。
+FP4 E2M1 有 1 个符号位、2 个指数位和 1 个尾数位。[NVIDIA 对 FP4 的说明](https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/)列出了 8 个非负值，即 0、0.5、1、1.5、2、3、4 和 6。第 2.8 节的枚举可以逐项核对。NVFP4 和 MXFP4 分别给 16 和 32 个元素共用一个块缩放因子，详见 [FP4：NVFP4 与 MXFP4](../../inference/quantization/README.md#44-fp4nvfp4-与-mxfp4)。
 
 两组关系值得记住：
 
@@ -393,8 +393,8 @@ E4M3 的最小正规数是 2⁻⁶ ≈ 0.0156，最小次正规数 2⁻⁹ ≈ 0
 
 ### 3.4 训练和推理里用到这些格式的地方
 
-- **混合精度训练。** BF16 和 FP32 的最小正规数相同，比 FP16 更少遇到下溢。BF16 尾数只有 7 位，微小更新与大权重相加时可能被舍入掉。保留高精度主权重可以减少这种误差，见 [training/07 第 6 节](../../training/training-systems/README.md#6-混合精度)。
-- **推理量化**：FP8 权重和激活、FP8 KV，以及它们和 INT8、INT4 的区别，见 [inference/04 第 4 节](../../inference/quantization/README.md#4-量化什么在哪个阶段加速)。
+- **混合精度训练。** BF16 和 FP32 的最小正规数相同，比 FP16 更少遇到下溢。BF16 尾数只有 7 位，微小更新与大权重相加时可能被舍入掉。保留高精度主权重可以减少这种误差，见 [混合精度](../../training/training-systems/README.md#6-混合精度)。
+- **推理量化**：FP8 权重和激活、FP8 KV，以及它们和 INT8、INT4 的区别，见 [量化什么，在哪个阶段加速](../../inference/quantization/README.md#4-量化什么在哪个阶段加速)。
 - **累加精度**：FP8 论文说，FP8 输入的运算预期输出更高精度；Hopper 博客说 H100 的 FP8 矩阵乘用 FP16 或 FP32 累加。所以 FP8 省的是存储和读写，以及更快的乘法，累加器本身不是 8 位。
 
 ### 3.5 实现：从位布局枚举出每种格式
@@ -523,7 +523,7 @@ mean rel err E4M3 0.0227 E5M2 0.0447 | underflow without scale E4M3 1.0 E5M2 0.0
 | all-reduce | 每个 rank 都拿到全局和 = reduce-scatter + all-gather | 2(N_g − 1)/N_g · D | 数据并行的梯度、张量并行的激活 |
 | all-to-all | rank i 的第 j 块发给 rank j，按块转置 | (N_g − 1)/N_g · D | MoE 专家并行、序列和头之间的重排 |
 
-reduce-scatter 和 all-gather 的 ring 推导、ZeRO 各级的 2Ψ 和 3Ψ，已经在 [training/07 第 3.1 节](../../training/training-systems/README.md#31-集合通信的通信量ring-all-reduce-每卡发-2n1n-倍数据)写过，第 4.2 节还有逐步模拟。本章只补三件事：步数和延迟、all-to-all、NCCL。
+reduce-scatter 和 all-gather 的 ring 推导、ZeRO 各级的 2Ψ 和 3Ψ，已经在 [Ring All-Reduce 的每卡通信量](../../training/training-systems/README.md#31-集合通信的通信量ring-all-reduce-每卡发-2n1n-倍数据)写过，第 4.2 节还有逐步模拟。本章只补三件事：步数和延迟、all-to-all、NCCL。
 
 在 MoE 的直接 all-to-all 中，若同一张卡上的多个专家各收一份完整向量，单卡分发前的数据量为 `D = token 数 × k × h × s`。均匀路由时，其中 1/N_g 留在本卡。若 N_g 张卡均匀分在 H 台机器，留在本机的比例则是 1/H，只有其余部分需要经过机间链路。按目标节点合并相同向量还可以继续减少机间传输。
 
@@ -892,13 +892,13 @@ std 4456448 elems, flash 800768 elems, ratio 5.57; Tc=3; I_std=30.1, I_flash=167
 
 N = 1024 时，标准前向的计数为分块实现的 5.57 倍。N 增至 16,384 时达到 7.63 倍，接近本例的极限 7.84 倍。这里用 NumPy 验证输出和算法的逻辑读写次数，按每元素 2 字节换算强度。论文图 2 测量的是多头注意力的前向和反向，不能用本例直接复现该图的设备计时。
 
-## 6 数值例子：现场估算
+## 6 模型显存需求与跨卡通信时间估算
 
 下面四个估算是面试里常见的形式：给定模型和硬件，算显存够不够、通信要多久。硬件取第 4.3 节的量级：NVLink 每方向 450 GB/s，IB NDR 每卡 50 GB/s，每卡 80 GB、按 90% 可用（假设值）。通信只算带宽项，不算延迟和重叠。
 
-1. **70B 稠密模型 BF16 推理，32 条会话各 8K 上下文，要几张卡**。模型取 80 层、8 个 KV 头、head_dim 128。权重 70e9 × 2 = 140 GB；每 token KV = 2 × 80 × 8 × 128 × 2 = 327,680 B，32 × 8192 个 token 共 85.9 GB；合计 225.9 GB，按每卡 72 GB 可用要 4 张。只放权重 2 张就够，是 KV 把它推到 4 张。张量并行度一般取 2 的幂，并且要能整除头数。KV 公式见 [inference/01 第 3 节](../../inference/kv-cache-memory/README.md#3-显存估算权重kv激活)。
+1. **70B 稠密模型 BF16 推理，32 条会话各 8K 上下文，要几张卡**。模型取 80 层、8 个 KV 头、head_dim 128。权重 70e9 × 2 = 140 GB；每 token KV = 2 × 80 × 8 × 128 × 2 = 327,680 B，32 × 8192 个 token 共 85.9 GB；合计 225.9 GB，按每卡 72 GB 可用要 4 张。只放权重 2 张就够，是 KV 把它推到 4 张。张量并行度一般取 2 的幂，并且要能整除头数。KV 公式见 [显存估算：权重、KV、激活](../../inference/kv-cache-memory/README.md#3-显存估算权重kv激活)。
 2. **7B 模型的 BF16 梯度同步。** 单机 8 卡传输 14 GB 梯度，环形 all-reduce 的带宽项约为 `2 × 7/8 × 14 / 450 ≈ 0.0544 s`。扩到 4 机 32 卡，若每台机器只有一个 50 GB/s 的出口供单环使用，机间带宽项约为 542.5 ms。若 8 个环均分消息、各走独立的同速出口，且机内无额外瓶颈，该项降至 67.8 ms。实际并行环数和路径由拓扑与通信库决定，需结合通信日志确认。
-3. **张量并行 8 卡，每层 2 次激活 all-reduce**。4096 个 token × hidden 8192 × 2 B = 64 MiB 一次，每层约 522 µs，80 层的一次前向约 41.8 ms。同样的量走 IB 要约 376 ms，这就是 TP 不跨机的原因。每层 2 次的来历见 [training/07 第 3.2 节](../../training/training-systems/README.md#32-张量并行megatron-的列切和行切)。
+3. **张量并行 8 卡，每层 2 次激活 all-reduce**。4096 个 token × hidden 8192 × 2 B = 64 MiB 一次，每层约 522 µs，80 层的一次前向约 41.8 ms。同样的量走 IB 要约 376 ms，这就是 TP 不跨机的原因。每层 2 次的来历见 [张量并行：Megatron 的列切和行切](../../training/training-systems/README.md#32-张量并行megatron-的列切和行切)。
 4. **MoE 的专家并行。** 8 卡各有 4096 个 token，top-8、hidden 4096、BF16。每个目标专家单独收一份向量，均匀路由时每卡每阶段发往其他卡的流量是 `256 × 7/8 = 224 MiB`。分发和合并共 448 MiB，若全走 450 GB/s 的链路，带宽项约 1.04 ms。若改成 2 机各 4 卡，只有一半数据跨机，每卡两阶段跨机 256 MiB，在每卡独享 50 GB/s 时约 5.37 ms，另计机内通信。
 
 ```python
@@ -935,7 +935,7 @@ assert 9 < t_flat / t_node < 11                      # 单 NIC 时慢约 10 倍�
 t_multi = ring_allreduce_time(g / 8, 32, IB)         # DGX 每卡一张 NIC：8 个环并行，每个环传 1/8
 assert round(t_multi * 1e3, 1) == 67.8 and 1.2 < t_multi / t_node < 1.3
 
-# 3) 张量并行的激活 all-reduce：每层前向 2 次，每次 s·b·h 个元素（training/07 第 3.2 节）
+# 3) 张量并行的激活 all-reduce：每层前向 2 次，每次 s·b·h 个元素（《训练框架与资源估算》第 3.2 节）
 tokens, h, layers = 4096, 8192, 80
 msg = tokens * h * 2                                 # 64 MiB
 per_layer = 2 * ring_allreduce_time(msg, 8, NVL)
@@ -972,9 +972,9 @@ TP=8 per layer 522 us, x80 layers 41.8 ms
 MoE each GPU both phases 448 MiB; at 450 GB/s 1.04 ms, at 50 GB/s 9.4 ms
 ```
 
-## 7 工程细节与常见坑
+## 7 如何识别利用率和计时结果中的误差
 
-**nvidia-smi 的利用率 100%，不等于算力吃满**
+**GPU 利用率为何不能代表浮点吞吐率**
 
 - 即使 `nvidia-smi` 显示 GPU-Util 接近 100%，将模型的有效 FLOPs 除以耗时和对应精度的理论峰值后，得到的模型算力利用率（MFU）仍可能很低。
 - 原因：nvidia-smi 文档对 GPU 利用率的定义是“过去一个采样周期里，有一个或多个 kernel 在 GPU 上执行的时间百分比”，采样周期 1/6 秒到 1 秒。它只说明有 kernel 在跑，不说明 SM 和 Tensor Core 有多忙。一个受带宽限制的 kernel 一直在跑，利用率就是 100%。
@@ -1033,7 +1033,7 @@ MoE each GPU both phases 448 MiB; at 450 GB/s 1.04 ms, at 50 GB/s 9.4 ms
 - 原因：小消息时 α-β 模型里的延迟项主导（第 4.2 节），每次通信的固定开销摊不掉。
 - 处理：把小张量合成桶再通信（PyTorch DDP 的 bucket 就是这个目的）；卡数很多时让 NCCL 选 tree 类算法。
 
-## 8 对比与取舍
+## 8 从性能瓶颈选择数值格式与通信算法
 
 ### 8.1 判断瓶颈后先做什么
 

@@ -1,8 +1,8 @@
 # 文档、结构化查询与数据质量
 
 > 预计 180 分钟 · [配套练习](questions.md)
-> 前置：[core/09 Agent 评测](../../evaluation/evaluation/README.md)（评测集与分数的可靠性）、[core/11 后训练基础](../../training/post-training-basics/README.md)（SFT 数据长什么样）
-> 相关：[training/01 轨迹数据](../../training/trajectory-data/README.md)（拒绝采样、合成质量控制、MinHash/LSH、配比）、[core/14 Embedding 与向量检索](../embedding-retrieval/README.md)（嵌入相似度）、[evaluation/01 评测设计](../../evaluation/eval-design/README.md)（评测集构造与统计检验）
+> 前置：[Agent 评测](../../evaluation/evaluation/README.md)（评测集与分数的可靠性）、[后训练基础](../../training/post-training-basics/README.md)（SFT 数据长什么样）
+> 相关：[轨迹数据](../../training/trajectory-data/README.md)（拒绝采样、合成质量控制、MinHash/LSH、配比）、[Embedding 与向量检索](../embedding-retrieval/README.md)（嵌入相似度）、[评测设计](../../evaluation/eval-design/README.md)（评测集构造与统计检验）
 
 ## 1 一条训练样本如何追溯到原始资料
 
@@ -10,7 +10,7 @@
 
 数据管线应能回答三个问题。哪些资料进入了当前版本，筛选时据何保留或删除，评测集变化后哪些样本需要重新检查。记录来源、内容指纹和每一步筛选依据，才能在质量指标变化时追查受影响的样本。
 
-相关推导见[training/01](../../training/trajectory-data/README.md)、[evaluation/01](../../evaluation/eval-design/README.md)、[evaluation/02 第 5.3 节](../../evaluation/llm-as-judge/README.md#53-cohens-kappa从定义推导)。
+相关推导见[轨迹数据](../../training/trajectory-data/README.md)、[评测设计](../../evaluation/eval-design/README.md)、[Cohen's kappa：从定义推导](../../evaluation/llm-as-judge/README.md#53-cohens-kappa从定义推导)。
 
 **本章符号**：
 
@@ -43,7 +43,7 @@
 
 对被过滤的样本，按允许的保留范围记录标识、原因和分数。未经许可的原文无需跟着进入审计记录。每一步的配置版本都进入最终清单（第 8 节）。同一批文件换用不同的版面解析器，就可能得到不同的训练样本。
 
-DeepSeekMath 的数学语料管线是一个完整的实例：用 fastText 从 Common Crawl 迭代召回数学网页，再按 10-gram 去污染，细节见 [papers/02 第 2.8 节](../../../papers/02-deepseekmath-grpo.md#28-rl-的起点预训练语料与-sft第-23-节)。
+DeepSeekMath 的数学语料管线是一个完整的实例：用 fastText 从 Common Crawl 迭代召回数学网页，再按 10-gram 去污染，细节见 [DeepSeekMath 的强化学习起点](../../../papers/02-deepseekmath-grpo.md#28-rl-的起点预训练语料与-sft第-23-节)。
 
 ### 2.1 文档解析与版面理解
 
@@ -478,13 +478,13 @@ Lee 等（arXiv 2107.06499）在 C4、RealNews、LM1B、Wiki-40B 四个数据集
 | 粒度 | 怎么做 | 抓得到 | 抓不到 / 副作用 |
 |---|---|---|---|
 | 文档级精确 | 归一化（大小写、空白、Unicode NFKC）后对整篇算哈希 | 镜像站、重复抓取 | 只差一个字就查不出 |
-| 文档级近似 | MinHash + LSH 估计 n-gram 集合的 Jaccard 相似度，超过阈值成簇，簇里留一份 | 模板页、只换了实体的页面 | 阈值要调；推导和参数见 [training/01 第 4.4 节](../../training/trajectory-data/README.md#44-去重minhash-与-lsh) |
+| 文档级近似 | MinHash + LSH 估计 n-gram 集合的 Jaccard 相似度，超过阈值成簇，簇里留一份 | 模板页、只换了实体的页面 | 阈值要调；推导和参数见 [去重：MinHash 与 LSH](../../training/trajectory-data/README.md#44-去重minhash-与-lsh) |
 | 段落 / 行级精确 | 对每段（或每行）归一化后哈希，全库只保留第一次出现 | 页眉页脚、免责声明、导航栏 | 会把一篇文档掏空，掏空后要再过一遍过滤；CCNet（论文第 3.2 节）在一个快照内按段落去重，说重复段落占文本的 70% |
 | 子串级（n-gram / 后缀数组） | 后缀数组找出所有长度 ≥ k 的重复子串并删掉 | 文档中间夹带的长段重复（引用、转载） | 删完的文档可能不连贯；Lee 等取 k = 50 个 BPE token |
 
 Lee 等发现两种方法删掉的内容高度重合：NearDup 从 C4 删掉的样本里，77% 至少有一段 50 token 的精确匹配被 ExactSubstr 找到。LM1B 是反例，90% 的文档短于 50 token，子串法几乎删不了，NearDup 删掉的量是它的 8 倍。**粒度要按样本长度选**：短样本（问答对、单轮指令）做整条精确和近似去重；长文档要叠加段落级或子串级。
 
-近似去重的参数在不同工作里差别很大，直接决定删多少：Lee 等用 5-gram、签名长 9000，候选再用编辑相似度 > 0.8 确认；Gopher 用 13-gram，Jaccard > 0.8 判为近重复（附录 A.1.1）；FineWeb 用 5-gram、112 个哈希分成 14 段、每段 8 个，目标是相似度至少 75% 的文档（第 3.4 节）。按 training/01 的候选概率公式，FineWeb 这组参数的阈值约 (1/14)^(1/8) ≈ 0.719（推导，下面代码验证）。
+近似去重的参数在不同工作里差别很大，直接决定删多少：Lee 等用 5-gram、签名长 9000，候选再用编辑相似度 > 0.8 确认；Gopher 用 13-gram，Jaccard > 0.8 判为近重复（附录 A.1.1）；FineWeb 用 5-gram、112 个哈希分成 14 段、每段 8 个，目标是相似度至少 75% 的文档（第 3.4 节）。按《轨迹数据》的候选概率公式，FineWeb 这组参数的阈值约 (1/14)^(1/8) ≈ 0.719（推导，下面代码验证）。
 
 ### 4.3 去重的范围和顺序
 
@@ -555,7 +555,7 @@ for k in docs:
         owner2.setdefault(h(para), k)
 assert owner2[h("Rice needs steady water.")] == "web/1" and owner[h("Rice needs steady water.")] == "book/1"
 
-# 4) FineWeb 的 MinHash 参数：14 段、每段 8 个哈希。候选概率 1 − (1 − s^8)^14（公式见 training/01 §4.4）
+# 4) FineWeb 的 MinHash 参数：14 段、每段 8 个哈希。候选概率 1 − (1 − s^8)^14（公式见《轨迹数据》 §4.4）
 cand = lambda s, b=14, r=8: 1 - (1 - s ** r) ** b
 print(f"阈值 (1/14)^(1/8) = {(1/14) ** (1/8):.3f}；J=0.75 → {cand(0.75):.3f}，J=0.9 → {cand(0.9):.3f}，J=0.5 → {cand(0.5):.3f}")
 assert abs((1 / 14) ** (1 / 8) - 0.719) < 1e-3 and abs(cand(0.75) - 0.771) < 1e-3
@@ -580,7 +580,7 @@ assert cand(0.9) > 0.999 and cand(0.5) < 0.06
 - **评测侧的重叠分析**：每个评测集的 n 取该集样本长度的第 5 百分位（按词计），非合成任务的下限是 8（太小会有大量偶然撞车），上限是 13。
 - **论文承认的缺陷**：过滤代码有 bug，对书这类长文档失效，因为成本没有重训，几个语言建模评测几乎完全重叠，直接不报。
 
-DeepSeekMath 用的是另一组参数（10-gram，短于 10-gram 的评测文本用至少 3-gram 精确匹配），见 [papers/02 第 2.8 节](../../../papers/02-deepseekmath-grpo.md#28-rl-的起点预训练语料与-sft第-23-节)。Gopher 则对整篇文档算 13-gram Jaccard 相似度，超过 0.8 就删训练文档（附录 A.1.1）。
+DeepSeekMath 用的是另一组参数（10-gram，短于 10-gram 的评测文本用至少 3-gram 精确匹配），见 [DeepSeekMath 的强化学习起点](../../../papers/02-deepseekmath-grpo.md#28-rl-的起点预训练语料与-sft第-23-节)。Gopher 则对整篇文档算 13-gram Jaccard 相似度，超过 0.8 就删训练文档（附录 A.1.1）。
 
 ### 5.2 n 的选择：误报和漏报（推导）
 
@@ -677,14 +677,14 @@ n=13  误报 0.000（理论 0.000）  检出 0.637（理论 0.657）
 
 ### 5.4 嵌入相似度与改写题
 
-n-gram 只认字面。换了说法、翻译过、把题和答案拆开放的泄漏，n-gram 重叠为 0。[evaluation/04 第 7.1 节](../../evaluation/benchmarks/README.md#71-污染从哪来怎么查)有一个改写追及问题的演示：13-gram、8-gram、4-gram 都是 0，降到 2-gram 才有重叠，而无关文本的 2-gram 重叠一样多。
+n-gram 只认字面。换了说法、翻译过、把题和答案拆开放的泄漏，n-gram 重叠为 0。[污染从哪来，怎么查](../../evaluation/benchmarks/README.md#71-污染从哪来怎么查)有一个改写追及问题的演示：13-gram、8-gram、4-gram 都是 0，降到 2-gram 才有重叠，而无关文本的 2-gram 重叠一样多。
 
-嵌入相似度是下一层：把评测题和训练样本都编码成向量（编码与检索见 [core/14](../embedding-retrieval/README.md)），对每道评测题检索训练集里最近的 k 条，余弦超过阈值的送复核。它的局限：
+嵌入相似度是下一层：把评测题和训练样本都编码成向量（编码与检索见 [向量检索](../embedding-retrieval/README.md)），对每道评测题检索训练集里最近的 k 条，余弦超过阈值的送复核。它的局限：
 
 - **相似不等于同一道题**。同一模板、不同数字的题嵌入几乎一样，答案却不同；同一道题换了说法，嵌入可能离得不近。阈值同样有误报和漏报的取舍，而且没有 n-gram 那样的闭式，要在人工标注过的“是不是同一道题”样本上画曲线定。
-- **计算量**：训练集上亿条时要建向量索引，召回率由索引参数决定（[core/14 第 5 节](../embedding-retrieval/README.md#5-向量索引flativfpqhnsw)）。
+- **计算量**：训练集上亿条时要建向量索引，召回率由索引参数决定（[向量索引：flat、IVF、PQ、HNSW](../embedding-retrieval/README.md#5-向量索引flativfpqhnsw)）。
 
-Yang 等（arXiv 2311.04850）的做法是嵌入检索找候选，再让一个强模型判断“两道题是不是同一道”，在几个公开训练集里发现了 n-gram 查不出的改写泄漏（数字见 evaluation/04）。实践里常见的三层：n-gram 全量粗筛 → 嵌入找候选 → 模型或人工复核。
+Yang 等（arXiv 2311.04850）的做法是嵌入检索找候选，再让一个强模型判断“两道题是不是同一道”，在几个公开训练集里发现了 n-gram 查不出的改写泄漏（数字见《Agent 基准测试》）。实践里常见的三层：n-gram 全量粗筛 → 嵌入找候选 → 模型或人工复核。
 
 ### 5.5 污染让分数虚高多少（推导）
 
@@ -741,7 +741,7 @@ p_o = 两人标得相同的比例
 p_e = Σ_k p_A(k) · p_B(k)             两人按各自的类别比例独立乱标时的一致率
 ```
 
-推导、2×2 闭式和它随类别比例变化的局限，在 [evaluation/02 第 5.3 节](../../evaluation/llm-as-judge/README.md#53-cohens-kappa从定义推导)，这里不重复。
+推导、2×2 闭式和它随类别比例变化的局限，在 [Cohen's kappa：从定义推导](../../evaluation/llm-as-judge/README.md#53-cohens-kappa从定义推导)，这里不重复。
 
 **多于两名标注者**：数据标注里常见每题 m 个人标（m ≥ 2），而且每题的标注者不一定是同一批人。Fleiss（1971）把 κ 推广到这种情况，思路是把“两人一致”换成“从这道题的 m 个标注里随机抽两个，一致的概率”。
 
@@ -764,7 +764,7 @@ P̄_e  = Σ_k p_k²                                  偶然一致率：两个标
 一致性低通常不是“标注者不认真”，按下面的顺序排查：
 
 1. **看混淆在哪两个类之间**。κ 只是一个数。把两两混淆矩阵画出来，分歧集中在某两个相邻类别（“部分正确”和“错误”），说明边界没定义清楚。
-2. **改指南，不改标签**。把分歧最大的 20 到 50 条拿出来讨论，写进指南当正反例，用新指南在一批新样本上重测 κ。[evaluation/01 第 4 节](../../evaluation/eval-design/README.md#4-数据集构造与标注)讲过：分歧大的题多半是题面有歧义，改题比投票有效。
+2. **改指南，不改标签**。把分歧最大的 20 到 50 条拿出来讨论，写进指南当正反例，用新指南在一批新样本上重测 κ。[数据集构造与标注](../../evaluation/eval-design/README.md#4-数据集构造与标注)讲过：分歧大的题多半是题面有歧义，改题比投票有效。
 3. **合并或拆分类别**。五档打分 κ 很低、二分类 κ 尚可，说明标注者能分好坏但分不出程度，下游用二分类。
 4. **找出不可靠的标注者**。每个人和其余人多数票的一致率、或者下一节 Dawid-Skene 估出的混淆矩阵，能把接近乱标的人挑出来，复训或剔除。
 5. **接受任务本身主观**。偏好标注（哪个回答更好）的一致率天然不高。这时不要逼高 κ，而是保留分歧：多数票之外记录票数分布，训练时把低共识样本降权或用软标签。
@@ -788,7 +788,7 @@ E 步就是朴素贝叶斯：可靠的标注者 θ_j 接近单位阵，他的票
 能用的前提和局限：
 
 - **每个标注者要标足够多的题**，否则混淆矩阵估不准。只标了几道题的人，退回到多数票或给一个先验。
-- **假设标注者之间条件独立**（给定真类）。几个人用同一份有歧义的指南、犯同一种错时，Dawid-Skene 会把这个共同错误当成真相，和 [evaluation/02 第 6.3 节](../../evaluation/llm-as-judge/README.md#63-错误相关时投票有上限推导)里的“错误相关时投票有上限”是同一个问题。
+- **假设标注者之间条件独立**（给定真类）。几个人用同一份有歧义的指南、犯同一种错时，Dawid-Skene 会把这个共同错误当成真相，和 [错误相关时：投票有上限（推导）](../../evaluation/llm-as-judge/README.md#63-错误相关时投票有上限推导)里的“错误相关时投票有上限”是同一个问题。
 - **标签对称性**。将潜在标签重新编号，并相应置换先验和各个混淆矩阵，观测似然不变。多数票初始化能提供一个起点，还需要少量可信标签确认类别的实际含义。
 
 ### 6.4 标注成本与样本量（推导）
@@ -798,7 +798,7 @@ E 步就是朴素贝叶斯：可靠的标注者 θ_j 接近单位阵，他的票
 - **单标**：标 B 道题，每题 1 次；
 - **三标多数票**：标 B/3 道题，每题 3 次，多数票准确率 a₃ = a³ + 3a²(1 − a)。a = 0.85 时 a₃ = 0.939。
 
-**要估的是总体比例时**（例如评测集通过率 p），标签噪声可以用 Rogan-Gladen 反解（[evaluation/01 第 4.1 节](../../evaluation/eval-design/README.md#41-评分器有误判时分数差距会被压缩)）：观测比例 q = (1 − a) + (2a − 1)p，校正后标准误是 √(q(1 − q)/n) / (2a − 1)。p = 0.7、B = 3000 时：单标 SE ≈ 0.0125，三标 SE ≈ 0.0169。**单标更省**：重复标注降噪的收益（分母从 0.70 变成 0.88）抵不过题数减为三分之一（√3 ≈ 1.73 倍）。
+**要估的是总体比例时**（例如评测集通过率 p），标签噪声可以用 Rogan-Gladen 反解（[评分器有误判时，分数差距会被压缩](../../evaluation/eval-design/README.md#41-评分器有误判时分数差距会被压缩)）：观测比例 q = (1 − a) + (2a − 1)p，校正后标准误是 √(q(1 − q)/n) / (2a − 1)。p = 0.7、B = 3000 时：单标 SE ≈ 0.0125，三标 SE ≈ 0.0169。**单标更省**：重复标注降噪的收益（分母从 0.70 变成 0.88）抵不过题数减为三分之一（√3 ≈ 1.73 倍）。
 
 **若不校正，结论可能反转**。直接报告观测比例 q 时，均方误差为 `q(1−q)/n + (q−p)²`。在同一组参数下，单标的均方误差约 0.003677，三标约 0.000810。三标减少的系统误差抵消了样本数变少带来的方差。若准确率来自另一小批标注，还需把估计准确率的误差算入区间。
 
@@ -921,7 +921,7 @@ Cohen κ=0.600  Fleiss κ=0.596
 
 **脱敏方式**：替换成类型占位符（`<EMAIL>`），或替换成格式一致的假值。占位符简单，但模型会学到“这里有个占位符”；假值保留了文本的形态，但要保证假值本身不是某个真实的人。评测集和训练集的占位符要一致，否则模型在评测时见到的是没见过的 token。
 
-**脱敏要 fail closed**：检测器报错、超时、遇到无法解析的编码时，丢弃整条样本，不原样放行。这和 [harness/06 第 8 节](../../services/tracing-replay/README.md#8-隐私保留与访问控制)讲的 Trace 脱敏是同一条原则；Trace 侧关心的是线上数据的保留和访问，训练数据侧多了一个问题：数据一旦进了训练，删除请求就要能定位到样本、定位到用过它的模型版本（第 8 节）。
+**脱敏要 fail closed**：检测器报错、超时、遇到无法解析的编码时，丢弃整条样本，不原样放行。这和 [隐私、保留与访问控制](../../services/tracing-replay/README.md#8-隐私保留与访问控制)讲的 Trace 脱敏是同一条原则；Trace 侧关心的是线上数据的保留和访问，训练数据侧多了一个问题：数据一旦进了训练，删除请求就要能定位到样本、定位到用过它的模型版本（第 8 节）。
 
 **度量**：在一批人工标注过 PII 的样本上分别算每类 PII 的召回和误杀率，脱敏器版本写进数据清单。上线前对模型做抽取测试：用训练数据里的前缀提示模型，看续写里出现 PII 的比例。
 
@@ -1057,9 +1057,9 @@ version 2afb2ee2ac5e
 
 版本号和样本顺序无关；评测集版本、许可证字段任何一处变化都会换版本号；`unknown` 许可证的样本能按字段直接筛出来。
 
-## 9 数值例子：20 万条候选 SFT 样本走一遍
+## 9 20 万条微调样本过滤后的数量与分布
 
-把前面几节串起来。20 万条候选样本，各层的参数用前面代码里的值：
+对同一批 20 万条候选样本依次执行过滤、去重和质量检查。每一步的保留率都以进入该步的样本为分母。
 
 1. **规则过滤**删掉 15%（示意值），剩 170,000 条。
 2. **模型过滤**：剩下的样本里好样本占 π = 0.4，即 68,000 条。用第 3.5 节按目标精度 0.9 选出的阈值 t\* = 0.683：好样本保留 62.4%，即 42,458 条；差样本保留 4.6%（S₀(0.683) ≈ 0.0462），即 4,711 条。合计 47,169 条，精度 0.900。被扔掉的好样本有 25,542 条。
@@ -1094,9 +1094,9 @@ assert abs(kept_good / n2 - 0.900) < 0.002 and abs(n4 / n0 - 0.215) < 0.001
 
 这组数字说明三件事。第一，模型过滤是删得最多的一层，它扔掉的好样本（25,542 条）是留下的差样本（4,711 条）的 5 倍多，想要更多数据，先看阈值能不能放松，而不是加采集。第二，第 2 步的精度 0.9 是在 π = 0.4 的数据上标定的，换个数据源要重新标（第 3.4 节推论 1）。第三，漏掉的 206 条污染样本会让评测分数虚高，按第 5.5 节，clean 子集对比只能看到一部分。
 
-## 10 工程细节与常见坑
+## 10 识别误删、数据泄漏与标注偏差
 
-**1. 过滤器删掉了一整类好数据**
+**1. 按来源统计发现有效样本被成批误删**
 
 - 现象：过滤后某个下游能力（代码、数学、某种语言）掉分；过滤前后按来源或主题统计，某一类的保留率远低于平均。
 - 原因：规则是在一般英文网页上定的。代码的符号比高、行短，数学的字母词比例低，非英文文本过不了停用词规则；分类器的正例集里缺这类数据，打分就低。
@@ -1121,7 +1121,7 @@ assert abs(kept_good / n2 - 0.900) < 0.002 and abs(n4 / n0 - 0.215) < 0.001
 
 - 现象：13-gram 检查报告污染率接近 0，但模型在某个评测上的分数明显高于同类，或高于在新题上的表现。
 - 原因：泄漏的是改写、翻译、或者题和答案分开出现的版本；训练数据里的合成数据由见过评测题的模型生成；去污染用的评测集版本比当前评测集旧。
-- 排查：对比去污染时用的评测集版本；用嵌入检索找近邻候选，抽查；按时间切分，比较训练截止日期前后发布的题的分数（[evaluation/04 第 7.1 节](../../evaluation/benchmarks/README.md#71-污染从哪来怎么查)）。
+- 排查：对比去污染时用的评测集版本；用嵌入检索找近邻候选，抽查；按时间切分，比较训练截止日期前后发布的题的分数（[污染从哪来，怎么查](../../evaluation/benchmarks/README.md#71-污染从哪来怎么查)）。
 - 处理：评测集一更新就重跑去污染，版本写进清单；加嵌入层和模型复核；报告分数时同时报干净子集和全集，并注明 clean-vs-all 只是下界（第 5.5 节）。
 
 **5. 去污染误删了大量训练数据**
@@ -1152,7 +1152,7 @@ assert abs(kept_good / n2 - 0.900) < 0.002 and abs(n4 / n0 - 0.215) < 0.001
 - 排查：比较两次训练的数据清单哈希；按 `sample_id` 反查包含它的数据集版本。
 - 处理：版本号由内容哈希决定（第 8.3 节）；数据只追加不覆盖；训练、评测、模型三处都记录版本号。
 
-## 11 对比与取舍
+## 11 过滤、去重与标注聚合方案
 
 ### 11.1 质量过滤
 
@@ -1202,9 +1202,9 @@ assert abs(kept_good / n2 - 0.900) < 0.002 and abs(n4 / n0 - 0.215) < 0.001
 - Penedo 等，[The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale](https://arxiv.org/abs/2406.17557)，arXiv 2406.17557，v1 2024-06-25，v2 2024-10-31。核对 v2 PDF：第 3.3 节（基础过滤）、第 3.4 节（MinHash 参数、全局与按快照去重）、第 3.5 节（C4 规则的消融）、第 3.6 节（三条自定义规则及删除比例）、第 4 节（FineWeb-Edu 的标注、阈值 3、F1 82%）
 - Wenzek 等，[CCNet: Extracting High Quality Monolingual Datasets from Web Crawl Data](https://arxiv.org/abs/1911.00359)，arXiv 1911.00359，2019-11-01。核对第 3.2 节（段落归一化与哈希去重，重复段落占 70%）、第 3.4 节（5-gram KenLM 困惑度、三等分）
 - Joulin 等，[Bag of Tricks for Efficient Text Classification](https://arxiv.org/abs/1607.01759)，arXiv 1607.01759，2016-07-06（fastText，仅引用）
-- Yang 等，[Rethinking Benchmark and Contamination for Language Models with Rephrased Samples](https://arxiv.org/abs/2311.04850)，arXiv 2311.04850，2023-11-08（改写题检测，仅核对标题与日期；具体数字见 evaluation/04）
+- Yang 等，[Rethinking Benchmark and Contamination for Language Models with Rephrased Samples](https://arxiv.org/abs/2311.04850)，arXiv 2311.04850，2023-11-08（改写题检测，仅核对标题与日期；具体数字见《Agent 基准测试》）
 - Longpre 等，[The Data Provenance Initiative: A Large Scale Audit of Dataset Licensing & Attribution in AI](https://arxiv.org/abs/2310.16787)，arXiv 2310.16787，2023-10-25。核对摘要（1800 多个数据集，许可证缺失率 70% 以上、错误率 50% 以上）
 - Gebru 等，[Datasheets for Datasets](https://arxiv.org/abs/1803.09010)，arXiv 1803.09010，2018-03-23（仅引用）
-- 知识章：[training/01 轨迹数据](../../training/trajectory-data/README.md)（MinHash/LSH 推导）、[papers/02 DeepSeekMath](../../../papers/02-deepseekmath-grpo.md)（语料管线与 10-gram 去污染）、[evaluation/02 LLM-as-Judge](../../evaluation/llm-as-judge/README.md)（Cohen's κ 推导）、[evaluation/04 Benchmark](../../evaluation/benchmarks/README.md)（污染的行为检测）
+- 知识章：[轨迹数据](../../training/trajectory-data/README.md)（MinHash/LSH 推导）、[DeepSeekMath](../../../papers/02-deepseekmath-grpo.md)（语料管线与 10-gram 去污染）、[LLM-as-Judge](../../evaluation/llm-as-judge/README.md)（Cohen's κ 推导）、[Benchmark](../../evaluation/benchmarks/README.md)（污染的行为检测）
 
 **本章自己的推导**（均有代码验证）：第 3.4 节的精度-保留率关系、按目标精度选阈值、π 变化的影响、置信下界选阈值；第 5.2 节 n-gram 误报和漏报的闭式；第 5.5 节污染虚高与 clean 子集的偏差；第 6.1 节 m = 2 时 Fleiss' κ ≤ Cohen's κ；第 6.4 节单标与多标的标准误对比。第 3.2、4.4、7.1 节的代码是示意实现，规则阈值来自 Gopher，其余口径为本文自定。

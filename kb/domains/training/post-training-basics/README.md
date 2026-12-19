@@ -1,8 +1,8 @@
 # 后训练入门：SFT 与偏好优化
 
 > 预计 195 分钟 · [配套练习](questions.md)
-> 前置：[01 LLM 与 Transformer 基础](../../foundations/llm-foundations/README.md)（自回归语言模型、交叉熵 loss、注意力）
-> 相关：[12 强化学习入门](../rl-basics/README.md)（PPO、KL 约束）、[training/02 DPO 及其变体](../preference-optimization/README.md)、[training/07 训练系统](../training-systems/README.md)（显存估算）
+> 前置：[LLM 与 Transformer 基础](../../foundations/llm-foundations/README.md)（自回归语言模型、交叉熵 loss、注意力）
+> 相关：[强化学习入门](../rl-basics/README.md)（PPO、KL 约束）、[DPO 及其变体](../preference-optimization/README.md)、[训练系统](../training-systems/README.md)（显存估算）
 
 ## 1 示范、偏好和可验证反馈
 
@@ -44,7 +44,7 @@
 
 SFT 训练模型复现示范，偏好优化则用比较或反馈信号调整回答的相对概率。LoRA 和 QLoRA 决定更新哪些参数，两种训练都可以使用。
 
-**表里没有“补知识”这一项**。模型不知道某些事实（新产品参数、内部制度）时，在这些事实上做 SFT 或 LoRA 效果差：Gekhman 等（arXiv 2405.05904）发现模型不知道的事实拟合得慢，拟合进去反而降低闭卷问答的准确率；Ovadia 等（arXiv 2312.05934）在模型没见过的时事题上，微调始终不如检索。动手前先做一个检查：把含答案的文档直接放进上下文，模型能答对，缺的是知识，该修检索；仍然答错或格式不对，缺的才是行为，适合后训练。证据、合成数据继续预训练和 RAFT 这类“训行为、检索事实”的组合见 [core/07 第 11 节](../../data/rag-search/README.md#11-检索还是把知识训进模型)。
+**表里没有“补知识”这一项**。模型不知道某些事实（新产品参数、内部制度）时，在这些事实上做 SFT 或 LoRA 效果差：Gekhman 等（arXiv 2405.05904）发现模型不知道的事实拟合得慢，拟合进去反而降低闭卷问答的准确率；Ovadia 等（arXiv 2312.05934）在模型没见过的时事题上，微调始终不如检索。动手前先做一个检查：把含答案的文档直接放进上下文，模型能答对，缺的是知识，该修检索；仍然答错或格式不对，缺的才是行为，适合后训练。证据、合成数据继续预训练和 RAFT 这类“训行为、检索事实”的组合见 [检索还是把知识训进模型](../../data/rag-search/README.md#11-检索还是把知识训进模型)。
 
 ## 3 SFT：chat template、loss mask 与 packing
 
@@ -65,7 +65,7 @@ m_t 决定第 t 个 token 是不是“要学的目标”。分母是参与的 to
 | 只算所有 assistant 消息 | 每一轮 assistant 的 token，含结束符 | 每轮都需有示范价值，否则会模仿被纠正的错误 |
 | Agent：assistant 消息，屏蔽工具结果 | 模型生成的思考和工具调用 | 工具结果是环境给的，不该让模型去“预测” |
 
-示范中由模型生成的结束标记应设 m_t = 1，这样损失才能直接监督停止动作。控制器额外插入的分隔符仍按上下文处理。Agent 轨迹里失败调用、工具模拟器等特殊情况的 mask 规则见 [training/01 第 7 节](../trajectory-data/README.md)。
+示范中由模型生成的结束标记应设 m_t = 1，这样损失才能直接监督停止动作。控制器额外插入的分隔符仍按上下文处理。Agent 轨迹里失败调用、工具模拟器等特殊情况的 mask 规则见 [轨迹数据](../trajectory-data/README.md)。
 
 ### 3.2 训练样本与推理前缀的对齐
 
@@ -225,7 +225,7 @@ print("max |污染误差| =", np.abs(out_a - ref2).max().round(3))
 
 结果：只有因果 mask 时，第二条样本的输出被第一条改变（最大误差约 2.2）；隔开了样本但位置没重置，输出仍不同；两件事都做，和单独跑完全一致。
 
-**先定权重，再打包**。packing 本身只改变布局，求均值时选择的分母才会改变训练目标。不 packing 时，很多实现先在每条样本内按 token 平均，再在 batch 内平均，每条样本权重相同。packing 后整条长序列按 token 平均，每个 token 权重相同，长样本整体权重更大。代码最后一段：一条 1 个有效 token、一条 9 个有效 token，两种平均分别是 1.25 和 0.65，短样本的权重从 1/2 降到 1/10。哪种对取决于你想要什么，切换时应核对分母是否改变。这和 GRPO 的长度偏差是同一类问题，见 [training/03 第 3 节](../grpo-family/README.md#3-dr-grpo去掉两处归一化)。梯度累积时，每个 micro-batch 除以自己的 token 数再求平均，也会变成按 micro-batch 平均，原因和修法在 training/03 的第 8 节第 9 条。
+**先定权重，再打包**。packing 本身只改变布局，求均值时选择的分母才会改变训练目标。不 packing 时，很多实现先在每条样本内按 token 平均，再在 batch 内平均，每条样本权重相同。packing 后整条长序列按 token 平均，每个 token 权重相同，长样本整体权重更大。代码最后一段：一条 1 个有效 token、一条 9 个有效 token，两种平均分别是 1.25 和 0.65，短样本的权重从 1/2 降到 1/10。哪种对取决于你想要什么，切换时应核对分母是否改变。这和 GRPO 的长度偏差是同一类问题，见 [Dr. GRPO：去掉两处归一化](../grpo-family/README.md#3-dr-grpo去掉两处归一化)。梯度累积时，每个 micro-batch 除以自己的 token 数再求平均，也会变成按 micro-batch 平均，原因和修法在《GRPO 及其变体》的第 8 节第 9 条。
 
 ## 4 LoRA 与 QLoRA：只训一个低秩增量
 
@@ -233,11 +233,11 @@ print("max |污染误差| =", np.abs(out_a - ref2).max().round(3))
 
 ### 4.1 全参微调贵在哪
 
-混合精度 Adam 下，每个参数要存 FP16 权重、FP16 梯度、FP32 主权重和两份 FP32 动量，合计约 16 字节（推导见 [training/07 第 2.1 节](../training-systems/README.md)）。推理只要 2 字节。所以全参微调的模型状态是推理权重的约 8 倍，而且每个任务都要存一份完整权重。
+混合精度 Adam 下，每个参数要存 FP16 权重、FP16 梯度、FP32 主权重和两份 FP32 动量，合计约 16 字节（推导见 [训练框架与资源估算](../training-systems/README.md)）。推理只要 2 字节。所以全参微调的模型状态是推理权重的约 8 倍，而且每个任务都要存一份完整权重。
 
 LoRA 冻结原权重，只训一小组新参数。冻结的参数不需要梯度和优化器状态。
 
-LoRA 减少了可训练的权重数量，但仅凭这一点无法判断新知识能否被可靠地召回。Biderman 等（第 9 节第 13 条）在继续预训练设定下也发现 LoRA 在目标域学得比全参少。想往模型里加知识时，先看 [core/07 第 11 节](../../data/rag-search/README.md#11-检索还是把知识训进模型)。
+LoRA 减少了可训练的权重数量，但仅凭这一点无法判断新知识能否被可靠地召回。Biderman 等（第 9 节第 13 条）在继续预训练设定下也发现 LoRA 在目标域学得比全参少。想往模型里加知识时，先看 [检索还是把知识训进模型](../../data/rag-search/README.md#11-检索还是把知识训进模型)。
 
 ### 4.2 前向、初始化与梯度
 
@@ -330,7 +330,7 @@ print("乘 α/r：", c4.round(5), c64.round(5), "；不缩放：", n4.round(5), 
 
 结果：B = 0 时输出和原模型一致，第一步只有 B 有梯度；合并后前向逐元素相等。不缩放时，r 从 4 改到 64，第一步对输出的改变量约放大 16 倍；乘 α/r 后基本不变。
 
-### 4.4 数值例子：GPT-3 175B 上的 10000 倍从哪来
+### 4.4 GPT-3 175B 上 LoRA 如何减少可训练参数
 
 GPT-3 175B 有 96 层，d_model = 12288（GPT-3 论文表 2.1）。论文 4.2 节的设置是 r = 4，只在 Wq 和 Wv 上加 LoRA，两者都按 12288 × 12288 处理。
 
@@ -415,7 +415,7 @@ assert 65e9 * (4 + dq) / 8 / 1e9 < 34
 
 码值和附录 E 一致到 1e-6。正态数据上，NF4 的均方误差约是均匀 16 级码值的 0.83 倍。这只是这组模拟数据上的结果，不代表模型效果。代码里的 offset = 0.9677083 来自 bitsandbytes 源码，论文正文的式 4 没有给出这个值。
 
-QLoRA 省的是基座权重的显存。激活、LoRA 的梯度和优化器状态不变；每次用到权重都要先反量化成 BF16 再做矩阵乘，比 16 bit LoRA 多一步计算。量化方法本身（GPTQ、AWQ 等推理侧量化）见 [inference/04 量化](../../inference/quantization/README.md)。
+QLoRA 省的是基座权重的显存。激活、LoRA 的梯度和优化器状态不变；每次用到权重都要先反量化成 BF16 再做矩阵乘，比 16 bit LoRA 多一步计算。量化方法本身（GPTQ、AWQ 等推理侧量化）见 [量化](../../inference/quantization/README.md)。
 
 ## 5 RLHF：InstructGPT 的三步
 
@@ -558,7 +558,7 @@ objective(φ) = E_{(x,y)~π_φ^RL} [ r_θ(x,y) − β · log( π_φ^RL(y|x) / π
 逐项看：
 
 - **r_θ(x, y)**：奖励模型的分数，只在回答结尾给一次。
-- **−β · log(π^RL/π^SFT)**：论文说的是在每个 token 上加对 SFT 模型的 KL 惩罚，用来减轻对奖励模型的过度优化。奖励模型只在 SFT 分布附近训练过；策略跑远了，奖励模型的分数就不可信，策略会去钻它的空子（reward hacking）。这一项把策略拉在奖励模型可信的区域里。在采样到的 y 上，它的期望就是 β 倍的 KL(π^RL ‖ π^SFT)。KL 的几种加法见 [12 第 6 节](../rl-basics/README.md#6-kl-约束三种别走太远)。
+- **−β · log(π^RL/π^SFT)**：论文说的是在每个 token 上加对 SFT 模型的 KL 惩罚，用来减轻对奖励模型的过度优化。奖励模型只在 SFT 分布附近训练过；策略跑远了，奖励模型的分数就不可信，策略会去钻它的空子（reward hacking）。这一项把策略拉在奖励模型可信的区域里。在采样到的 y 上，它的期望就是 β 倍的 KL(π^RL ‖ π^SFT)。KL 的几种加法见 [KL 约束：三种“别走太远”](../rl-basics/README.md#6-kl-约束三种别走太远)。
 - **γ · E[log π^RL(x)]**：在预训练数据上的对数似然，即混进预训练的语言模型梯度。带这一项的叫 PPO-ptx，γ = 0 时就是普通 PPO。论文里 InstructGPT 默认指 PPO-ptx。
 
 **为什么要 γ 项**。只做 PPO 时，模型在 SQuADv2、DROP 等公开 NLP 任务上会掉点，论文称为“对齐税”（alignment tax）。附录 E 做了两个消融：
@@ -572,11 +572,11 @@ objective(φ) = E_{(x,y)~π_φ^RL} [ r_θ(x,y) − β · log( π_φ^RL(y|x) / π
 
 **结果**。人工评测里，1.3B 的 PPO-ptx 模型的输出比 175B 的 GPT-3 更受偏好（论文报告）。
 
-PPO 本身（clip、GAE、价值函数）在 [12 强化学习入门](../rl-basics/README.md#5-ppo限制每次更新的幅度)展开。整个流程要同时放策略、参考、奖励、价值四个模型，这是 DPO 想去掉的东西。
+PPO 本身（clip、GAE、价值函数）在 [强化学习入门](../rl-basics/README.md#5-ppo限制每次更新的幅度)展开。整个流程要同时放策略、参考、奖励、价值四个模型，这是 DPO 想去掉的东西。
 
 ## 6 DPO：从 RLHF 目标推出分类 loss
 
-出处：[Rafailov 等，Direct Preference Optimization，arXiv 2305.18290](https://arxiv.org/abs/2305.18290)，2023-05，第 4 节、附录 A.1 和 A.2。精读见 [papers/07](../../../papers/07-dpo.md)。
+出处：[Rafailov 等，Direct Preference Optimization，arXiv 2305.18290](https://arxiv.org/abs/2305.18290)，2023-05，第 4 节、附录 A.1 和 A.2。精读见 [DPO](../../../papers/07-dpo.md)。
 
 **问题**。RLHF 要训奖励模型、在线采样，同时维护策略、参考、奖励、价值多个模型，复杂且不稳定。DPO 的想法是：KL 约束的奖励最大化有闭式解，可以把“奖励”换成“策略”来表示，于是直接在偏好数据上训练策略。
 
@@ -745,7 +745,7 @@ print("max objective =", round(objective(pi_star), 4), "= β·log Z =", round(be
 L_DPOP = − E [ log σ( β · ( log(π_θ(y_w)/π_ref(y_w)) − log(π_θ(y_l)/π_ref(y_l)) − λ · max(0, log(π_ref(y_w)/π_θ(y_w))) ) ) ]
 ```
 
-chosen 的似然比不低于 1 时惩罚为 0；低于 1 时，chosen 每掉 1 nat，margin 就被扣 λ。论文实验默认 β = 0.3、λ = 50。在 DPO 后面加 chosen 上的 NLL 项是同方向的补救，见 [training/02](../preference-optimization/README.md)。
+chosen 的似然比不低于 1 时惩罚为 0；低于 1 时，chosen 每掉 1 nat，margin 就被扣 λ。论文实验默认 β = 0.3、λ = 50。在 DPO 后面加 chosen 上的 NLL 项是同方向的补救，见 [DPO 及其变体](../preference-optimization/README.md)。
 
 **什么时候真的有害**。原始 RLHF 只说 y_w 比 y_l 好，没说 y_w 本身令人满意，所以“两者都降”在建模上不算错。但现在很多偏好数据的 chosen 本身就是合格答案（例如强模型蒸馏、把有标准答案的数据改造成偏好对）。这时 chosen 概率下降意味着模型在离开好答案，生成质量会受影响。
 
@@ -827,7 +827,7 @@ print("before =", round(before, 4), "after =", round(after, 4))
 
 **参数与实践**。论文默认 β = 0.1，TL;DR 摘要任务用 0.5；batch 64，RMSprop，学习率 1e-6，前 150 步线性预热。π_ref 优先用 SFT 模型，因为偏好数据是从它采的；没有 SFT 模型时，先在偏好数据的 chosen 上做一次最大似然微调，即“Preferred-FT”，以减小真实参考分布和所用 π_ref 之间的分布偏移。
 
-## 7 数值例子：奖励模型一步和 DPO 四种状态
+## 7 奖励模型的单步更新与 DPO 的四种状态
 
 **奖励模型**。一个 prompt 有 K = 4 个回答，人工排序 A > B > C > D，奖励模型当前给出 r = [2, 1, 0.5, −1]。
 
@@ -913,12 +913,12 @@ for k, v in out.items():
 构造时的检查点：
 
 - **chosen 和 rejected 要来自相近的分布**。如果 chosen 全是强模型写的、rejected 全是弱模型写的，模型可能只学到“风格差异”。
-- **控制长度差**。好回答系统性更长时，模型会学到“写长一点”。成因和对策见 [training/02 第 3 节](../preference-optimization/README.md)。
+- **控制长度差**。好回答系统性更长时，模型会学到“写长一点”。成因和对策见 [DPO 及其变体](../preference-optimization/README.md)。
 - **注意编辑距离**。两者只差几个 token 的对（例如把正确答案改一个数字当 rejected）信息集中，但正是 6.4 节里 chosen 概率下降最明显的情况。用这类数据时要监控 chosen 的 log 概率，或改用 DPOP、加 NLL 项。
 - **去掉两者几乎一样或标签矛盾的对**，平局直接丢弃（InstructGPT 的奖励模型也是这么做的）。
 - **和评测集去重**，避免污染。
 
-## 9 工程细节与常见坑
+## 9 微调中的遗忘、过拟合与偏好漂移
 
 先列监控指标。SFT：训练和验证 loss、参与 loss 的 token 数、生成长度、停止率（生成以结束符结束的比例）。奖励模型：验证集两两准确率和 log loss。PPO：奖励、KL、生成长度、公开任务回归。DPO：chosen 和 rejected 的隐式奖励（各自看，不只看差）、margin、排序准确率、chosen 的 log 概率。TRL 的 `DPOTrainer` 默认记录 `rewards/chosen`、`rewards/rejected`、`rewards/margins`、`rewards/accuracies`、`logps/chosen`、`logps/rejected`，对应的就是这些量。
 
@@ -999,14 +999,14 @@ for k, v in out.items():
 - 现象：训练行为和论文不同，长度变化的趋势相反。
 - 原因：DPO 的 log π(y|x) 是回答里所有 token 的 log 概率之和。写成平均就变成了长度归一化的另一种目标，接近 SimPO 的做法。
 - 排查：看 logps 的量级。求和时是几十到几百的负数，平均时是 −1 左右。
-- 处理：按需要明确选择。长度归一化的取舍见 [training/02](../preference-optimization/README.md)。
+- 处理：按需要明确选择。长度归一化的取舍见 [DPO 及其变体](../preference-optimization/README.md)。
 
 **12. 对齐之后通用能力下降**
 
 - 现象：目标任务提升了，但通用问答、代码或数学的留出集掉点。
 - 原因：InstructGPT 说的对齐税。后训练数据分布窄，模型偏离了预训练分布。
 - 排查：每个检查点都跑一组固定的通用能力回归集，和基座、SFT 模型对比。
-- 处理：混入通用 SFT 数据或预训练数据（PPO-ptx 的思路）；降低学习率或训练步数。评测方法见 [09 评测](../../evaluation/evaluation/README.md)。
+- 处理：混入通用 SFT 数据或预训练数据（PPO-ptx 的思路）；降低学习率或训练步数。评测方法见 [评测](../../evaluation/evaluation/README.md)。
 
 ### 9.1 灾难性遗忘的证据与干预
 
@@ -1022,7 +1022,7 @@ for k, v in out.items():
 
 排查时，每个检查点同时看目标任务和一组固定的通用回归集；想看分布漂移，可以在新任务的 prompt 上算微调后模型和原模型的 KL（RL's Razor 的口径）。
 
-## 10 对比与取舍
+## 10 微调方式和偏好优化方案的选择
 
 ### 10.1 全参、LoRA、QLoRA
 
@@ -1036,7 +1036,7 @@ for k, v in out.items():
 | 表达能力 | 不受限 | 增量的秩 ≤ r | 同 LoRA，基座有量化误差 |
 | 适合 | 数据多、要大改行为、显存够 | 大多数指令微调和偏好优化 | 显存非常紧，单卡要训大模型 |
 
-三种方式都是改行为的工具。要加入的是会变的事实、要给出处或要按用户过滤的内容，三种都不合适，应放检索，见 [core/07 第 11 节](../../data/rag-search/README.md#11-检索还是把知识训进模型)。
+三种方式都是改行为的工具。要加入的是会变的事实、要给出处或要按用户过滤的内容，三种都不合适，应放检索，见 [检索还是把知识训进模型](../../data/rag-search/README.md#11-检索还是把知识训进模型)。
 
 ### 10.2 PPO 式 RLHF 与 DPO
 
@@ -1052,8 +1052,8 @@ for k, v in out.items():
 **怎么选**：
 
 - 已经有一批质量不错的偏好对，想低成本地调风格和取舍：DPO。
-- 奖励可以程序判定（单元测试、答案比对），或者需要在当前策略的分布上持续探索：在线 RL。GRPO 一类方法去掉了价值模型，见 [training/03](../grpo-family/README.md)。
-- 中间路线：用当前策略反复采样、打分、组成新的偏好对再跑 DPO（迭代或在线 DPO），见 [training/02 第 5 节](../preference-optimization/README.md)。
+- 奖励可以程序判定（单元测试、答案比对），或者需要在当前策略的分布上持续探索：在线 RL。GRPO 一类方法去掉了价值模型，见 [GRPO 及其变体](../grpo-family/README.md)。
+- 中间路线：用当前策略反复采样、打分、组成新的偏好对再跑 DPO（迭代或在线 DPO），见 [DPO 及其变体](../preference-optimization/README.md)。
 
 DPO 和 RLHF 的等价只在最优解层面成立：两者优化同一个 KL 约束目标。实际效果还取决于数据分布和优化过程，不能说两者在所有情况下等价。
 
@@ -1061,7 +1061,7 @@ DPO 和 RLHF 的等价只在最优解层面成立：两者优化同一个 KL 约
 
 假设工具参数的合法率从 90% 提高到 98%，任务成功率却没有变化。把两版模型在同一批留出题上的调用逐条配对，检查新增的合法调用中有多少选错工具、填错参数值，或拿到结果后答错。这样可以区分格式改善和任务能力改善。还要在原有通用任务上测回归，报告目标能力提升的代价。
 
-训练曲线能帮助定位原因。InstructGPT 的 SFT 在验证 loss 回升后仍有评测收益（5.1 节）。DPO 的损失下降也可能来自 rejected 概率降得更快，需分开看两类回答的隐式奖励。模型选择和统计比较见 [09 评测](../../evaluation/evaluation/README.md)。
+训练曲线能帮助定位原因。InstructGPT 的 SFT 在验证 loss 回升后仍有评测收益（5.1 节）。DPO 的损失下降也可能来自 rejected 概率降得更快，需分开看两类回答的隐式奖励。模型选择和统计比较见 [评测](../../evaluation/evaluation/README.md)。
 
 ## 11 偏好损失相同，答对的概率能差多少
 

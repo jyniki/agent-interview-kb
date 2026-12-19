@@ -1,6 +1,6 @@
 # 题目：长上下文训练
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。RoPE 的基本原理和“为什么不能直接外推”见 [core/01 的 core-llm-004、core-llm-009](../../foundations/llm-foundations/questions.md)，packing 的基本改法见 [core/11 的 core-post-008](../post-training-basics/questions.md)，这里从长上下文训练的角度往下问。
+> 对应知识章：[长上下文训练](README.md)。先闭卷作答，再看答案。RoPE 的基本原理和“为什么不能直接外推”见 [的 core-llm-004、core-llm-009](../../foundations/llm-foundations/questions.md)，packing 的基本改法见 [的 core-post-008](../post-training-basics/questions.md)，这里从长上下文训练的角度往下问。
 
 ## train-long-001 把 PI、NTK-aware、YaRN 写成对 RoPE 每个频率乘一个缩放因子 κ_i，各自的 κ_i 是什么，哪些维度会被外推
 - level: 3
@@ -147,7 +147,7 @@
 - `cu_seqlens` 形状 [文档数 + 1]，例：长度 5、3、7、1 → [0, 5, 8, 15, 16]；`flash_attn_varlen_func` 收 `cu_seqlens_q/k` 和 `max_seqlen_q/k`。
 - 128K 的稠密布尔掩码约 172 亿元素，按 1 字节存约 17 GB，代价太高。
 - varlen 只算 Σ nᵢ(nᵢ+1)/2 个打分；128K 装 32 篇 4K 文档时约为稠密因果的 1/32，估 FLOPs 要按真实文档长度。
-- 绝对位置嵌入必须重置（core/11 第 3.4 节）；Llama 3 报告文档掩码在长序列续训中很重要。
+- 绝对位置嵌入必须重置（《后训练基础》第 3.4 节）；Llama 3 报告文档掩码在长序列续训中很重要。
 - [正文 · 文档内因果掩码与 cu_seqlens](README.md#51-文档内因果掩码与-cu_seqlens)
 
 **追问链**：

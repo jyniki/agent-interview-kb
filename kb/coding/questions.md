@@ -753,7 +753,7 @@ R = A + v
 **一句话答案**：每行记最大值 m、指数和 l、未归一化输出 acc；新块来时旧 l、acc 乘 e^(m−m_new) 再加块内贡献，最后 O = acc/l、L = m + log l；两段按 L 加权合并。
 
 **要点**：
-- 推导和 HBM 读写的计数见 [core/15 第 5.2 节](../domains/foundations/gpu-performance/README.md#52-分块与在线-softmax) 和第 5.4 节，这里不重复；本题练的是带 batch、多头、因果和合并的写法。
+- 推导和 HBM 读写的计数见 [分块与在线 softmax](../domains/foundations/gpu-performance/README.md#52-分块与在线-softmax) 和第 5.4 节，这里不重复；本题练的是带 batch、多头、因果和合并的写法。
 - 更新式：m_new = max(m, max_j s_j)，α = e^(m − m_new)，l ← α·l + Σ e^(s − m_new)，acc ← α·acc + Σ e^(s − m_new)·v。
 - 只在最后除一次 l。每块都归一化也对，但多做除法，还要额外保存上一块的 l 来反归一化。
 - 因果 mask 要右对齐：查询 i 的绝对位置是 i + Tk − Tq，decode（Tq = 1）时看到全部历史。同时按查询和键分块时，可跳过整个位于未来的块。参考实现只对键分块，不能据此承诺计算量减半。
@@ -816,7 +816,7 @@ R = A + v
 **一句话答案**：LN、RMSNorm 在每个 token 的 D 维上求统计量，BN 在 (B, T) 上按通道求；BN 训练用 batch 统计量，推理用 running 值；LN 逐 token，适合变长序列。
 
 **要点**：
-- 原理见 [LLM 与 Transformer 基础第 5.2 节](../domains/foundations/llm-foundations/README.md#52-rmsnorm) 和 [第 5.4 节](../domains/foundations/llm-foundations/README.md#54-实现归一化swiglupre-ln-和-post-ln)。
+- 原理见 [RMSNorm](../domains/foundations/llm-foundations/README.md#52-rmsnorm) 和 [归一化、SwiGLU、Pre-LN 和 Post-LN](../domains/foundations/llm-foundations/README.md#54-实现归一化swiglupre-ln-和-post-ln)。
 - LN：`mu = x.mean(-1)`，`var = x.var(-1)`，`(x − mu) / sqrt(var + eps) * g + b`。
 - RMSNorm：`x / sqrt(mean(x²) + eps) * g`，不减均值，没有偏置。省掉的是减均值那一次归约；归一化每 token 只有 O(D)，矩阵乘是 O(D²)，所以省不了整体 FLOPs 的大头。
 - BN：axis = (0, 1)。训练时归一化用有偏方差，running_var 用无偏方差按动量更新；推理时是固定的逐通道仿射 `x·s + t`。
@@ -847,7 +847,7 @@ R = A + v
 **一句话答案**：FFN 两个矩阵，参数 2·d·4d = 8d²；SwiGLU 三个矩阵，参数 3·d·h；令 3dh = 8d² 得 h = 8d/3，FLOPs 也随之相等。
 
 **要点**：
-- 原理见 [LLM 与 Transformer 基础第 5.3 节](../domains/foundations/llm-foundations/README.md#53-swiglu)，参数量的账见 [第 5.5 节](../domains/foundations/llm-foundations/README.md#55-参数量估算每层约-12d²)。
+- 原理见 [SwiGLU](../domains/foundations/llm-foundations/README.md#53-swiglu)，参数量的账见 [每层参数量的估算](../domains/foundations/llm-foundations/README.md#55-参数量估算每层约-12d²)。
 - 形状：W_gate、W_up 是 (d, h)，W_down 是 (h, d)；中间两个 (B, T, h) 逐元素相乘，最后投回 (B, T, d)。
 - SiLU(z) = z · sigmoid(z)。gate 分支学一个门，up 分支提供被门控的值。
 - 每 token 前向 FLOPs 约等于 2 × 参数量，逐元素的 SiLU 和乘法只有 O(h)，所以参数相等时计算量也相等。
@@ -877,7 +877,7 @@ R = A + v
 **一句话答案**：只缓存 d_c 维潜向量和共享的 d_R 维 RoPE 键；打分改写成 (W_UKᵀ q)·c，W_UV 并进 W_O；RoPE 放在 k^C 上会破坏吸收，所以要解耦。
 
 **要点**：
-- 原理和记号见 [KV Cache 与显存估算第 4.3 节](../domains/inference/kv-cache-memory/README.md#43-mla缓存潜向量用吸收避免展开)，DeepSeek-V2 的数字见 [第 4.4 节](../domains/inference/kv-cache-memory/README.md#44-用-deepseek-v2-的-config-算一遍)；结构对比见 [LLM 与 Transformer 基础第 3.5 节](../domains/foundations/llm-foundations/README.md#35-mhamqagqa参数和-kv-对比)。
+- 原理和记号见 [MLA：缓存潜向量，用吸收避免展开](../domains/inference/kv-cache-memory/README.md#43-mla缓存潜向量用吸收避免展开)，DeepSeek-V2 的数字见 [用 DeepSeek-V2 的 config 算一遍](../domains/inference/kv-cache-memory/README.md#44-用-deepseek-v2-的-config-算一遍)；结构对比见 [MHA、MQA、GQA：参数和 KV 对比](../domains/foundations/llm-foundations/README.md#35-mhamqagqa参数和-kv-对比)。
 - 缓存：每 token 每层 d_c + d_R 个元素。DeepSeek-V2 是 60 × (512 + 64) × 2 B = 69,120 B，约为 MHA 口径的 1.8%。
 - 打分 = q^C_i·k^C_{j,i} + q^R_i·k^R_j，除以 sqrt(d_h + d_R)。k^R 所有头共享，q^R 每个头一份。
 - 吸收：`q_lat = W_UKᵀ q`（n_h, d_c），`s = q_lat @ C.T + qR @ KR.T`；输出 `ctx = a @ C`，再乘合并好的 `W_UV·W_O`。
@@ -908,7 +908,7 @@ R = A + v
 **一句话答案**：投影拆头，Q 按 (n_kv, rep) 分组和 K 广播相乘，缩放、挡未来、softmax，乘 V 后拼头乘 W_o；n_kv = n_h 即 MHA，n_kv = 1 即 MQA。
 
 **要点**：
-- 原理见 [LLM 与 Transformer 基础第 3.5 节](../domains/foundations/llm-foundations/README.md#35-mhamqagqa参数和-kv-对比) 和 [第 3.6 节](../domains/foundations/llm-foundations/README.md#36-实现缩放因果-mask-和-gqa)；KV 头复制单独练见 code-model-012，KV 大小见 [KV Cache 与显存估算第 4.2 节](../domains/inference/kv-cache-memory/README.md#42-gqa-和-mqakv-头怎么复制)。
+- 原理见 [MHA、MQA、GQA：参数和 KV 对比](../domains/foundations/llm-foundations/README.md#35-mhamqagqa参数和-kv-对比) 和 [缩放、因果 mask 和 GQA](../domains/foundations/llm-foundations/README.md#36-实现缩放因果-mask-和-gqa)；KV 头复制单独练见 code-model-012，KV 大小见 [GQA 和 MQA：KV 头怎么复制](../domains/inference/kv-cache-memory/README.md#42-gqa-和-mqakv-头怎么复制)。
 - 权重形状：W_q (d, n_h·d_h)，W_k、W_v (d, n_kv·d_h)，W_o (n_h·d_h, d)。
 - 拆头：`(B, T, n·d_h) → (B, T, n, d_h) → (B, n, T, d_h)`；拼回时反过来。
 - 分组：查询头 j 用 KV 头 j // rep。分组写法不复制 K、V；先 repeat_interleave 再跑 MHA 结果完全一致。
@@ -939,7 +939,7 @@ R = A + v
 **一句话答案**：先减最大值，log_softmax = z − logsumexp(z)；KL 用 log_softmax 算 Σ p(log p − log q)；p = 0 项记 0，p 有 q 无时为 inf。
 
 **要点**：
-- 减最大值的做法见 [LLM 与 Transformer 基础第 10 节](../domains/foundations/llm-foundations/README.md#10-工程细节与常见坑)；RL 里的 KL 估计见 [强化学习入门第 6.2 节](../domains/training/rl-basics/README.md#62-kl-怎么估计)，前向和反向 KL 的区别见 [轨迹数据第 3.7 节](../domains/training/trajectory-data/README.md#37-on-policy-蒸馏为什么用反向-kl)。
+- 减最大值的做法见 [定位批量推理与单条推理的输出差异](../domains/foundations/llm-foundations/README.md#10-定位批量推理与单条推理的输出差异)；RL 里的 KL 估计见 [KL 怎么估计](../domains/training/rl-basics/README.md#62-kl-怎么估计)，前向和反向 KL 的区别见 [On-policy 蒸馏为什么用反向 KL](../domains/training/trajectory-data/README.md#37-on-policy-蒸馏为什么用反向-kl)。
 - 平移不变：softmax(z) = softmax(z − c)，减去 max 后 exp 的参数都 ≤ 0，不会上溢。
 - log_softmax 不能写成 log(softmax(z))：小概率下溢成 0，log 得 −inf，KL 里出现 0·(−inf) = nan。
 - KL(p‖q) ≥ 0，p = q 时为 0；整体平移 logits 不改变 KL。
@@ -970,7 +970,7 @@ R = A + v
 **一句话答案**：N = sqrt(Σ 各张量平方和)，所有张量乘同一个 min(1, max_norm/(N+eps))，方向不变；逐张量裁剪改变张量间比例，按值裁剪连张量内方向都改。
 
 **要点**：
-- 混合精度下的顺序见 [RL 训练框架、并行与显存估算第 6.3 节](../domains/training/training-systems/README.md#63-loss-scaling把激活梯度搬进-fp16-的范围)：先除回 loss scale，再裁剪。
+- 混合精度下的顺序见 [loss scaling：把激活梯度搬进 FP16 的范围](../domains/training/training-systems/README.md#63-loss-scaling把激活梯度搬进-fp16-的范围)：先除回 loss scale，再裁剪。
 - N 是把所有张量拼成一个向量后的 L2 范数，不是各张量范数之和。
 - 若 N + eps 不超过阈值，缩放系数为 1。N 为零时直接保留零梯度。阈值和 eps 都应为非负有限数。
 - N 是 inf 或 nan 时跳过这一步更新，不要乘一个 nan 的系数污染权重。

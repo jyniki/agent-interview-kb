@@ -3,11 +3,11 @@
 > 论文：Efficient Memory Management for Large Language Model Serving with PagedAttention
 > 作者：Woosuk Kwon、Zhuohan Li（两人为共同一作）、Siyuan Zhuang、Ying Sheng、Lianmin Zheng、Cody Hao Yu、Joseph E. Gonzalez、Hao Zhang、Ion Stoica（UC Berkeley、Stanford、UC San Diego 等）
 > arXiv：[2309.06180](https://arxiv.org/abs/2309.06180)，v1 2023-09-12（SOSP 2023）
-> 相关章节：[inference/01 KV Cache 与显存估算](../domains/inference/kv-cache-memory/README.md#5-pagedattention)、[inference/02 批处理与 PD 分离](../domains/inference/batching-pd/README.md)、[inference/05 Agent 服务](../domains/inference/agent-serving/README.md)
+> 相关章节：[KV Cache 与显存估算](../domains/inference/kv-cache-memory/README.md#5-pagedattention)、[批处理与 PD 分离](../domains/inference/batching-pd/README.md)、[Agent 服务](../domains/inference/agent-serving/README.md)
 
 ## 1 连续预留如何限制并发
 
-**服务吞吐受显存限制**。在小批量、访存受限的解码中，让多个请求共享一次权重读取可以提高吞吐。论文图 1 的例子：A100 40GB 上服务 13B 模型，约 65% 显存是权重（26GB），近 30% 是 KV Cache，剩下少量给激活。能放多少请求，基本由 KV Cache 的显存决定。Decode 为什么受带宽限制，见 [inference/01 第 2.3 节](../domains/inference/kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)。
+**服务吞吐受显存限制**。在小批量、访存受限的解码中，让多个请求共享一次权重读取可以提高吞吐。论文图 1 的例子：A100 40GB 上服务 13B 模型，约 65% 显存是权重（26GB），近 30% 是 KV Cache，剩下少量给激活。能放多少请求，基本由 KV Cache 的显存决定。Decode 为什么受带宽限制，见 [每步读写多少字节：为什么 Decode 受带宽限制](../domains/inference/kv-cache-memory/README.md#23-每步读写多少字节为什么-decode-受带宽限制)。
 
 KV Cache 很大，论文的算例（第 3 节）：OPT-13B 每个 token 的 KV 要
 
@@ -15,7 +15,7 @@ KV Cache 很大，论文的算例（第 3 节）：OPT-13B 每个 token 的 KV �
 2（K 和 V） × 5120（隐藏维度） × 40（层数） × 2（FP16 字节） = 819,200 B = 800 KiB
 ```
 
-一个 2,048 token 的请求需要 1.5625 GiB，约合 1.68 GB。这个式子的一般形式（按 KV 头数和头维度写）见 [inference/01 第 3.1 节](../domains/inference/kv-cache-memory/README.md#31-三个公式)。论文还指出 GPU 算力增长快于显存容量（A100 到 H100 FLOPS 翻倍以上，显存仍最多 80GB），显存会越来越成为瓶颈。
+一个 2,048 token 的请求需要 1.5625 GiB，约合 1.68 GB。这个式子的一般形式（按 KV 头数和头维度写）见 [三个公式](../domains/inference/kv-cache-memory/README.md#31-三个公式)。论文还指出 GPU 算力增长快于显存容量（A100 到 H100 FLOPS 翻倍以上，显存仍最多 80GB），显存会越来越成为瓶颈。
 
 **已有系统的做法和浪费**（3.1 节、图 3）。当时的系统（FasterTransformer、Orca）把一个请求的 KV Cache 存成连续张量，因为深度学习框架的大多数算子要求连续内存。输出长度事先未知，就按请求的最大可能长度预分配一整块。这带来三种浪费：
 
@@ -88,7 +88,7 @@ o_i  = Σ_{j=1..⌈i/B⌉} V_j A_ij^T                                       （�
 
 图 6 的单序列例子（B = 4，prompt “Four score and seven years ago our”，7 个 token）：① Prefill 只分配放得下 prompt 的块：逻辑块 0、1 → 物理块 7、1，`#filled` 为 4 和 3；Prefill 用普通的自注意力算 prompt 的 KV 和第一个输出 token。② 第 1 步 Decode 生成 “fathers”，逻辑块 1 还剩 1 个槽位，直接写入，`#filled` 从 3 变成 4。③ 第 2 步 Decode 时逻辑块 1 已满，新建逻辑块 2，分配物理块 3，写入 “brought”。
 
-每个迭代，vLLM 先选出要进 batch 的候选序列（4.5 节），为新需要的逻辑块分配物理块，再把本轮所有输入 token（Prefill 请求的全部 token、Decode 请求的最新 token）拼成一个序列送进模型；这一步的批处理方式见 [inference/02 第 3 节](../domains/inference/batching-pd/README.md#3-静态批与连续批处理)。新物理块只在前面的块都写满后才分配，所以一个请求的浪费不超过一个块。请求结束后块立即释放给其他请求（图 7 是两个请求交错占用物理块的例子）。
+每个迭代，vLLM 先选出要进 batch 的候选序列（4.5 节），为新需要的逻辑块分配物理块，再把本轮所有输入 token（Prefill 请求的全部 token、Decode 请求的最新 token）拼成一个序列送进模型；这一步的批处理方式见 [静态批与连续批处理](../domains/inference/batching-pd/README.md#3-静态批与连续批处理)。新物理块只在前面的块都写满后才分配，所以一个请求的浪费不超过一个块。请求结束后块立即释放给其他请求（图 7 是两个请求交错占用物理块的例子）。
 
 块大小大于 1 的好处在 4.3 节有交代：一块里放多个 token，kernel 能并行处理更多位置，硬件利用率更高、延迟更低；代价是碎片变多（7.2 节的消融）。
 
@@ -154,22 +154,22 @@ o_i  = Σ_{j=1..⌈i/B⌉} V_j A_ij^T                                       （�
 原文第 8 节限定了适用范围。
 
 - 分页的好处来自两个前提：内存需求动态变化（输出长度事先未知），并且性能受显存容量限制。不是所有 GPU 负载都满足。训练时张量形状通常是静态的，可以提前优化分配；非 LLM 的 DNN 服务通常是计算受限，提高显存效率不一定带来性能提升。这些场景用 vLLM 的技术反而可能因为间接寻址和非连续内存变慢。
-- 和 Orca 的关系：迭代级调度和 PagedAttention 是互补的。Orca 通过调度让更多请求交错执行，vLLM 通过提高显存利用率让更多请求的工作集放得下；细粒度调度反而让显存管理更难，所以 vLLM 的技术更重要。连续批处理本身见 [inference/02 第 3 节](../domains/inference/batching-pd/README.md#32-迭代级调度)。
+- 和 Orca 的关系：迭代级调度和 PagedAttention 是互补的。Orca 通过调度让更多请求交错执行，vLLM 通过提高显存利用率让更多请求的工作集放得下；细粒度调度反而让显存管理更难，所以 vLLM 的技术更重要。连续批处理本身见 [迭代级调度](../domains/inference/batching-pd/README.md#32-迭代级调度)。
 
 实验和论文内容能看到的边界：
 
 - 优势依赖显存是瓶颈。图 12f（OPT-175B、Alpaca）KV 空间充裕、序列短，vLLM 相对 Orca (Oracle) 和 Orca (Pow2) 的优势就不明显。
 - 聊天实验每轮都重新 Prefill，没有跨轮保留 KV；共享前缀实验里的前缀是服务方预先登记的，不是自动识别的。
 - 换出路径在抢占后停止接收新请求，直到被抢占的序列完成；论文没有讨论这对尾延迟的影响。
-- 不减少每个 token 的 KV 大小。要让 KV 变小，要靠 GQA、MLA 这类结构改动或 KV 量化，见 [inference/01 第 4 节](../domains/inference/kv-cache-memory/README.md#4-mqa--gqa--mla-对-kv-的影响) 和 [inference/04 第 7 节](../domains/inference/quantization/README.md#7-kv-cache-量化)。
+- 不减少每个 token 的 KV 大小。要让 KV 变小，要靠 GQA、MLA 这类结构改动或 KV 量化，见 [MQA / GQA / MLA 对 KV 的影响](../domains/inference/kv-cache-memory/README.md#4-mqa--gqa--mla-对-kv-的影响) 和 [KV Cache 量化](../domains/inference/quantization/README.md#7-kv-cache-量化)。
 - 调度只用 FCFS，没有讨论 SLO 或优先级。
 
 后续发展：
 
-- Prefill 和 Decode 互相干扰的问题，由分块 Prefill 和 PD 分离处理，见 [inference/02](../domains/inference/batching-pd/README.md)。
+- Prefill 和 Decode 互相干扰的问题，由分块 Prefill 和 PD 分离处理，见 [连续批处理与 Prefill / Decode 分离](../domains/inference/batching-pd/README.md)。
 - vLLM 文档（Optimization and Tuning，2026-11 查阅）说明，V1 架构默认的抢占方式是重算而不是换出，理由是 V1 里重算开销更低。
-- 共享前缀在 Agent 场景尤其重要：系统提示、工具定义和历史轮次在每一轮都重复，见 [inference/05 Agent 服务](../domains/inference/agent-serving/README.md)。
-- RL 训练的 rollout 大多用 vLLM 这类推理引擎生成，见 [training/07 RL 训练框架](../domains/training/training-systems/README.md)。
+- 共享前缀在 Agent 场景尤其重要：系统提示、工具定义和历史轮次在每一轮都重复，见 [Agent 服务](../domains/inference/agent-serving/README.md)。
+- RL 训练的 rollout 大多用 vLLM 这类推理引擎生成，见 [RL 训练框架](../domains/training/training-systems/README.md)。
 
 ## 5 相同总长度需要多少个物理块
 
@@ -368,7 +368,7 @@ OPT-175B: 每 token 4,718,592 B，60.07K 槽位（论文 60.1K）
 
 OPT 的隐藏维度和层数取自 OPT 论文表 1（13B：40 层、5120；66B：64 层、9216；175B：96 层、12288）。66B 算出的 9.56K 和论文表 1 的 9.7K 对不上，代码里没有 assert 这一项。
 
-块表本身的通用实现（带真实 KV 数据、按块表做注意力、释放后的不变量检查）在 [inference/01 第 5.3 节](../domains/inference/kv-cache-memory/README.md#53-实现块表的最小模拟)，这里不重复。
+块表本身的通用实现（带真实 KV 数据、按块表做注意力、释放后的不变量检查）在 [块表的最小模拟](../domains/inference/kv-cache-memory/README.md#53-实现块表的最小模拟)，这里不重复。
 
 ## 资料
 

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="488" viewBox="0 0 960 488" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',monospace">
+<title>LangGraph · 并行节点何时读到更新</title>
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern><marker id="ah0" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker><marker id="ah0s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#22d3ee"/></marker><marker id="ah1" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa"/></marker><marker id="ah1s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#a78bfa"/></marker><marker id="ah2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker><marker id="ah2s" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#34d399"/></marker></defs>
+<rect x="1" y="1" width="958" height="486" rx="16" fill="#020617"/>
+<rect x="1" y="1" width="958" height="486" rx="16" fill="url(#grid)" stroke="#334155" stroke-width="1.5"/>
+<path d="M 236 160 L 336 160" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 624 160 L 724 160" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-start="url(#ah1s)" marker-end="url(#ah1)"/>
+<rect x="26" y="260" width="908" height="202" rx="12" fill="rgba(6,78,59,0.06)" stroke="#34d399" stroke-width="1" stroke-dasharray="8,4"/>
+<text x="40" y="282" fill="#34d399" font-size="13" font-weight="600" text-anchor="start"></text>
+<path d="M 480 210 L 480 235 L 150 235 L 150 316" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#ah2)"/>
+<path d="M 250 370 L 304 370 L 304 330 L 358 330" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 602 330 L 656 330 L 656 370 L 710 370" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<path d="M 250 370 L 304 370 L 304 410 L 358 410" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#ah1)"/>
+<path d="M 602 410 L 656 410 L 656 370 L 710 370" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#ah0)"/>
+<text x="28" y="42" fill="white" font-size="18" font-weight="700" text-anchor="start">LangGraph · 并行节点何时读到更新</text>
+<text x="28" y="66" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="start">图按执行步推进。并行节点读取同一版图状态，本步合并后的字段供后续步骤读取。</text>
+<rect x="26" y="110" width="210" height="100" rx="8" fill="#0f172a"/>
+<rect x="26" y="110" width="210" height="100" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="131.0" y="144.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">StateGraph</text>
+<text x="131.0" y="166.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">状态类型、节点与边</text>
+<text x="131.0" y="187.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">声明汇合条件</text>
+<rect x="336" y="110" width="288" height="100" rx="8" fill="#0f172a"/>
+<rect x="336" y="110" width="288" height="100" rx="8" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+<text x="480.0" y="144.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">Pregel 运行时</text>
+<text x="480.0" y="166.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">选择本步就绪的节点</text>
+<text x="480.0" y="187.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">按图中的依赖关系调度</text>
+<rect x="724" y="110" width="210" height="100" rx="8" fill="#0f172a"/>
+<rect x="724" y="110" width="210" height="100" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="829.0" y="144.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">检查点存储</text>
+<text x="829.0" y="166.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">按线程定位进度</text>
+<text x="829.0" y="187.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">可保存任务写入</text>
+<rect x="253.7" y="145.0" width="64.6" height="21" rx="4" fill="#020617"/>
+<text x="286" y="160" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">compile</text>
+<rect x="656.0" y="145.0" width="36.0" height="21" rx="4" fill="#020617"/>
+<text x="674" y="160" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">读写</text>
+<text x="480" y="282" fill="#94a3b8" font-size="13" font-weight="400" text-anchor="middle">一个执行步 · 节点内部可以调用模型或普通函数</text>
+<rect x="50" y="316" width="200" height="108" rx="8" fill="#0f172a"/>
+<rect x="50" y="316" width="200" height="108" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="150.0" y="354.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">当前状态</text>
+<text x="150.0" y="376.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">提案原文</text>
+<text x="150.0" y="397.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">版本标识</text>
+<rect x="358" y="300" width="244" height="60" rx="8" fill="#0f172a"/>
+<rect x="358" y="300" width="244" height="60" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="480.0" y="334.8" fill="white" font-size="15" font-weight="600" text-anchor="middle">成本估算 → cost</text>
+<rect x="358" y="380" width="244" height="60" rx="8" fill="#0f172a"/>
+<rect x="358" y="380" width="244" height="60" rx="8" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="480.0" y="414.8" fill="white" font-size="15" font-weight="600" text-anchor="middle">依赖分析 → dependencies</text>
+<rect x="710" y="316" width="200" height="108" rx="8" fill="#0f172a"/>
+<rect x="710" y="316" width="200" height="108" rx="8" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="810.0" y="354.1" fill="white" font-size="16" font-weight="600" text-anchor="middle">合并状态更新</text>
+<text x="810.0" y="376.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">保留两项结论</text>
+<text x="810.0" y="397.1" fill="#94a3b8" font-size="14" font-weight="400" text-anchor="middle">下一步可读取</text>
+</svg>

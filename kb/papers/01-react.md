@@ -3,7 +3,7 @@
 > 论文：ReAct: Synergizing Reasoning and Acting in Language Models
 > 作者：Shunyu Yao（第一作者）、Jeffrey Zhao、Dian Yu、Nan Du、Izhak Shafran、Karthik Narasimhan、Yuan Cao（Princeton、Google Research Brain team）
 > arXiv：[2210.03629](https://arxiv.org/abs/2210.03629)，v1 2022-10-06（采用 v3，2023-03-10，ICLR 2023 版）
-> 相关章节：[core/02 Agent 架构与设计模式](../domains/runtime/agent-architecture/README.md)、[harness/01 Agent Loop 与 Harness 的边界](../domains/runtime/loop-and-harness/README.md)、[training/01 轨迹数据](../domains/training/trajectory-data/README.md)
+> 相关章节：[Agent 架构与设计模式](../domains/runtime/agent-architecture/README.md)、[Agent Loop 与 Harness 的边界](../domains/runtime/loop-and-harness/README.md)、[轨迹数据](../domains/training/trajectory-data/README.md)
 
 ## 1 交替推理与行动的动机
 
@@ -43,7 +43,7 @@ a_t     ~ π(a_t | c_t),            a_t ∈ A
 â_t ∈ A ⇒ 环境执行，返回 o_{t+1}，c_{t+1} = (c_t, â_t, o_{t+1})
 ```
 
-第二种转移原文没有写成式子，是按 `c_t` 的定义补出来的。这个形式化和本库 Agent 循环的写法一致，推导和最小循环实现见 [core/02 第 2.1 节](../domains/runtime/agent-architecture/README.md#21-策略环境工具结果)，这里不重复。
+第二种转移原文没有写成式子，是按 `c_t` 的定义补出来的。这个形式化和本库 Agent 循环的写法一致，推导和最小循环实现见 [策略、环境、工具结果](../domains/runtime/agent-architecture/README.md#21-策略环境工具结果)，这里不重复。
 
 两个从原文读出的要点：
 
@@ -102,7 +102,7 @@ finish[answer]   结束任务并给出答案
 规则 B（CoT-SC → ReAct）：  n 个 CoT-SC 样本里多数答案出现次数 < n/2  ⇒  改用 ReAct
 ```
 
-`T_max` 的理由是更多步数不再提升 ReAct；脚注 3：答对的轨迹里，用到 7 步（HotpotQA）和 5 步（FEVER）的只占 0.84% 和 1.33%。用同样思路定步数上限的分析见 [core/02 第 6.1 节](../domains/runtime/agent-architecture/README.md#61-步数上限怎么取)。
+`T_max` 的理由是更多步数不再提升 ReAct；脚注 3：答对的轨迹里，用到 7 步（HotpotQA）和 5 步（FEVER）的只占 0.84% 和 1.33%。用同样思路定步数上限的分析见 [步数上限怎么取](../domains/runtime/agent-architecture/README.md#61-步数上限怎么取)。
 
 两条规则的两个性质（推导，本文第 6 节代码 2 验证）：
 
@@ -111,7 +111,7 @@ finish[answer]   结束任务并给出答案
 
 **微调**：手工大规模标注思考和动作很难，所以采用类似 STaR（Zelikman 等 2022）的自举：用 ReAct（以及其他基线各自的格式）生成的 3,000 条答对的轨迹微调 PaLM-8B 和 62B，给定问题解码整条轨迹（全部思考、动作、工具结果）。附录 B.1 的超参数：batch size 64；PaLM-8B 上 ReAct 和 Act 训 4,000 步，Standard 和 CoT 训 2,000 步；PaLM-62B 上 ReAct 和 Act 训 4,000 步，Standard 和 CoT 训 1,000 步。作者发现 ReAct 和 Act 一般能从更多步数、更多数据中获益，Standard 和 CoT 微调后很快退化。学习率等其余超参数原文没有给出。
 
-“只保留答对的轨迹再做 SFT”在第一步等于 0/1 奖励的策略梯度，这个推导和 STaR 的 rationalization 见 [training/01 第 3.1 节](../domains/training/trajectory-data/README.md#31-拒绝采样微调在优化什么) 和 [第 3.2 节](../domains/training/trajectory-data/README.md#32-star用答案提示补上-0n-的题)。论文没有说明微调时工具结果的 token 是否计入 loss；本库的做法是 mask 掉，理由见 [training/01 第 7.1 节](../domains/training/trajectory-data/README.md#71-规则)。
+“只保留答对的轨迹再做 SFT”在第一步等于 0/1 奖励的策略梯度，这个推导和 STaR 的 rationalization 见 [拒绝采样微调在优化什么](../domains/training/trajectory-data/README.md#31-拒绝采样微调在优化什么) 和 [STaR：用答案提示补上 0/N 的题](../domains/training/trajectory-data/README.md#32-star用答案提示补上-0n-的题)。论文没有说明微调时工具结果的 token 是否计入 loss；本库的做法是 mask 掉，理由见 [轨迹数据的配比规则](../domains/training/trajectory-data/README.md#71-规则)。
 
 ### 2.5 决策任务的设置（第 4 节）
 
@@ -167,10 +167,10 @@ finish[answer]   结束任务并给出答案
 
 后续工作：
 
-- 原生函数调用把 Action 变成结构化输出，但“推理 → 行动 → 工具结果”的循环没变，见 [core/02 第 4.7 节](../domains/runtime/agent-architecture/README.md#47-react)。每个工具步一次模型调用、输入 token 随步数二次增长的代价模型见 [core/02 第 4.11 节](../domains/runtime/agent-architecture/README.md#411-实现延迟与-token-的代价模型)。
-- 论文的 `T_max` 是回退触发器，不是安全保证。步数上限在什么条件下保证终止、循环检测怎么写，见 [harness/01 第 3.4 节](../domains/runtime/loop-and-harness/README.md#34-步数上限在什么条件下保证终止) 和 [第 7 节](../domains/runtime/loop-and-harness/README.md#7-三种失败模式与检测)。
-- 论文结尾提到的“与强化学习结合”，在 Search-R1 这类工作里成了现实：模型通过 RL 学会何时检索，见 [08 Search-R1](08-search-r1.md) 和 [training/04 Agentic RL](../domains/training/agentic-rl/README.md)。
-- 同一作者后来提出 τ-bench，评测这类 Agent 在多轮对话里能否遵守政策，见 [10 τ-bench](10-tau-bench.md)。
+- 原生函数调用把 Action 变成结构化输出，但“推理 → 行动 → 工具结果”的循环没变，见 [ReAct](../domains/runtime/agent-architecture/README.md#47-react)。每个工具步一次模型调用、输入 token 随步数二次增长的代价模型见 [延迟与 token 的代价模型](../domains/runtime/agent-architecture/README.md#411-实现延迟与-token-的代价模型)。
+- 论文的 `T_max` 是回退触发器，不是安全保证。步数上限在什么条件下保证终止、循环检测怎么写，见 [步数上限在什么条件下保证终止](../domains/runtime/loop-and-harness/README.md#34-步数上限在什么条件下保证终止) 和 [三种失败模式与检测](../domains/runtime/loop-and-harness/README.md#7-三种失败模式与检测)。
+- 论文结尾提到的“与强化学习结合”，在 Search-R1 这类工作里成了现实：模型通过 RL 学会何时检索，见 [Search-R1](08-search-r1.md) 和 [Agentic RL](../domains/training/agentic-rl/README.md)。
+- 同一作者后来提出 τ-bench，评测这类 Agent 在多轮对话里能否遵守政策，见 [τ-bench](10-tau-bench.md)。
 
 ## 5 从条件比例还原整批任务的风险
 

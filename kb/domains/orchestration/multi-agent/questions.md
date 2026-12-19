@@ -1,6 +1,6 @@
 # 题目：多 Agent 系统
 
-> 对应知识章：[README.md](README.md)。先闭卷作答，再看答案。
+> 对应知识章：[多 Agent 系统](README.md)。先闭卷作答，再看答案。
 
 ## core-multi-001 什么时候该用多 Agent，什么时候不该用
 - level: 1

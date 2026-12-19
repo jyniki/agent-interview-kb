@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import argparse
+from importlib import import_module
 import math
 import sys
 from pathlib import Path
@@ -31,6 +32,8 @@ G, P, CY, Y, R, O = (C[k][1] for k in ("back", "data", "front", "cloud", "sec", 
 def fig(name: str, where: str):
     """注册一张图。where 是 kb/ 下的章节目录；写 "/" 表示仓库根目录的 assets/。"""
     def deco(fn):
+        if name in FIGS:
+            raise ValueError(f"配图名称重复：{name}")
         base = ROOT if where == "/" else KB / where
         FIGS[name] = (base / "assets" / f"{name}.svg", fn)
         return fn
@@ -251,9 +254,9 @@ def coach_dataflow() -> str:
 
 @fig("roadmap", ".")
 def roadmap() -> str:
-    """知识地图：章数、分钟、阅读顺序、前置章节都从 core.json、track.json 读，和正文表格同源。"""
+    """知识地图：章数、分钟、阅读顺序、前置章节都从 paths/ 下的课程配置 读，和正文表格同源。"""
     import json
-    core = json.loads((KB / "core" / "core.json").read_text(encoding="utf-8"))["chapters"]
+    core = json.loads((KB / "paths" / "core.json").read_text(encoding="utf-8"))["chapters"]
     info = {c["id"].split("/")[1][:2]: (i + 1, c["minutes"]) for i, c in enumerate(core)}
     total = sum(c["minutes"] for c in core)
     s = SVG(960, 792, "学习路径  /  基础章节和专项先修关系",
@@ -268,7 +271,7 @@ def roadmap() -> str:
         else:
             s.box(x, y, w, h, title, [f"第 {order}", f"{mins} 分钟"], kind=kind, size=13)
 
-    s.group(24, 116, 912, 440, f"通用层 kb/core  ·  {len(core)} 章", kind="gen")
+    s.group(24, 116, 912, 440, f"基础课程  ·  {len(core)} 章", kind="gen")
     ch(340, 152, 280, 60, "01", "LLM 与 Transformer 基础", "data")
     row2 = [(44, 150, "15", "GPU 与性能", "data"), (230, 190, "02", "Agent 架构", "back"),
             (450, 130, "16", "数据工程", "data"), (604, 130, "11", "后训练入门", "data")]
@@ -297,7 +300,7 @@ def roadmap() -> str:
     fan(s, 480, 556, [x + 105 for x in xs], 620, mid=588, color=Y)
     s.tag(480, 593, "选一两个方向加深", fill=Y)
     for x, t in zip(xs, ("training", "harness", "evaluation", "inference")):
-        d = json.loads((KB / "tracks" / t / "track.json").read_text(encoding="utf-8"))
+        d = json.loads((KB / "paths" / f"{t}.json").read_text(encoding="utf-8"))
         hours = f"{sum(c['minutes'] for c in d['chapters']) / 60:.1f}".rstrip("0").rstrip(".")
         pre = "、".join(p.split("/")[1][:2] for p in d["prerequisites"])
         sub = {"training": "后训练与 Agentic RL", "harness": "Runtime 与 Harness",
@@ -2226,6 +2229,28 @@ def answer_framework() -> str:
     return s.render()
 
 
+@fig("project-map", "practice")
+def project_map():
+    s = SVG(960, 464, "Agent 项目里的三种分工", "左栏提出任务或组织交付，右栏提供相应能力。每行是独立的设计关系，不表示所列产品都能直接互接。")
+    rows = [
+        ("编程工作台", "Orca  ·  T3 Code", "工作区、任务与代码审查", "委派编程任务", "编程 Agent", "Codex  ·  Claude Code", "读写文件、调用工具与执行命令", "back"),
+        ("个人助手", "OpenClaw  ·  Hermes Agent", "消息路由、会话与上下文选择", "读写长期记忆", "记忆服务", "Hindsight  ·  Mem0", "组织、检索与更新跨会话信息", "data"),
+        ("团队应用", "DeepSeek Super Agent 原型", "受理请求、分派工单与交付结果", "组织执行过程", "Agent Harness", "pi  ·  DeepSeek Harness", "管理模型调用、工具执行与会话事件", "cloud"),
+    ]
+    for i, (left, a, intent, label, right, b, impl, kind) in enumerate(rows):
+        y = 98 + 120 * i
+        s.box(24, y, 358, 102, left, [a, intent], kind="front", size=16, sub_size=14)
+        s.arrow([(382, y+51), (578, y+51)], color=CY)
+        s.text(480, y+34, label, size=13, fill=MUTED, anchor="middle")
+        s.box(578, y, 358, 102, right, [b, impl], kind=kind, size=16, sub_size=14)
+    return s.render()
+
+
+# 各组项目图与通用配图共用注册表、排版检查和输出规则。
+for module in sorted(Path(__file__).parent.glob("*_projects.py")):
+    import_module(module.stem).register(fig)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("names", nargs="*")
@@ -2252,6 +2277,11 @@ def main() -> int:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(svg, encoding="utf-8")
             print(path.relative_to(ROOT))
+    if a.check and not a.names:
+        managed = {path for path, _ in FIGS.values()}
+        for path in sorted(set((KB / "practice").rglob("*.svg")) - managed):
+            print(f"✗ {path.relative_to(ROOT)} 缺少配图生成函数")
+            bad += 1
     if a.check:
         print(f"检查 {len(a.names or FIGS)} 张图；{bad} 个问题。")
     return 1 if bad else 0

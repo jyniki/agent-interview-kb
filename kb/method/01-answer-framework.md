@@ -130,7 +130,7 @@
 | 3 | Dr. GRPO 去掉这一项，分母换成固定常数，比如生成长度上限。 | 给修法 |
 | 4 | 它同时去掉了优势里的 std 归一化，那一处带来的是难度偏差：几乎全对或全错的题权重被放大。 | 补上第二处，避免被追问“还改了什么” |
 | 5 | 这个问题不只 GRPO 有，按每条回答求平均的 `masked_mean` 写法的 PPO 实现也有。 | 主动划边界 |
-| 6 | 排查时我会把长度曲线按正确和错误回答拆开看，再去查 loss 聚合代码。 | 给验证方法，见 [training/03 第 8 节](../domains/training/grpo-family/README.md#8-工程细节与常见坑) |
+| 6 | 排查时我会把长度曲线按正确和错误回答拆开看，再去查 loss 聚合代码。 | 给验证方法，见 [从训练指标识别长度偏差和更新失效](../domains/training/grpo-family/README.md#8-从训练指标识别长度偏差和更新失效) |
 
 ## 5 追问的五层怎么接
 
@@ -148,7 +148,7 @@
 
 ### 5.1 用一道题走完五层
 
-以 [train-grpo-001](../domains/training/grpo-family/questions.md#train-grpo-001-grpo-和-ppo-的核心区别是什么) 为例，内容依据 [training/03 第 2 节](../domains/training/grpo-family/README.md#2-原始-grpo从策略梯度到组内基线)。以下为虚构的面试对话。
+以 [train-grpo-001](../domains/training/grpo-family/questions.md#train-grpo-001-grpo-和-ppo-的核心区别是什么) 为例，内容依据 [原始 GRPO：从策略梯度到组内基线](../domains/training/grpo-family/README.md#2-原始-grpo从策略梯度到组内基线)。以下为虚构的面试对话。
 
 | 层 | 面试官 | 接法 |
 |---|---|---|
@@ -188,7 +188,7 @@
 
 > 这篇我没读过，我先说确定的部分。GRPO 系的改进大多落在三处：优势怎么算、loss 怎么聚合、比率和 clip 放在 token 级还是序列级。比如 Dr. GRPO 改的是前两处，GSPO 改的是第三处。您能说一下它要解决什么问题吗？如果是长度失控，我推测它改的是聚合方式。要确认的话，我会看论文的消融，或在小任务上对比正确和错误回答的长度曲线、零优势组比例和 clip 比例。
 
-做了什么：承认没读过；用已知的分类框架缩小范围；请面试官补一句背景，这是允许的；给出可观测的验证指标。指标来自 [training/03 第 8 节](../domains/training/grpo-family/README.md#8-工程细节与常见坑) 的监控清单。
+做了什么：承认没读过；用已知的分类框架缩小范围；请面试官补一句背景，这是允许的；给出可观测的验证指标。指标来自 [从训练指标识别长度偏差和更新失效](../domains/training/grpo-family/README.md#8-从训练指标识别长度偏差和更新失效) 的监控清单。
 
 **记不清的数字**。面试官问“DeepSeekMath 里每个问题采多少个回答”。
 
@@ -200,7 +200,7 @@
 
 > 我没有搭过训练集群，网络规划没做过，我从通信量推一下。专家并行每个 MoE 层前向 dispatch、combine 各一次 all-to-all，反向再两次；每个 token 的通信量和 top-k 成正比，和专家总数无关。跨节点走 IB，带宽比节点内 NVLink 低，所以思路是尽量把流量留在节点内，比如限制每个 token 最多发往几个节点。要验证的话，我会先测一层 all-to-all 的耗时和计算耗时的比例，再决定要不要做通信和计算重叠。
 
-做了什么：说清自己没做过什么；用 [train-moe-006](../domains/training/moe-training/questions.md) 的通信量结论推出方向；验证方法是一个具体的测量。内容依据 [training/08 第 5 节](../domains/training/moe-training/README.md#5-专家并行两次-all-to-all-与并行组合)。
+做了什么：说清自己没做过什么；用 [train-moe-006](../domains/training/moe-training/questions.md) 的通信量结论推出方向；验证方法是一个具体的测量。内容依据 [专家并行：两次 all-to-all 与并行组合](../domains/training/moe-training/README.md#5-专家并行两次-all-to-all-与并行组合)。
 
 ### 6.3 其他情况
 
@@ -220,11 +220,11 @@
 | 2 报数 | 念关键中间步，每步一个数；最后取整到合理精度 | 只报结果，或者精确到小数点后三位 |
 | 3 数字决定了什么 | 这个数推出什么设计决定，哪个假设一变结论就变 | 算完就停，没有结论 |
 
-系统设计题里要估哪几个数、每个数推出什么，见 [core/13 第 2.3 节](../domains/applications/system-design/README.md#23-估算要产出哪几个数)，这里只讲怎么说。
+系统设计题里要估哪几个数、每个数推出什么，见 [估算要产出哪几个数](../domains/applications/system-design/README.md#23-估算要产出哪几个数)，这里只讲怎么说。
 
 ### 7.1 示范：一张卡能放几条会话
 
-题目：[infer-kv-002](../domains/inference/kv-cache-memory/questions.md#infer-kv-002-现场估算一个-36-层8-个-kv-头head_dim-128参数-82b-的-bf16-模型在一张-80-gb-卡上能放几条-32k-会话)，数字依据 [inference/01 第 3.3 节](../domains/inference/kv-cache-memory/README.md#33-数值例子一张卡能放几条会话)。
+题目：[infer-kv-002](../domains/inference/kv-cache-memory/questions.md#infer-kv-002-现场估算一个-36-层8-个-kv-头head_dim-128参数-82b-的-bf16-模型在一张-80-gb-卡上能放几条-32k-会话)，数字依据 [单卡 KV 缓存容量与并发会话数](../domains/inference/kv-cache-memory/README.md#33-单卡-kv-缓存容量与并发会话数)。
 
 差回答：
 
@@ -273,7 +273,7 @@
 | 例子 | 一个就够，讲具体 | 可以多个，用表格对比 |
 | 修正 | 说错了直接说“我更正一下” | 改完再交 |
 
-练习时要匹配考试形式。如果面试是口头的，就用语音作答练，不要只在脑子里过一遍。学习教练 skill 建议语音作答，依据见 [04 模拟面试与复盘](04-mock-and-debrief.md)。
+练习时要匹配考试形式。如果面试是口头的，就用语音作答练，不要只在脑子里过一遍。学习教练 skill 建议语音作答，依据见 [模拟面试与复盘](04-mock-and-debrief.md)。
 
 ## 9 照着练：一道题练三遍
 

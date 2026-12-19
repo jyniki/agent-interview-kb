@@ -415,10 +415,10 @@ class KB:
         return cid
 
     def _load(self):
-        core = load_json(self.root / "kb" / "core" / "core.json")
+        core = load_json(self.root / "kb" / "paths" / "core.json")
         self.core_order = [self._add_chapter(s) for s in core["chapters"]]
         for t in TRACKS:
-            tf = self.root / "kb" / "tracks" / t / "track.json"
+            tf = self.root / "kb" / "paths" / f"{t}.json"
             if not tf.exists():
                 self.errors.append(f"缺少方向定义 {tf}")
                 continue
@@ -444,6 +444,41 @@ class KB:
                 other = self.questions[q.id]
                 self.errors.append(f"题号重复 {q.id}：{other.file}:{other.line} 与 {q.file}:{q.line}")
             self.questions[q.id] = q
+
+    def practice_groups(self) -> dict[str, dict[str, Path]]:
+        """只在进入公开项目口试时扫描正文。单项目类别无需比较页。"""
+        groups = {}
+        for page in sorted((self.root / "kb/practice").glob("*/*.md")):
+            if page.name != "README.md":
+                groups.setdefault(page.parent.name, {})[page.stem] = page
+        return groups
+
+    def practice_question(self, pages: list[Path]) -> Question | None:
+        """优先使用项目直接指定的练习，其次从它引用的章节中选题。"""
+        chapters = {ch.path.resolve(): ch for ch in self.chapters.values() if ch.questions}
+        related = {}
+        for page in pages:
+            text = page.read_text(encoding="utf-8")
+            for link in re.findall(r"(?<!!)\[[^\n\]]+\]\(([^\s)]+\.md(?:#[^\s)]+)?)\)", text):
+                target, _, anchor = link.partition('#')
+                if Path(target).name not in ('README.md', 'questions.md') or '://' in target:
+                    continue
+                dest = (page.parent / unquote(target)).resolve()
+                ch = chapters.get(dest.parent)
+                if ch is None:
+                    continue
+                if anchor and dest.name == 'questions.md':
+                    line = anchor_lines(dest).get(unquote(anchor).lower())
+                    for q in ch.questions:
+                        if q.line == line:
+                            return q
+                related[ch.id] = ch
+        # 多个页面共同引用的主题或同一章的题目只保留一份。
+        names = [p.stem.replace('-', ' ') for p in pages if p.name != 'README.md']
+        def rank(q):
+            mentions = sum(bool(re.search(r'\b' + re.escape(name) + r'\b', q.body, re.I)) for name in names)
+            return mentions, not q.chapter.startswith('design/'), q.level == 2
+        return max((q for ch in related.values() for q in ch.questions), key=rank, default=None)
 
     def all_questions(self):
         for ch in self.chapters.values():

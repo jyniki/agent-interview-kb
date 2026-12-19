@@ -1,8 +1,8 @@
 # DPO 及其变体
 
 > 预计 180 分钟 · [配套练习](questions.md)
-> 前置：[core/11 后训练入门](../post-training-basics/README.md)（DPO 推导、隐式奖励、chosen 概率下降与 DPO-Positive）
-> 相关：[03 GRPO 及其变体](../grpo-family/README.md)（在线 RL 里的长度偏差）、[05 奖励与 Verifier](../reward-verifier/README.md)（评委和奖励从哪来）
+> 前置：[后训练入门](../post-training-basics/README.md)（DPO 推导、隐式奖励、chosen 概率下降与 DPO-Positive）
+> 相关：[GRPO 及其变体](../grpo-family/README.md)（在线 RL 里的长度偏差）、[奖励与 Verifier](../reward-verifier/README.md)（评委和奖励从哪来）
 
 ## 1 同一对偏好可以掩盖两种退化
 
@@ -68,7 +68,7 @@ L_DPO     = − log σ( r̂_θ(x, y_w) − r̂_θ(x, y_l) ) = − log σ( β·h 
 | 数据离线、分布过时 | 偏好对来自旧模型 | 迭代 DPO、在线 DPO（第 5 节） |
 | 概率可以放到数据没覆盖的回答上 | loss 只约束数据里出现的回答 | 在线 RL（第 6 节） |
 
-chosen 的概率和 rejected 一起下降的问题在 [core/11](../post-training-basics/README.md) 讲过（DPO-Positive），这里不再展开。
+chosen 的概率和 rejected 一起下降的问题在 [后训练基础](../post-training-basics/README.md) 讲过（DPO-Positive），这里不再展开。
 
 ## 3 长度偏差：成因与对策
 
@@ -158,7 +158,7 @@ R-DPO 的推导和 DPO 完全平行，只是在 RLHF 目标里多减一项 α|y|
 - 构造偏好对时控制 chosen 和 rejected 的长度差，加入“短而好胜过长而差”的样本。
 - 训练时画平均长度曲线。长度涨、胜率不涨，就是信号。
 - 在策略自己的采样上画“隐式奖励 vs 长度”的散点图，算 R²。这是 Park 等用来发现问题的方法，比只看训练集更早暴露外推。
-- 评测时用长度控制后的胜率。Length-Controlled AlpacaEval（[Dubois 等，arXiv 2404.04475](https://arxiv.org/abs/2404.04475)）用一个 GLM 拟合评委偏好，再把“长度差”这一项置零，估计“两边一样长时的偏好”。评委侧的冗长偏差见 [05 章](../reward-verifier/README.md)。
+- 评测时用长度控制后的胜率。Length-Controlled AlpacaEval（[Dubois 等，arXiv 2404.04475](https://arxiv.org/abs/2404.04475)）用一个 GLM 拟合评委偏好，再把“长度差”这一项置零，估计“两边一样长时的偏好”。评委侧的冗长偏差见 [奖励与 Verifier](../reward-verifier/README.md)。
 
 **代价**：长度控制过头，模型会把该展开的分析也省掉。目标是“长度不影响偏好”，不是“越短越好”。
 
@@ -377,17 +377,17 @@ h(d) = ∇_θ log P_θ(y_w|x) / (1 − P_θ(y_w|x)) − ∇_θ log P_θ(y_l|x) /
 | 离线 DPO | 一份固定偏好数据训到底 | 最简单；分布过时 |
 | 迭代 DPO | 用当前模型采样、打分、组成新偏好对，再训一轮 DPO；循环几轮 | 每轮要打分；轮内数据仍固定 |
 | 在线 DPO（OAIF） | 每个训练步从当前模型采两条回答，LLM 评委选出更好的一条，立刻做 DPO 更新 | 评委调用量大；评委偏差直接进梯度 |
-| 在线 RL（PPO、GRPO） | 每步采样，用奖励模型或规则打分 | 工程最重；见 [03 GRPO](../grpo-family/README.md) |
+| 在线 RL（PPO、GRPO） | 每步采样，用奖励模型或规则打分 | 工程最重；见 [GRPO](../grpo-family/README.md) |
 
 **OAIF 的一个副作用：长度可以由评委控制**。论文通过在评委 prompt 里要求“偏好更短的回答”，把对齐后策略的平均回答长度从约 120 token 降到约 40 token。这同时说明了另一面：评委有什么偏好，在线训练就会把它直接写进策略。
 
 **三个有原文支撑的迭代例子**：
 
 - Self-Rewarding（[Yuan 等，arXiv 2401.10020](https://arxiv.org/abs/2401.10020)）：当前模型对每个新 prompt 采 N = 4 条回答，再用自己当评委，按 5 分加法量表打分，每条评 3 次取平均。最高分当 chosen，最低分当 rejected，同分丢弃。DPO 用 β = 0.1。M1 是 SFT 模型，M2、M3 各在上一轮模型自己生成的偏好对上做一轮 DPO。论文报告 M1、M2、M3 在同一评测集上的平均生成长度是 1092、1552、2552，并在局限里承认长度增长可能影响了相对表现，自我评委下是否会 reward hacking 留作未来工作。
-- Iterative RPO（[Pang 等，arXiv 2404.19733](https://arxiv.org/abs/2404.19733)）：推理题上，当前模型生成多条思维链，答案对的当 chosen、错的当 rejected。loss 是 DPO 加一项 chosen 上的 NLL，L = L_DPO + α·L_NLL，论文称 NLL 项是关键。这和 core/11 讲的 chosen 概率下降问题是同一个方向的补救。
+- Iterative RPO（[Pang 等，arXiv 2404.19733](https://arxiv.org/abs/2404.19733)）：推理题上，当前模型生成多条思维链，答案对的当 chosen、错的当 rejected。loss 是 DPO 加一项 chosen 上的 NLL，L = L_DPO + α·L_NLL，论文称 NLL 项是关键。这和《后训练基础》讲的 chosen 概率下降问题是同一个方向的补救。
 - Xu 等的迭代 DPO（见第 6 节）：用学到的奖励模型给新采样打标签，好于静态 DPO，但在代码竞赛类任务上仍落后 PPO。
 
-**代价**：迭代越多越接近在线，但评委（或奖励模型）的偏差会被反复放大，和 RL 里的 reward hacking 是同一类问题，见 [05 奖励与 Verifier](../reward-verifier/README.md)。Self-Rewarding 里长度一路上涨就是一个例子：评委偏爱长回答，下一轮的 chosen 就更长。
+**代价**：迭代越多越接近在线，但评委（或奖励模型）的偏差会被反复放大，和 RL 里的 reward hacking 是同一类问题，见 [奖励与 Verifier](../reward-verifier/README.md)。Self-Rewarding 里长度一路上涨就是一个例子：评委偏爱长回答，下一轮的 chosen 就更长。
 
 ## 6 什么时候从 DPO 换到 RL
 
@@ -429,13 +429,13 @@ L_DPO = −log σ( β·log(a/0.5) − β·log(b/0.5) ) = log( 1 + (b/a)^β )
 | 有高质量离线偏好对，任务是风格、安全、语气 | DPO 或其变体 |
 | 只有点赞点踩 | KTO |
 | 奖励可以程序验证（测试通过、答案比对） | 在线 RL，GRPO 一类省掉 critic |
-| 多轮、要和环境交互 | RL，偏好对很难覆盖轨迹空间，见 [04 Agentic RL](../agentic-rl/README.md) |
+| 多轮、要和环境交互 | RL，偏好对很难覆盖轨迹空间，见 [Agentic RL](../agentic-rl/README.md) |
 | 离线 DPO 已到平台，又没有 RL 基础设施 | 先上迭代 DPO |
 | 策略采样明显偏离偏好数据分布（长度、格式、话题） | 迭代 DPO 或在线方法，先把数据拉回 on-policy |
 
 ## 7 六种偏好目标的数值对照
 
-下面每段代码都能单独运行，结尾用 assert 检查结论。真实训练里 log 概率由模型算出，梯度会继续反传到参数。这里的策略是几个参数的 softmax，梯度可以手写，便于直接看到 loss 的形状。
+真实训练里 log 概率由模型算出，梯度会继续反传到参数。这里的策略是几个参数的 softmax，梯度可以手写，便于直接看到 loss 的形状。
 
 ### 7.1 一个 batch 上的 DPO、R-DPO、IPO、SimPO loss
 
@@ -821,7 +821,7 @@ with np.errstate(divide="ignore", invalid="ignore"):
     assert np.isinf(kl(pi_dpo)) and np.isfinite(kl(pi_ppo))
 ```
 
-## 8 数值例子：同一对数据，六种 loss 各是多少
+## 8 六种偏好损失在同一对样本上的差异
 
 一对回答：chosen 20 个 token，rejected 10 个。四个序列对数概率如下，单位 nat：
 
@@ -896,7 +896,7 @@ for name, v in [("DPO", dpo), ("R-DPO", rdpo), ("IPO", ipo), ("SimPO", simpo),
 
 ## 9 偏好训练的诊断信号
 
-每条按“现象 → 原因 → 排查 → 处理”写。DPO 类训练建议至少监控：loss、`rewards/chosen`、`rewards/rejected`、`rewards/margins`、`rewards/accuracies`（TRL DPOTrainer 默认记录这几项）、chosen 和 rejected 的平均 log 概率、策略采样的平均长度、和 π_ref 的 KL。
+DPO 类训练建议至少监控：loss、`rewards/chosen`、`rewards/rejected`、`rewards/margins`、`rewards/accuracies`（TRL DPOTrainer 默认记录这几项）、chosen 和 rejected 的平均 log 概率、策略采样的平均长度、和 π_ref 的 KL。
 
 **1. 回答长度持续上涨，胜率却不涨**
 
@@ -917,7 +917,7 @@ for name, v in [("DPO", dpo), ("R-DPO", rdpo), ("IPO", ipo), ("SimPO", simpo),
 - 现象：`rewards/chosen` 变负，chosen 的平均 log 概率低于训练前，margin 却在涨。
 - 原因：DPO 只约束 h 的差，压低 rejected 比抬高 chosen 更容易，两者可以一起下降。TRL 文档也写道，实践中 DPO 主要靠压低 rejected 的似然来拉开 margin。
 - 排查：分开画 chosen 和 rejected 的 log 概率曲线，不要只看 margin。
-- 处理：加 chosen 上的 NLL（Iterative RPO 的做法）、DPO-Positive（见 [core/11](../post-training-basics/README.md)）、或 ORPO 这种自带 SFT 项的方法。
+- 处理：加 chosen 上的 NLL（Iterative RPO 的做法）、DPO-Positive（见 [后训练基础](../post-training-basics/README.md)）、或 ORPO 这种自带 SFT 项的方法。
 
 **4. SimPO 照搬 DPO 的 β，几乎不学**
 
@@ -952,7 +952,7 @@ for name, v in [("DPO", dpo), ("R-DPO", rdpo), ("IPO", ipo), ("SimPO", simpo),
 - 现象：训练一开始 rejected 和 chosen 的对数比就很大，或者训练很快饱和，效果不如预期。
 - 原因：偏好数据不是 π_ref 采样的（例如来自别的更强的模型）。DPO 的最优解推导假设数据和 π_ref 匹配；Xu 等也指出 DPO 对这种分布错配敏感。
 - 排查：在偏好数据上算 π_ref 的平均 log 概率，和 π_ref 自己采样的回答比。差得很远就是错配。
-- 处理：先在偏好数据的 chosen 上做一次 SFT，再用它当 π_ref（core/11 和 Xu 等都推荐）；或者改用迭代 DPO，让数据来自当前模型。TRL 的 `precompute_ref_log_probs=True` 可以把参考模型的 log 概率提前算好，训练时不用常驻参考模型。
+- 处理：先在偏好数据的 chosen 上做一次 SFT，再用它当 π_ref（《后训练基础》和 Xu 等都推荐）；或者改用迭代 DPO，让数据来自当前模型。TRL 的 `precompute_ref_log_probs=True` 可以把参考模型的 log 概率提前算好，训练时不用常驻参考模型。
 
 **9. 迭代 DPO 每轮都在变长、变迎合评委**
 
@@ -993,7 +993,7 @@ for name, v in [("DPO", dpo), ("R-DPO", rdpo), ("IPO", ipo), ("SimPO", simpo),
 - **只有单点反馈，或好坏样本严重不平衡**：KTO。
 - **显存紧、想省一个阶段**：ORPO 或 SimPO。ORPO 适合还没做 SFT 的基座；已有好的 SFT 模型时，SimPO 更直接。
 - **策略采样已经明显偏离数据**：换方法不如换数据，上迭代 DPO 或在线方法（第 5 节）。
-- **奖励可验证、或多轮交互**：在线 RL（第 6 节、[03 章](../grpo-family/README.md)）。
+- **奖励可验证、或多轮交互**：在线 RL（第 6 节、[GRPO 及其变体](../grpo-family/README.md)）。
 
 ### 10.3 相同的 DPO 损失可以对应不同的生成结果
 
