@@ -600,7 +600,7 @@ print("命令文本相同、测试全绿，但执行了工作区里新写入的�
 | 凭据 | 不把长期令牌放进环境变量；需要推送时用短期、只限这个仓库的令牌，见 [凭据边界：凭据代理、短期令牌、按任务授权](../../tools/sandbox-permissions/README.md#53-凭据边界凭据代理短期令牌按任务授权) | 令牌被测试代码读走 |
 | 执行环境 | 每个任务一个容器或微虚拟机，任务结束销毁，见 [执行隔离：容器、gVisor、Firecracker、WASM](../../tools/sandbox-permissions/README.md#3-执行隔离容器gvisorfirecrackerwasm) | 跨任务残留、宿主机被改 |
 | 不可信输入 | 读过 issue、网页、第三方依赖代码之后收紧权限，见 [污点追踪：读到不可信内容后收紧权限](../../tools/sandbox-permissions/README.md#71-污点追踪读到不可信内容后收紧权限) | issue 里的注入指令诱导 Agent 写 `conftest.py` |
-| 命令规则 | 放行常用的只读和测试命令，减少确认；`git push`、部署、删除走确认 | 误操作，不是安全边界 |
+| 命令规则 | 在限定的沙箱内放行常用的只读和测试命令；[解除沙箱限制重试](../../../practice/coding-agents/codex.md#一次命令审批的往返)时重新核对授权；`git push`、部署、删除走确认 | 误操作，不是安全边界 |
 
 一个常见的折中：在本机交互式使用时，命令逐条确认或按规则放行；在无人值守的批量任务里，跑在网络关闭、没有凭据的容器里，命令基本全放行。两种模式的安全性来源不一样，前者靠人，后者靠沙箱。
 
@@ -770,7 +770,7 @@ R：S × A → [0, 1]，只在最后一步给出的奖励
 
 ### 7.3 截图缩放后的坐标换算
 
-屏幕常常比模型能接受的图大，截图要缩小后再发；模型给出的坐标是缩小后截图上的坐标，执行点击要用真实屏幕坐标。
+截图缩小后，先查工具约定的输出坐标系。若模型按原屏幕分辨率给出坐标，点击接口也用相同单位，就无需换算。只有坐标相对缩小后的截图时，才要按截图与目标区域的尺寸比还原。
 
 Anthropic 的 `computer_toolset_20260801` 要求应用先按模型上限处理截图。尺寸超限会触发校验错误。模型按收到的全屏截图返回像素坐标，宿主执行点击前必须把坐标换回桌面的坐标系。这里有两种不同的容量约束。
 
@@ -799,7 +799,9 @@ X = x · W / w，Y = y · H / h
 
 上述上界只约束宽高取整带来的误差。模型识别偏移、窗口移动、截图裁剪都会引入额外误差。先确认点击接口接收的是逻辑坐标还是设备像素。若 W、H 已经是逻辑宽高，w、h 是实际发给模型的全屏截图尺寸，按 W/w、H/h 换算就包含了设备像素比，无需再次除以它。
 
-若截图只覆盖窗口的一部分，先按裁剪区域的逻辑宽高换算，再加上该区域左上角的逻辑坐标。若画面有留白，先扣除留白并检查点击是否落在有效区域。
+只有坐标相对裁剪图时，才按裁剪区域的逻辑宽高换算，再加上该区域左上角的逻辑坐标。若画面有留白，先扣除留白并检查点击是否落在有效区域。
+
+例如，`computer_toolset_20260801` 的 [`zoom`](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool#available-actions) 返回局部放大图，但后续点击仍以全屏截图左上角为原点。若 2560 × 1440 的桌面按 1280 × 720 回传，放大从截图坐标 (400, 200) 开始的区域后，模型要求点击 (500, 300)，桌面落点是 (1000, 600)。再加一次放大区域的偏移就会点错。
 
 ```python
 import math
@@ -932,7 +934,9 @@ print(as_text)
 | 执行器检查 | 执行器比对动作前后的状态：页面 URL、焦点元素、目标元素的值、无障碍树的差异 | 填完表单后读该输入框的值 |
 | 终态检查 | 任务结束后用独立的方式查真实结果，不信模型的总结 | OpenAI 文档：保存后检查保存结果再报告成功；OSWorld 用 getter 和 evaluator 检查机器最终状态（7.2 节） |
 
-**批量动作**：在 Anthropic Computer Use 中，按响应顺序逐项检查授权并执行，首次失败后跳过剩余动作。停止执行不等于停止回执：每个 `tool_use` 都需要匹配的 `tool_result`。失败项设 `is_error: true` 并说明原因，跳过项也设 `is_error: true`，正文使用[工具集规定的跳过文本](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool#batch-actions)。漏掉任何一项都可能导致下一轮请求被拒绝。
+**批量动作**：Anthropic 的 `computer_toolset_20260801` 可在一次响应中要求点击、输入、截图。若点击失败，继续输入可能把文字写入原先聚焦的窗口。执行器应按顺序逐项检查授权并执行，首次失败后跳过剩余动作。
+
+下一条 `user` 消息仍要一次返回三份 `tool_result`，各自用 `tool_use_id` 匹配调用，并带上 `toolset_name: "computer"`。点击项设 `is_error: true` 并说明原因，输入和截图两项也设 `is_error: true`，正文使用[工具集规定的跳过文本](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool#batch-actions)。即使三个 ID 都对，漏填工具集名称也会被拒绝。
 
 **重试要有界**：同一个动作连续失败，换一种方式（键盘代替鼠标、元素引用代替坐标），再失败就停下报告。元素引用过期时，执行器返回明确的错误（“引用已失效，请重新读取页面”），让模型重新读取页面，而不是悄悄点到别的元素上。终止条件和循环检测见 [执行循环与 Harness](../../runtime/loop-and-harness/README.md)。
 
@@ -1254,7 +1258,7 @@ print(full, folded, cum_full, cum_fold, keep_all, keep_20, keep_3)
 - Anthropic，[Best practices for Claude Code](https://code.claude.com/docs/en/best-practices)，Claude Code 文档，查阅于 2026-11
 - Anthropic，[Checkpointing](https://code.claude.com/docs/en/checkpointing)，Claude Code 文档，查阅于 2026-11
 - Anthropic，[Run parallel sessions with worktrees](https://code.claude.com/docs/en/worktrees)，Claude Code 文档，查阅于 2026-11
-- Anthropic，[Computer use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)，2026-12-19 核对尺寸、历史裁剪与批量回执，参见[官方文本版](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool.md)
+- Anthropic，[Computer use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)，2026-12-19 核对尺寸与历史裁剪，2026-12-22 据[官方文本版](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool.md)复核 `computer_toolset_20260801` 的放大坐标与批量回执。
 - Anthropic，[Browser use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/browser-use-tool)，Claude API 文档，查阅于 2026-11
 - OpenAI，[Computer use](https://developers.openai.com/api/docs/guides/tools-computer-use)，API 文档，查阅于 2026-11
 - OpenAI，[Computer use integration：user confirmation and consent](https://developers.openai.com/api/docs/guides/tools-computer-use-integration)，查阅于 2026-11
