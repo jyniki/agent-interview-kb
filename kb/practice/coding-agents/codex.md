@@ -62,6 +62,10 @@ sequenceDiagram
 
 [沙箱与审批策略](https://developers.openai.com/codex/agent-approvals-security/)解决不同的问题：前者限制进程实际能访问的文件和网络，后者规定何时需要征求许可。接入只读审查服务时，应在执行环境约束写权限；一句“不要修改文件”的提示只表达任务意图。连接外部工具时，还要由工具服务校验实际操作权限。
 
+同一条测试命令在沙箱内获准运行，因写入受限而失败，能沿用原批准在沙箱外重试吗？[Codex 0.179.0 发布说明](https://github.com/openai/codex/releases/tag/rust-v0.179.0)（2026-12-17 UTC）明确要求单独审批。[命令重试逻辑](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/core/src/tools/orchestrator.rs#L400-L509)先检查工具和策略是否允许升级；不允许时可以直接返回拒绝。允许申请时，客户端不能只按命令文本复用旧决定，应向审批人说明这次要解除哪些限制。
+
+若组织要求某类命令每次都由人确认，交互式 CLI 可用受管的 `requirements.toml` 前缀规则 `decision = "prompt-user"`。在同版本的 [App Server 实验接口](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/app-server/README.md#app-server-integration-experimental)中，客户端初始化须同时启用 `experimentalApi` 和 `requiredHumanApproval`。发起这类审批时若没有支持它的连接，命令会被拒绝，不能指望稍后重连补批。
+
 ## 关闭界面后如何核对进度
 
 查看记录时，先用 `thread/read` 读取线程信息，再用 `thread/turns/list` 和 `thread/items/list` 分页加载历史，无须恢复执行。继续对话用 `thread/resume`，要沿已有历史尝试另一种方案可用 `thread/fork`。分叉保留了对话关系，却不会自动为这两种方案建立两个互不干扰的工作目录。
@@ -78,4 +82,4 @@ sequenceDiagram
 
 [对应练习：重连后的事件去重](../../domains/services/event-protocol/questions.md#harness-events-001-重连后多了一个按钮能断定上游执行了两次吗)
 
-> 资料核对：2026-12-19。源码依据：`8aedba0c4f5e`，文中链接指向该提交。
+> 2026-12-22 核对 Codex 0.179.0 的命令重试与受管人工审批（`def35dcf1e9d`）。原有重连说明依据 `8aedba0c4f5e`，核对于 2026-12-19。

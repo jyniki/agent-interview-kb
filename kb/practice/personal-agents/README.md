@@ -11,6 +11,7 @@
 | 在后续任务中找回信息 | 区分工作区的长期记忆与每日笔记，用 `memory_search` 定位，再按需读取 | 内置记忆提供会话快照，历史检索和外部记忆预取补充当前任务 |
 | 复用操作方法 | 检查运行时载入的技能快照、工作区与工具可用性 | 从技能索引选择，再用 `skill_view` 加载正文；有权限时可用 `skill_manage` 修订 |
 | 无人值守执行 | 配置任务所用会话和交付方式，区分运行完成与渠道送达 | 配置调度、执行条件和交付目标，检查保存结果与投递状态 |
+| 控制并发和恢复 | [会话串行与重启恢复](openclaw.md#gateway-重启后应该恢复哪一步)分别解决谁能提交历史、重启后能否继续 | [委派窗口](hermes-agent.md#一次委派能启动多少个子-agent)按单次调用限制活跃子任务；费用达到阈值时停止启动新任务 |
 
 ## 选型前值得做的三次验证
 
@@ -22,8 +23,8 @@
 
 若任务只有确定的触发器、固定步骤和明确输出，普通作业调度器往往更容易维护。若应用已有自己的执行循环，只需要跨会话检索和更新事实，可以直接比较[独立记忆系统](../memory/README.md)。
 
-项目资料：[OpenClaw 记忆](https://docs.openclaw.ai/concepts/memory) · [OpenClaw 调度](https://docs.openclaw.ai/automation/cron-jobs) · [Hermes Agent 使用说明](https://github.com/NousResearch/hermes-agent/blob/23d6f98abb94896ad5cee7f7ae53881787aed90a/README.md) · [Hermes 调度](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron)
+项目资料：[OpenClaw 记忆](https://docs.openclaw.ai/concepts/memory) · [OpenClaw 调度](https://docs.openclaw.ai/automation/cron-jobs) · [Hermes Agent 使用说明](https://github.com/NousResearch/hermes-agent/blob/4f19896848cf7d09d934ec99c12f1c2e6c7de6ec/README.md) · [Hermes 调度](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron)
 
 [项目总览](../README.md) · [Agent 架构](../../domains/runtime/agent-architecture/README.md) · [持久任务题库](../../domains/services/durable-jobs/questions.md)
 
-> 资料核对：2026-12-19。
+> 资料核对：2026-12-26。
