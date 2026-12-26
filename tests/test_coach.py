@@ -1299,12 +1299,13 @@ class ProjectTest(unittest.TestCase):
     def test_scan_redacts_and_skips_more_secrets(self):
         repo = self.dir / "repo"
         (repo / "keys").mkdir(parents=True)
-        (repo / "README.md").write_text("# demo\nOPENAI_API_KEY=sk-abcdefghijklmnop\n", encoding="utf-8")
+        fake_key = "sk-" + "x" * 16
+        (repo / "README.md").write_text(f"# demo\nOPENAI_API_KEY={fake_key}\n", encoding="utf-8")
         for name in ("id_ed25519", ".netrc", "keys/service-account-prod.json", ".aws_credentials"):
             (repo / name).write_text("secret-value", encoding="utf-8")
         run("project", "add", "p1", "--repo", str(repo))
         out = run("project", "scan", "p1", "--json")
-        self.assertNotIn("sk-abcdefghijklmnop", out)
+        self.assertNotIn(fake_key, out)
         self.assertNotIn("secret-value", out)
         skipped = json.loads(out)["repo"]["skipped_secrets"]
         for name in ("id_ed25519", ".netrc", ".aws_credentials"):

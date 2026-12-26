@@ -124,7 +124,7 @@ Manus 的文章把这件事说得很直接：任何不可逆的压缩都有风�
 | 接口 | 触发条件 | 获得有效摘要后怎样继续 |
 |---|---|---|
 | [阈值压缩](https://platform.claude.com/docs/en/build-with-claude/compaction-threshold)，`compact-2026-01-12` | `compact_20260112` 默认在 150,000 输入 token 时触发，下限 50,000 | 可把返回的内容块接在原消息后，服务端忽略有效压缩块之前的消息 |
-| [按需压缩](https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand)，`compact-2026-09-04` | 单独请求 `compaction`，类型为 `summarize` | 确认 `stop_reason` 为 `compaction`，在列表开头原样保留唯一的最新签名块，移除已摘要的消息，后续消息按原顺序接上。携带摘要块的请求仍需对应的 beta 请求头 |
+| [按需压缩](https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand)，`compact-2026-09-04` | 单独请求 `compaction`，类型为 `summarize` | 先确认返回唯一 `compaction` 块的 `content` 和 `signature`，再确认 `stop_reason` 为 `compaction`；在列表开头原样保留该签名块，移除已摘要的消息，后续消息按原顺序接上。携带摘要块的请求仍需对应的 beta 请求头 |
 
 阈值压缩的 `instructions` 会替换默认摘要提示。开启 `pause_after_compaction` 后，即使服务没有生成摘要，请求也可能暂停。先找到 `compaction` 块并检查 `content`，再根据停止原因处理后续动作。
 
@@ -136,7 +136,11 @@ Manus 的文章把这件事说得很直接：任何不可逆的压缩都有风�
 
 按需压缩同样需要检查摘要是否有效。最后一轮助手消息若以尚未返回结果的工具调用结束，应先回传工具结果，再请求按需压缩。两种接口不能在一次请求里混用 `compaction` 和 `context_management`。
 
-以下离线实验只演示历史消息的保留范围。假设压缩只覆盖 `prefix`，`tail` 在生成摘要时才到达。示例用字符串代替完整的消息，省略实际的 API 请求与签名校验。
+**保留最近几轮的原文。** Anthropic 的 [Compaction that keeps recent turns](https://platform.claude.com/docs/en/build-with-claude/compaction-keep-recent-turns)（2026-12-26 查阅）由客户端决定切分点。按需接口会摘要收到的全部消息，没有指定保留轮数的参数。要保留最近两轮，就只提交更早的前缀。切分点两侧都不能留下跨界的工具调用与结果；一条助手消息中有多个调用时，要等整组闭合，或把切分点移到这条消息之前。
+
+后台压缩时，记下会话分支、前缀版本和切分位置。设发起压缩时历史是 `P + R`，其中 `R` 是主动保留的原文；等待期间又追加了 `N`。确认当前分支仍以同一版本的 `P` 开头后，只替换 `P`，得到 `签名摘要 + R + N`。原文中的思考块和工具结果都保持原序。若用户编辑了前缀、切换分支，或另一份摘要已覆盖它，应丢弃过期结果。用发起请求时的快照覆盖整段历史会丢掉 `N`；把当前完整历史接在摘要后又会重复 `P`。
+
+以下离线实验演示没有预留原文时的特例。压缩只覆盖 `prefix`，`tail` 在生成摘要时才到达。示例用字符串代替完整的消息，省略实际的 API 请求与签名校验。
 
 ```python
 def history(prefix, tail, block, mode, stop_reason):

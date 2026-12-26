@@ -809,8 +809,11 @@ def export(span, redactor):
         out["body"], out["body_dropped"] = None, True
     return out
 
+safe_email = "person" + "@example.invalid"
+safe_phone = "100" + "00000000"
+safe_key = "sk-" + "x" * 16
 span = {"name": "chat model-x", "gen_ai.usage.output_tokens": 300,
-        "body": "联系 alice@example.com 或 13812345678，key=sk-abcdefghijklmnop1234"}
+        "body": f"联系 {safe_email} 或 {safe_phone}，key={safe_key}"}
 ok = export(span, redact)
 assert ok["body"] == "联系 [EMAIL] 或 [PHONE]，key=[APIKEY]"
 assert ok["gen_ai.usage.output_tokens"] == 300        # 结构化字段不受影响
